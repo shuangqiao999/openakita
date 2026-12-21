@@ -136,6 +136,12 @@ async def _init_orchestrator():
     from openakita.agents.orchestrator import AgentOrchestrator
 
     _orchestrator = AgentOrchestrator()
+    try:
+        from openakita.core.service_refs import register_orchestrator
+
+        register_orchestrator(_orchestrator)
+    except Exception:
+        pass
     if _message_gateway:
         _orchestrator.set_gateway(_message_gateway)
     logger.info("[MultiAgent] AgentOrchestrator initialized")
@@ -1982,6 +1988,12 @@ def _reset_globals():
     _desktop_pool = None
     _message_gateway = None
     _session_manager = None
+    try:
+        from openakita.core.service_refs import register_orchestrator
+
+        register_orchestrator(None)
+    except Exception:
+        pass
 
 
 def _install_windows_asyncio_pipe_filter() -> None:

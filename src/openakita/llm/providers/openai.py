@@ -41,12 +41,6 @@ from ..types import (
     normalize_base_url,
 )
 from .base import LLMProvider
-from .proxy_utils import (
-    build_httpx_timeout,
-    get_httpx_transport,
-    get_proxy_config,
-    should_bypass_proxy,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -270,89 +264,11 @@ class OpenAIProvider(LLMProvider):
         """完整 API 端点 URL，子类可覆写以切换协议（如 Responses API）。"""
         return f"{self.base_url}/chat/completions"
 
-    async def _get_client(self) -> httpx.AsyncClient:
-        """获取或创建 HTTP 客户端
+    async def _get_client(self):
+        from .base import ensure_provider_http_client
 
-        注意：httpx.AsyncClient 绑定到创建时的事件循环。
-        如果事件循环变化（如定时任务创建新循环），需要重新创建客户端。
-        """
-        import asyncio
+        return await ensure_provider_http_client(self, local_timeout_bump=True)
 
-        try:
-            current_loop = asyncio.get_running_loop()
-            current_loop_id = id(current_loop)
-        except RuntimeError:
-            current_loop_id = None
-
-        # 检查是否需要重新创建客户端
-        need_recreate = (
-            self._client is None
-            or self._client.is_closed
-            or self._client_loop_id != current_loop_id
-        )
-
-        if need_recreate:
-            # 安全关闭旧客户端
-            if self._client is not None and not self._client.is_closed:
-                try:
-                    await self._client.aclose()
-                except Exception:
-                    pass  # 忽略关闭错误
-
-            # 获取代理和网络配置
-            proxy = get_proxy_config()
-            transport = get_httpx_transport()  # IPv4-only 支持
-            is_local = self._is_local_endpoint()
-
-            # 本地端点（Ollama 等）自动放大 read timeout
-            # 本地推理受 CPU/GPU 资源限制，推理时间远大于云端 API
-            # 默认 read timeout 可能导致频繁超时被误判为故障
-            timeout_value = self.config.timeout
-            if is_local:
-                base_timeout = build_httpx_timeout(timeout_value, default=60.0)
-                current_read = (
-                    base_timeout.read if isinstance(base_timeout, httpx.Timeout) else 60.0
-                )
-                if current_read < 300.0:
-                    timeout_value = {"read": 300.0, "connect": 30.0, "write": 30.0, "pool": 30.0}
-                    logger.info(
-                        f"[OpenAI] Local endpoint '{self.name}': auto-increased read timeout "
-                        f"from {current_read}s to 300s (local inference is slower)"
-                    )
-
-            # httpx strips Authorization on cross-origin redirects for security.
-            # Some OpenAI-compatible gateways (e.g., GitCode api-ai) internally redirect
-            # to a different host. Event hooks fire on EVERY request including redirects,
-            # so we use one to re-attach the credential that _build_redirect_request strips.
-            api_key_for_hook = (self.api_key or "").strip()
-            if not api_key_for_hook and is_local:
-                api_key_for_hook = "local"
-
-            async def _ensure_auth_on_redirect(request: httpx.Request):
-                if api_key_for_hook and "Authorization" not in request.headers:
-                    request.headers["Authorization"] = f"Bearer {api_key_for_hook}"
-
-            # trust_env=False: 代理由 get_proxy_config() 显式管理（含可达性验证）。
-            # 避免 macOS/Windows 残留系统代理（Clash/V2Ray 等）导致请求被路由到
-            # 不存在的代理端口而失败。
-            client_kwargs = {
-                "timeout": build_httpx_timeout(timeout_value, default=60.0),
-                "follow_redirects": True,
-                "trust_env": False,
-                "event_hooks": {"request": [_ensure_auth_on_redirect]},
-            }
-
-            if proxy and not should_bypass_proxy(self.base_url):
-                client_kwargs["proxy"] = proxy
-                logger.debug(f"[OpenAI] Using proxy: {proxy}")
-
-            if transport:
-                client_kwargs["transport"] = transport
-
-            self._client = httpx.AsyncClient(**client_kwargs)
-            self._client_loop_id = current_loop_id
-
-        return self._client
 
     def _estimate_request_timeout(self, body: dict) -> httpx.Timeout | None:
         """根据请求体大小动态计算超时
@@ -813,16 +729,10 @@ class OpenAIProvider(LLMProvider):
             yield event
 
     def _is_local_endpoint(self) -> bool:
-        """检查是否为本地/局域网端点（Ollama/LM Studio/vLLM 等）
+        """检查是否为本地/局域网端点（共享实现）。"""
+        from .base import is_local_endpoint_url
 
-        覆盖 loopback + RFC 1918 私有地址 + link-local，与 proxy_utils._is_private_host 对齐。
-        """
-        from .proxy_utils import should_bypass_proxy
-
-        url = self.base_url.lower()
-        if any(host in url for host in ("localhost", "127.0.0.1", "0.0.0.0", "[::1]")):
-            return True
-        return should_bypass_proxy(self.base_url)
+        return is_local_endpoint_url(self.base_url)
 
     def _get_auth(self) -> _BearerAuth:
         """获取认证信息（通过 httpx Auth 机制，确保重定向时不丢失凭据）"""
@@ -1570,7 +1480,6 @@ class OpenAIProvider(LLMProvider):
         """PR-C3: 把无可恢复内容的 raw response 写到 llm_debug 便于排查。"""
         try:
             from datetime import datetime
-            from pathlib import Path
 
             from ...config import settings as _settings
 

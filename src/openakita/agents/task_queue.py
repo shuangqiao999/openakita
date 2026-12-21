@@ -430,6 +430,10 @@ class TaskQueue:
 
     async def get_node_active_count(self, org_id: str, node_id: str) -> int:
         """Count non-done registered tasks for an org+node."""
+        return self.get_node_active_count_sync(org_id, node_id)
+
+    def get_node_active_count_sync(self, org_id: str, node_id: str) -> int:
+        """Synchronous variant for done-callbacks / sync helpers."""
         key = (org_id, node_id)
         ids = self._index.get(key, set())
         count = 0

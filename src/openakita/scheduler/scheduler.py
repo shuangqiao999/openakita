@@ -95,6 +95,21 @@ class TaskScheduler:
         self._load_tasks()
         self._load_executions()
 
+    def _now(self) -> datetime:
+        """Return current wall-clock time in the configured scheduler timezone.
+
+        Internally all task timestamps stay naive (wall clock in this timezone)
+        to preserve persisted-format compatibility; this makes the previously
+        unused ``timezone`` parameter effective without mixing aware/naive
+        datetimes.
+        """
+        try:
+            from zoneinfo import ZoneInfo
+
+            return datetime.now(ZoneInfo(self.timezone)).replace(tzinfo=None)
+        except Exception:
+            return datetime.now()
+
     async def start(self) -> None:
         """启动调度器（幂等：重复 start 立即返回，避免新建第二条 _scheduler_loop 与 _semaphore）。"""
         if self._running:
@@ -109,7 +124,7 @@ class TaskScheduler:
         # 更新任务的下一次运行时间
         # 注意：只有 next_run 为空或已严重过期的任务才重新计算
         # 避免程序重启导致任务立即执行
-        now = datetime.now()
+        now = self._now()
         missed_tasks: list[ScheduledTask] = []
 
         async with self._lock:
@@ -221,7 +236,7 @@ class TaskScheduler:
 
             trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
 
-            task.next_run = trigger.get_next_run_time()
+            task.next_run = trigger.get_next_run_time(self._now())
             task.status = TaskStatus.SCHEDULED
 
             self._tasks[task.id] = task
@@ -298,7 +313,7 @@ class TaskScheduler:
                 if key in self._UPDATABLE_FIELDS and hasattr(task, key):
                     setattr(task, key, value)
 
-            task.updated_at = datetime.now()
+            task.updated_at = self._now()
 
             if "trigger_config" in updates or "trigger_type" in updates:
                 trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
@@ -477,7 +492,7 @@ class TaskScheduler:
         """调度循环"""
         while self._running:
             try:
-                now = datetime.now()
+                now = self._now()
 
                 for task_id, task in list(self._tasks.items()):
                     if not task.is_active:
@@ -563,7 +578,7 @@ class TaskScheduler:
                 # 跳到下一个真正的匹配槽位。等价于失败/取消路径用的 _advance_next_run。
                 trigger = self._triggers.get(task.id)
                 if trigger:
-                    min_next = datetime.now() + timedelta(seconds=self.advance_seconds + 5)
+                    min_next = self._now() + timedelta(seconds=self.advance_seconds + 5)
                     next_run = trigger.get_next_run_time(min_next)
                 else:
                     next_run = None
@@ -574,7 +589,7 @@ class TaskScheduler:
                 # 便于排查历史 missed 行为。
                 if isinstance(task.metadata, dict) and task.metadata.get("missed_count"):
                     task.metadata["missed_count"] = 0
-                    task.metadata["missed_count_cleared_at"] = datetime.now().isoformat()
+                    task.metadata["missed_count_cleared_at"] = self._now().isoformat()
                 logger.info(f"Task {task.id} completed successfully")
             else:
                 self._handle_task_failure(task, execution.error or "Unknown error")
@@ -622,7 +637,7 @@ class TaskScheduler:
         trigger = self._triggers.get(task.id)
         if not trigger:
             return
-        min_next = datetime.now() + timedelta(seconds=self.advance_seconds + 5)
+        min_next = self._now() + timedelta(seconds=self.advance_seconds + 5)
         next_run = trigger.get_next_run_time(min_next)
         if next_run:
             task.next_run = next_run

@@ -153,9 +153,10 @@ class OrgHeartbeat:
             return {"skipped": True, "reason": "root_busy"}
 
         try:
-            from openakita.main import _orchestrator
-            tq = _orchestrator._task_queue if _orchestrator else None
-        except (ImportError, AttributeError):
+            from openakita.core.service_refs import get_task_queue
+
+            tq = get_task_queue()
+        except Exception:
             tq = None
         if tq is not None:
             try:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import asyncio
 import gc
 import importlib
@@ -25,6 +26,41 @@ from .sdk_loader import ensure_plugin_sdk_on_path
 from .state import PluginState
 
 logger = logging.getLogger(__name__)
+
+
+def _assert_no_host_imports(plugin_dir: Path) -> None:
+    """Static guard: plugins must not import host internals (``openakita.*``).
+
+    Plugins run in-process, so this is defense-in-depth alongside the
+    documented trust model; it prevents accidental/malicious bypass of the
+    PluginAPI permission facade via ``from openakita...`` imports.
+    Allowed: ``openakita_plugin_sdk`` and third-party packages.
+    """
+    for py_file in plugin_dir.rglob("*.py"):
+        if "deps" in py_file.parts:
+            continue
+        try:
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        except (SyntaxError, OSError, UnicodeDecodeError):
+            continue
+        for node in ast.walk(tree):
+            modules: list[str] = []
+            if isinstance(node, ast.Import):
+                modules = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+                modules = [node.module]
+            for mod in modules:
+                if mod == "openakita" or mod.startswith("openakita."):
+                    # 允许插件 API 入口；其他宿主内部模块禁止直接 import
+                    if mod.startswith(
+                        ("openakita.plugins.api", "openakita.plugins.hooks")
+                    ):
+                        continue
+                    raise PermissionError(
+                        f"Plugin '{plugin_dir.name}' imports host internals '{mod}' "
+                        f"in {py_file.name}; use openakita_plugin_sdk instead"
+                    )
+
 
 UNLOAD_TIMEOUT = 5.0
 _ALLOWED_HOST_REFS = frozenset(
@@ -690,6 +726,8 @@ class PluginManager:
         entry_path = plugin_dir / manifest.entry
         if not entry_path.exists():
             raise FileNotFoundError(f"Plugin entry '{manifest.entry}' not found in {plugin_dir}")
+
+        _assert_no_host_imports(plugin_dir)
 
         module_name = f"openakita_plugin_{manifest.id.replace('-', '_')}"
         spec = importlib.util.spec_from_file_location(module_name, entry_path)

@@ -414,16 +414,10 @@ class OrgIdentity:
 
     def _get_profile_prompt(self, profile_id: str) -> str | None:
         try:
-            from openakita.main import _orchestrator
-            if _orchestrator and hasattr(_orchestrator, "_profile_store"):
-                profile = _orchestrator._profile_store.get(profile_id)
-                return profile.custom_prompt if profile else None
-        except (ImportError, AttributeError):
-            pass
-        try:
-            from openakita.agents.profile import get_profile_store
+            from openakita.core.service_refs import get_profile_store
+
             store = get_profile_store()
-            profile = store.get(profile_id)
+            profile = store.get(profile_id) if store is not None else None
             return profile.custom_prompt if profile else None
         except Exception:
             return None

@@ -1,10 +1,9 @@
 """
 搜索后端抽象层
 
-可插拔搜索后端:
-- FTS5Backend: SQLite FTS5 全文搜索 (默认, 零外部依赖)
-- ChromaDBBackend: 旧版本地向量搜索适配器 (向后兼容)
-- LanceDBBackend (lancedb_backend.py): 默认向量后端；旧的 api_embedding 配置会映射到它
+搜索后端:
+- FTS5Backend: SQLite FTS5 全文搜索回退 (零外部依赖)
+- LanceDBBackend (lancedb_backend.py): 默认向量后端；旧的 chromadb / api_embedding 配置映射到它
 
 用法:
     backend = create_search_backend("fts5", storage=storage)
@@ -137,68 +136,6 @@ class FTS5Backend:
 
 
 # =========================================================================
-# ChromaDB Backend (optional)
-# =========================================================================
-
-
-class ChromaDBBackend:
-    """
-    ChromaDB 向量搜索后端 (可选)
-
-    封装现有 VectorStore, 适配 SearchBackend 接口。
-    """
-
-    backend_type = "chromadb"
-
-    def __init__(self, vector_store: Any) -> None:
-        self._vs = vector_store
-
-    @property
-    def available(self) -> bool:
-        return self._vs.enabled
-
-    def search(
-        self,
-        query: str,
-        limit: int = 10,
-        filter_type: str | None = None,
-        scope: str | None = None,
-        scope_owner: str | None = None,
-        user_id: str | None = None,
-        workspace_id: str | None = None,
-        *,
-        hybrid: bool = False,
-    ) -> list[tuple[str, float]]:
-        results = self._vs.search(
-            query=query,
-            limit=limit,
-            filter_type=filter_type.lower() if filter_type else None,
-        )
-        output: list[tuple[str, float]] = []
-        for memory_id, distance in results:
-            score = max(0.0, 1.0 - distance)
-            output.append((memory_id, score))
-        return output
-
-    def add(self, memory_id: str, content: str, metadata: dict | None = None) -> bool:
-        meta = metadata or {}
-        return self._vs.add_memory(
-            memory_id=memory_id,
-            content=content,
-            memory_type=meta.get("type", "fact"),
-            priority=meta.get("priority", "short_term"),
-            importance=meta.get("importance", 0.5),
-            tags=meta.get("tags", []),
-        )
-
-    def delete(self, memory_id: str) -> bool:
-        return self._vs.delete_memory(memory_id)
-
-    def batch_add(self, items: list[dict]) -> int:
-        return self._vs.batch_add(items)
-
-
-# =========================================================================
 # Factory
 # =========================================================================
 
@@ -216,18 +153,11 @@ def create_search_backend(
 ) -> SearchBackend:
     """Create a search backend by type, with automatic fallback to FTS5."""
 
-    if backend_type == "api_embedding":
+    if backend_type in ("api_embedding", "chromadb"):
         logger.warning(
-            "[SearchBackend] 'api_embedding' is deprecated; using LanceDB backend"
+            "[SearchBackend] '%s' is retired; using LanceDB backend", backend_type
         )
         backend_type = "lancedb"
-
-    if backend_type == "chromadb" and vector_store is not None:
-        backend = ChromaDBBackend(vector_store)
-        if backend.available:
-            logger.info("[SearchBackend] Using ChromaDB backend")
-            return backend
-        logger.warning("[SearchBackend] ChromaDB not available, falling back to FTS5")
 
     if backend_type == "lancedb":
         try:

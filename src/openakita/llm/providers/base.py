@@ -637,3 +637,101 @@ class LLMProvider(ABC):
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} name={self.name} model={self.model}>"
+
+# ---------------------------------------------------------------------------
+# Shared provider HTTP helpers
+# ---------------------------------------------------------------------------
+
+
+def is_local_endpoint_url(base_url: str) -> bool:
+    """Return True for loopback / RFC1918 / link-local endpoints."""
+    from .proxy_utils import should_bypass_proxy
+
+    url = (base_url or "").lower()
+    if any(host in url for host in ("localhost", "127.0.0.1", "0.0.0.0", "[::1]")):
+        return True
+    return should_bypass_proxy(base_url)
+
+
+async def ensure_provider_http_client(
+    provider,
+    *,
+    attach_x_api_key: bool = False,
+    local_timeout_bump: bool = False,
+):
+    """Get or create an event-loop-aware httpx.AsyncClient for a provider.
+
+    Centralizes loop-change recreation, proxy/transport setup, redirect auth
+    re-attachment and (optionally) local-endpoint timeout inflation.
+    """
+    import asyncio
+
+    import httpx
+
+    from .proxy_utils import (
+        build_httpx_timeout,
+        get_httpx_transport,
+        get_proxy_config,
+        should_bypass_proxy,
+    )
+
+    try:
+        current_loop_id = id(asyncio.get_running_loop())
+    except RuntimeError:
+        current_loop_id = None
+
+    client = getattr(provider, "_client", None)
+    need_recreate = (
+        client is None
+        or client.is_closed
+        or getattr(provider, "_client_loop_id", None) != current_loop_id
+    )
+    if not need_recreate:
+        return client
+
+    if client is not None and not client.is_closed:
+        try:
+            await client.aclose()
+        except Exception:
+            pass
+
+    proxy = get_proxy_config()
+    transport = get_httpx_transport()
+    is_local = is_local_endpoint_url(provider.base_url)
+
+    timeout_value = provider.config.timeout
+    if local_timeout_bump and is_local:
+        base_timeout = build_httpx_timeout(timeout_value, default=60.0)
+        current_read = base_timeout.read if isinstance(base_timeout, httpx.Timeout) else 60.0
+        if current_read < 300.0:
+            timeout_value = {"read": 300.0, "connect": 30.0, "write": 30.0, "pool": 30.0}
+            logger.info(
+                f"[{provider.__class__.__name__}] Local endpoint '{provider.name}': "
+                f"auto-increased read timeout from {current_read}s to 300s"
+            )
+
+    api_key_for_hook = (provider.api_key or "").strip()
+    if not api_key_for_hook and is_local:
+        api_key_for_hook = "local"
+
+    async def _ensure_auth_on_redirect(request: httpx.Request):
+        if api_key_for_hook and "Authorization" not in request.headers:
+            request.headers["Authorization"] = f"Bearer {api_key_for_hook}"
+            if attach_x_api_key:
+                request.headers["x-api-key"] = api_key_for_hook
+
+    client_kwargs = {
+        "timeout": build_httpx_timeout(timeout_value, default=60.0),
+        "follow_redirects": True,
+        "trust_env": False,
+        "event_hooks": {"request": [_ensure_auth_on_redirect]},
+    }
+    if proxy and not should_bypass_proxy(provider.base_url):
+        client_kwargs["proxy"] = proxy
+        logger.debug(f"[{provider.__class__.__name__}] Using proxy: {proxy}")
+    if transport:
+        client_kwargs["transport"] = transport
+
+    provider._client = httpx.AsyncClient(**client_kwargs)
+    provider._client_loop_id = current_loop_id
+    return provider._client

@@ -48,7 +48,6 @@ from .types import (
     normalize_tags,
 )
 from .unified_store import UnifiedStore
-from .vector_store import VectorStore
 
 logger = logging.getLogger(__name__)
 
@@ -87,16 +86,11 @@ class MemoryManager:
         self.extractor = MemoryExtractor(brain)
         self.consolidator = MemoryConsolidator(data_dir, brain, self.extractor)
 
-        # VectorStore: only create when chromadb backend is selected
+        # 旧 chromadb 后端已下线：统一映射到默认 LanceDB 后端
         if search_backend == "chromadb":
-            self.vector_store = VectorStore(
-                data_dir=self.data_dir,
-                model_name=embedding_model,
-                device=embedding_device,
-                download_source=model_download_source,
-            )
-        else:
-            self.vector_store = None
+            logger.warning("[Memory] 'chromadb' backend is retired; using 'lancedb'")
+            search_backend = "lancedb"
+        self.vector_store = None  # 兼容旧属性，生产路径不再使用 VectorStore
 
         # v2: Unified Store + Search Backend
         db_path = self.data_dir / "openakita.db"
@@ -1446,21 +1440,8 @@ class MemoryManager:
     # ==================== Context Compression Hook ====================
 
     async def on_context_compressing(self, messages: list[dict]) -> None:
-        """Called before context compression — extract quick facts and save to queue."""
-        quick_facts = self.extractor.extract_quick_facts(messages)
-        write_scope, write_owner = self._current_write_scope()
+        """Called before context compression — enqueue turns for v2 extraction."""
         write_user, write_workspace = self._current_owner()
-        for fact in quick_facts:
-            self.save_user_memory(
-                fact,
-                scope=write_scope,
-                scope_owner=write_owner,
-                user_id=write_user,
-                workspace_id=write_workspace,
-            )
-        if quick_facts:
-            logger.info(f"[Memory] Quick extraction before compression: {len(quick_facts)} facts")
-
         if self._current_session_id:
             for i, msg in enumerate(messages[:10]):
                 content = msg.get("content", "")

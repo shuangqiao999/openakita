@@ -131,6 +131,10 @@ class Settings(BaseSettings):
         default=True,
         description="是否启用 benchmark 驱动的实验循环（定期自主优化）",
     )
+    experiment_auto_apply_enabled: bool = Field(
+        default=False,
+        description="是否允许定时实验循环自动修改源码/.env（默认关闭，需显式授权）",
+    )
     experiments_per_cycle: int = Field(
         default=3,
         description="每次实验循环最大实验数",

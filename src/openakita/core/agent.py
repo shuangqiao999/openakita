@@ -826,6 +826,15 @@ MINIMAL_PROMPT_TOOLS = {
     "fetch_bookmarked",
 }
 
+# chat/闲聊意图下仅保留的核心工具（由 _effective_tools 统一裁剪）
+CHAT_INTENT_CORE_TOOLS = {
+    "think",
+    "ask_user",
+    "search_memory",
+    "get_user_profile",
+    "get_session_context",
+}
+
 
 @dataclass(frozen=True)
 class PromptStrategy:
@@ -1691,6 +1700,32 @@ class Agent:
             if minimal_prompt:
                 tools = [t for t in tools if t.get("name") in MINIMAL_PROMPT_TOOLS]
             self._last_minimal_toolset = minimal_prompt
+
+            # chat 意图二次裁剪：仅挂核心 5 工具（流式/非流式统一在此生效）
+            intent_name = str(getattr(intent.intent, "value", intent.intent) or "").lower()
+            if (
+                intent_name == "chat"
+                and not requires_tools
+                and not force_tool
+                and tools
+            ):
+                try:
+                    from .feature_flags import is_enabled as _ff_enabled
+
+                    _slim_enabled = _ff_enabled("intent_tool_slim_v1")
+                except Exception:
+                    _slim_enabled = True
+                if _slim_enabled:
+                    keep = CHAT_INTENT_CORE_TOOLS | intent_hints
+                    filtered_chat = [t for t in tools if t.get("name") in keep]
+                    if not filtered_chat:
+                        filtered_chat = [t for t in tools if t.get("name") == "ask_user"]
+                    if filtered_chat:
+                        tools = filtered_chat
+                    logger.info(
+                        "[ToolFilter/Intent] chat intent slim: kept %s",
+                        sorted(t.get("name", "") for t in tools),
+                    )
 
         session_type = getattr(self, "_current_session_type", "cli")
         if session_type == "im":
@@ -7770,22 +7805,11 @@ class Agent:
         if _looks_like_explicit_no_tool_request(task_description):
             force_tool_retries, tool_evidence_required = 0, False
 
-        # === PR-M1: Intent-driven 工具裁剪。 ===
-        # chat 意图下只挂 5 个核心工具（详见 reasoning_engine._filter_tools_by_intent）。
-        # 这一步在传入 reasoning engine 之前做，避免 system prompt 注入大段无用工具
-        # schema，token 浪费 + LLM 分心同时治本。
+        # Intent-driven 工具裁剪统一在 Agent._effective_tools 中完成
+        # （流式 / 非流式共用同一套规则）。
+        if intent_result is not None:
+            self._current_intent = intent_result
         _engine_tools = self._effective_tools
-        try:
-            from .reasoning_engine import _filter_tools_by_intent
-
-            _engine_tools = _filter_tools_by_intent(
-                _engine_tools,
-                intent_name=getattr(getattr(intent_result, "intent", None), "value", None),
-                intent_tool_hints=list(getattr(intent_result, "tool_hints", []) or []),
-                requires_tools=bool(getattr(intent_result, "requires_tools", False)),
-            )
-        except Exception as _exc:
-            logger.debug(f"[ToolFilter/Intent] skipped: {_exc}")
 
         # === 委托给 ReasoningEngine ===
         return await self.reasoning_engine.run(
@@ -8121,44 +8145,31 @@ class Agent:
             return f"工具执行错误: {str(e)}"
 
     async def execute_task(self, task: Task) -> TaskResult:
-        """
-        执行任务（带工具调用）
+        """执行任务（委托给 ReasoningEngine 的统一 ReAct 循环）。
 
-        安全模型切换策略：
-        1. 超时或错误时先重试 3 次
-        2. 重试次数用尽后才切换到备用模型
-        3. 切换时废弃已有的工具调用历史，从任务原始描述开始重新处理
-
-        Args:
-            task: 任务对象
-
-        Returns:
-            TaskResult
+        保留任务监控、Task/TaskResult 契约与桌面通知，不再维护独立循环实现。
         """
         import time
 
         start_time = time.time()
-
         if not self._initialized:
             await self.initialize()
 
         logger.info(f"Executing task: {task.description}")
+        task.mark_in_progress()
 
-        # === 创建任务监控器 ===
         task_monitor = TaskMonitor(
             task_id=task.id,
             description=task.description,
             session_id=task.session_id,
             timeout_seconds=settings.progress_timeout_seconds,
             hard_timeout_seconds=settings.hard_timeout_seconds,
-            retrospect_threshold=180,  # 复盘阈值：180秒
-            fallback_model=self.brain.get_fallback_model(task.session_id),  # 动态获取备用模型
-            retry_before_switch=3,  # 切换前重试 3 次
+            retrospect_threshold=180,
+            fallback_model=self.brain.get_fallback_model(task.session_id),
+            retry_before_switch=3,
         )
         task_monitor.start(self.brain.model)
 
-        # 使用已构建的系统提示词 (包含技能清单)
-        # 技能清单已在初始化时注入到 _context.system 中
         system_prompt = (
             self._context.system
             + """
@@ -8174,559 +8185,68 @@ class Agent:
 
 永不放弃，直到任务完成！"""
         )
-
-        # === Plan 持久化：保存不含 Plan 的基础提示词，循环内动态追加 ===
-        _base_system_prompt_task = system_prompt
-        _task_conversation_id = task.session_id or f"task:{task.id}"
-
-        def _build_effective_system_prompt_task() -> str:
-            """在基础提示词上动态追加活跃 Plan 段落（Task 路径）"""
-            from ..tools.handlers.plan import get_active_todo_prompt
-
-            prompt = _base_system_prompt_task
-            plan_section = get_active_todo_prompt(_task_conversation_id)
-            if plan_section:
-                prompt += f"\n\n{plan_section}\n"
-            return prompt
-
-        # === 关键：保存原始任务描述，用于模型切换时重置上下文 ===
-        original_task_message = {"role": "user", "content": task.description}
-        messages = [original_task_message.copy()]
-
-        max_tool_iterations = settings.max_iterations  # Ralph Wiggum 模式：永不放弃
-        iteration = 0
-        final_response = ""
-        has_executed_tools = False
-        current_model = self.brain.model
         conversation_id = task.session_id or f"task:{task.id}"
-
-        def _resolve_endpoint_name(model_or_endpoint: str) -> str | None:
-            """将 'endpoint_name' 或 'model' 解析为 endpoint_name（任务循环专用，最小兼容）。"""
-            try:
-                llm_client = getattr(self.brain, "_llm_client", None)
-                if not llm_client:
-                    return None
-                available = [m.name for m in llm_client.list_available_models()]
-                if model_or_endpoint in available:
-                    return model_or_endpoint
-                for m in llm_client.list_available_models():
-                    if m.model == model_or_endpoint:
-                        return m.name
-                return None
-            except Exception:
-                return None
-
-        # 防止循环检测
-        recent_tool_calls: list[str] = []  # 记录最近的工具调用
-        max_repeated_calls = 3  # 连续相同调用超过此次数则强制结束
-
-        MAX_TASK_MODEL_SWITCHES = 2
-        _task_switch_count = 0
-        _total_llm_retries = 0
-        MAX_TOTAL_LLM_RETRIES = 3
-
-        # 追问计数器：当 LLM 没有调用工具时，最多追问几次
-        no_tool_call_count = 0
-        max_no_tool_retries = max(0, int(getattr(settings, "force_tool_call_max_retries", 2)))
-
-        # 获取 cancel_event（用于 LLM 调用竞速取消）
-        _cancel_event = (
-            self.agent_state.current_task.cancel_event
-            if self.agent_state and self.agent_state.current_task
-            else asyncio.Event()
-        )
-
-        def _fail_task(error: str) -> TaskResult:
-            """Finish task execution with a stable TaskResult failure contract."""
-            duration = time.time() - start_time
+        success = False
+        response = ""
+        error = ""
+        iterations = 0
+        try:
+            run_messages = [{"role": "user", "content": task.description}]
+            if not hasattr(self, "reasoning_engine"):
+                response = await self._cancellable_llm_call(run_messages)
+            else:
+                response = await self.reasoning_engine.run(
+                    run_messages,
+                    tools=self._effective_tools,
+                    system_prompt=system_prompt,
+                    base_system_prompt=system_prompt,
+                    task_description=task.description,
+                    task_monitor=task_monitor,
+                    session_type="cli",
+                    conversation_id=conversation_id,
+                    mode="agent",
+                    is_sub_agent=getattr(self, "_is_sub_agent_call", False),
+                )
+            success = True
+            iterations = max(
+                1, len(getattr(self.reasoning_engine, "_last_react_trace", []) or [])
+            )
+            task.mark_completed(result=response)
+            return TaskResult(
+                success=True,
+                data=response,
+                iterations=iterations,
+                duration_seconds=time.time() - start_time,
+            )
+        except Exception as e:
+            error = str(e)
             task.mark_failed(error)
-            task_monitor.complete(success=False, response="", error=error)
+            logger.error(f"Task {task.id} failed: {error}")
             return TaskResult(
                 success=False,
                 error=error,
-                iterations=iteration,
-                duration_seconds=duration,
+                iterations=iterations,
+                duration_seconds=time.time() - start_time,
             )
-
-        try:
-            while iteration < max_tool_iterations:
-                # C8: 每轮迭代开始时检查任务是否被取消
-                if self._task_cancelled:
-                    logger.info(f"[StopTask] Task cancelled in execute_task: {self._cancel_reason}")
-                    return _fail_task("✅ 任务已停止。")
-
-                iteration += 1
-                logger.info(f"Task iteration {iteration}")
-
-                # 任务监控：开始迭代
-                task_monitor.begin_iteration(iteration, current_model)
-
-                # === 安全模型切换检查 ===
-                # 检查是否超时且重试次数已用尽
-                if task_monitor.should_switch_model:
-                    # 熔断检查：防止无限模型切换循环
-                    _task_switch_count += 1
-                    if _task_switch_count > MAX_TASK_MODEL_SWITCHES:
-                        logger.error(
-                            f"[Task:{task.id}] Exceeded max model switches "
-                            f"({MAX_TASK_MODEL_SWITCHES}), aborting task"
-                        )
-                        return _fail_task(
-                            "❌ 任务执行失败，已尝试多个模型仍无法恢复。\n"
-                            "💡 你可以直接重新发送来重试。"
-                        )
-
-                    new_model = task_monitor.fallback_model
-                    if not new_model:
-                        logger.warning(
-                            "[ModelSwitch] No fallback model available for sub-agent timeout"
-                        )
-                        return _fail_task("任务失败：所有模型端点均不可用，请检查网络连接。")
-                    task_monitor.switch_model(
-                        new_model,
-                        f"任务执行超过 {task_monitor.timeout_seconds} 秒，重试 {task_monitor.retry_count} 次后切换",
-                        reset_context=True,
-                    )
-
-                    endpoint_name = _resolve_endpoint_name(new_model)
-                    if endpoint_name:
-                        ok, msg = self.brain.switch_model(
-                            endpoint_name=endpoint_name,
-                            hours=0.05,
-                            reason=f"task_timeout:{task.id}",
-                            conversation_id=conversation_id,
-                        )
-                        if not ok:
-                            logger.error(
-                                f"[ModelSwitch] switch_model failed: {msg}. "
-                                f"Aborting task (no healthy endpoint)."
-                            )
-                            return _fail_task(
-                                f"❌ 任务失败：模型切换失败（{msg}），无法继续执行。\n"
-                                "💡 建议：请检查网络连接，或在设置中心确认至少有一个模型配置正确。"
-                            )
-                    else:
-                        logger.warning(f"[ModelSwitch] Cannot resolve endpoint for '{new_model}'")
-
-                    current_model = new_model
-
-                    # === 关键：重置上下文，废弃工具调用历史 ===
-                    logger.warning(
-                        f"[ModelSwitch] Task {task.id}: Switching to {new_model}, resetting context. "
-                        f"Discarding {len(messages) - 1} tool-related messages"
-                    )
-                    messages = [original_task_message.copy()]
-
-                    # 添加模型切换说明 + tool-state revalidation barrier
-                    messages.append(
-                        {
-                            "role": "user",
-                            "content": (
-                                "[系统提示] 发生模型切换：之前的 tool_use/tool_result 历史已清除。现在所有工具状态一律视为未知。\n"
-                                "在执行任何状态型工具前，必须先做状态复核：浏览器先 browser_open；MCP 先 list_mcp_servers；桌面先 desktop_window/desktop_inspect。\n"
-                                "请从头开始处理上面的任务请求。"
-                            ),
-                        }
-                    )
-
-                    # 重置循环检测
-                    recent_tool_calls.clear()
-
-                try:
-                    # 检查并压缩上下文（任务执行可能产生大量工具输出）
-                    if iteration > 1:
-                        messages = await self._compress_context(
-                            messages, system_prompt=_build_effective_system_prompt_task()
-                        )
-
-                    # 调用 Brain（可被 cancel_event 中断）
-                    response = await self._cancellable_llm_call(
-                        _cancel_event,
-                        max_tokens=self.brain.max_tokens,
-                        system=_build_effective_system_prompt_task(),
-                        tools=self._effective_tools,
-                        messages=messages,
-                        conversation_id=conversation_id,
-                    )
-
-                    # 成功调用，重置重试计数
-                    task_monitor.reset_retry_count()
-
-                except UserCancelledError:
-                    logger.info(
-                        f"[StopTask] LLM call interrupted by user cancel in execute_task {task.id}"
-                    )
-                    _cancel_message = await self._handle_cancel_farewell(
-                        messages, _build_effective_system_prompt_task(), current_model
-                    )
-                    return _fail_task(_cancel_message)
-
-                except Exception as e:
-                    logger.error(f"[LLM] Brain call failed in task {task.id}: {e}")
-
-                    # ── 全局重试计数 ──
-                    _total_llm_retries += 1
-                    if _total_llm_retries > MAX_TOTAL_LLM_RETRIES:
-                        logger.error(
-                            f"[Task:{task.id}] Global retry limit reached "
-                            f"({_total_llm_retries}/{MAX_TOTAL_LLM_RETRIES}), aborting"
-                        )
-                        return _fail_task(
-                            f"❌ 任务执行失败，已重试 {MAX_TOTAL_LLM_RETRIES} 次仍无法恢复。\n"
-                            f"错误: {str(e)[:200]}\n"
-                            "💡 你可以直接重新发送来重试。"
-                        )
-
-                    # ── 结构性错误快速熔断 ──
-                    from ..llm.types import AllEndpointsFailedError as _Aefe
-                    from .reasoning_engine import ReasoningEngine
-
-                    if isinstance(e, _Aefe) and e.is_structural:
-                        _already = getattr(self, "_task_structural_stripped", False)
-                        if not _already:
-                            stripped, did_strip = ReasoningEngine._strip_heavy_content(messages)
-                            if did_strip:
-                                logger.warning(
-                                    f"[Task:{task.id}] Structural error: stripping heavy content, retrying once"
-                                )
-                                self._task_structural_stripped = True
-                                messages.clear()
-                                messages.extend(stripped)
-                                llm_client = getattr(self.brain, "_llm_client", None)
-                                if llm_client:
-                                    llm_client.reset_all_cooldowns(include_structural=True)
-                                continue
-                        logger.error(f"[Task:{task.id}] Structural error, aborting: {str(e)[:200]}")
-                        return _fail_task(
-                            f"❌ API 请求格式错误，无法恢复。\n"
-                            f"错误: {str(e)[:200]}\n"
-                            "💡 你可以直接重新发送来重试。"
-                        )
-
-                    # 记录错误并判断是否应该重试
-                    should_retry = task_monitor.record_error(str(e))
-
-                    if should_retry:
-                        logger.info(
-                            f"[LLM] Will retry (attempt {task_monitor.retry_count}, "
-                            f"global {_total_llm_retries}/{MAX_TOTAL_LLM_RETRIES})"
-                        )
-                        try:
-                            await self._cancellable_await(asyncio.sleep(2), _cancel_event)
-                        except UserCancelledError:
-                            _cancel_message = await self._handle_cancel_farewell(
-                                messages, _build_effective_system_prompt_task(), current_model
-                            )
-                            return _fail_task(_cancel_message)
-                        continue
-                    else:
-                        _task_switch_count += 1
-                        if _task_switch_count > MAX_TASK_MODEL_SWITCHES:
-                            logger.error(
-                                f"[Task:{task.id}] Exceeded max model switches "
-                                f"({MAX_TASK_MODEL_SWITCHES}), aborting task"
-                            )
-                            return _fail_task(
-                                f"❌ 任务执行失败，已尝试多个模型仍无法恢复。\n"
-                                f"错误: {str(e)[:200]}\n"
-                                "💡 你可以直接重新发送来重试。"
-                            )
-
-                        new_model = task_monitor.fallback_model
-                        if not new_model:
-                            logger.warning(
-                                "[ModelSwitch] No fallback model available for sub-agent error"
-                            )
-                            return _fail_task("任务失败：所有模型端点均不可用，请检查网络连接。")
-                        task_monitor.switch_model(
-                            new_model,
-                            f"LLM 调用失败，重试 {task_monitor.retry_count} 次后切换: {e}",
-                            reset_context=True,
-                        )
-                        endpoint_name = _resolve_endpoint_name(new_model)
-                        if endpoint_name:
-                            ok, msg = self.brain.switch_model(
-                                endpoint_name=endpoint_name,
-                                hours=0.05,
-                                reason=f"task_error:{task.id}",
-                                conversation_id=conversation_id,
-                            )
-                            if not ok:
-                                logger.warning(
-                                    f"[ModelSwitch] switch_model failed: {msg}. "
-                                    f"Not resetting retry_count."
-                                )
-                                # switch_model 失败（目标在冷静期），不重置 retry_count
-                                # 直接 break，避免无限重试
-                                return _fail_task(
-                                    f"❌ 任务失败：模型切换失败（{msg}），无法继续执行。\n"
-                                    "💡 建议：请检查网络连接，或在设置中心确认至少有一个模型配置正确。"
-                                )
-                        else:
-                            logger.warning(
-                                f"[ModelSwitch] Cannot resolve endpoint for '{new_model}'"
-                            )
-                        current_model = new_model
-
-                        # 重置上下文 + barrier
-                        logger.warning(
-                            f"[ModelSwitch] Task {task.id}: Switching to {new_model} due to errors, resetting context"
-                        )
-                        messages = [original_task_message.copy()]
-                        messages.append(
-                            {
-                                "role": "user",
-                                "content": (
-                                    "[系统提示] 发生模型切换：之前的 tool_use/tool_result 历史已清除。现在所有工具状态一律视为未知。\n"
-                                    "在执行任何状态型工具前，必须先做状态复核：浏览器先 browser_open；MCP 先 list_mcp_servers；桌面先 desktop_window/desktop_inspect。\n"
-                                    "请从头开始处理上面的任务请求。"
-                                ),
-                            }
-                        )
-                        recent_tool_calls.clear()
-                        continue
-
-                # 检测 max_tokens 截断
-                _task_stop = getattr(response, "stop_reason", "")
-                if str(_task_stop) == "max_tokens":
-                    logger.warning(
-                        f"[Task:{task.id}] ⚠️ LLM output truncated (stop_reason=max_tokens, limit={self.brain.max_tokens})"
-                    )
-
-                # 处理响应
-                tool_calls = []
-                text_content = ""
-
-                for block in response.content:
-                    if block.type == "text":
-                        text_content += block.text
-                    elif block.type == "tool_use":
-                        tool_calls.append(
-                            {
-                                "id": block.id,
-                                "name": block.name,
-                                "input": block.input,
-                            }
-                        )
-
-                # 任务监控：结束迭代
-                task_monitor.end_iteration(text_content if text_content else "")
-
-                cleaned_text = ""
-                candidate_is_progress_only = False
-                # 如果有文本响应，保存（过滤 thinking 标签和工具调用模拟文本）
-                if text_content:
-                    cleaned_text = clean_llm_response(text_content)
-                    candidate_is_progress_only = (
-                        not has_executed_tools
-                        and not tool_calls
-                        and _looks_like_progress_only_task_text(cleaned_text)
-                    )
-                    # 只有无工具调用的可见文本才作为候选最终响应；短进度句不保存，
-                    # 避免最终兜底前把“我来执行...”误当成结果。
-                    if (
-                        not tool_calls
-                        and cleaned_text
-                        and not candidate_is_progress_only
-                        and _prefer_task_final_response(cleaned_text, final_response)
-                    ):
-                        final_response = cleaned_text
-
-                # 如果没有工具调用，检查是否需要强制要求调用工具
-                if not tool_calls:
-                    no_tool_call_count += 1
-
-                    # 如果模型只给了短进度句，给一次温和机会继续；一旦已有可见结果，
-                    # 直接收束，避免后续短元总结覆盖完整正文。
-                    should_nudge_for_result = (
-                        candidate_is_progress_only
-                        and no_tool_call_count <= min(max_no_tool_retries, 1)
-                    )
-                    if should_nudge_for_result:
-                        logger.warning(
-                            f"[ForceToolCall] Task LLM returned progress text without tool calls "
-                            f"(attempt {no_tool_call_count}/{max_no_tool_retries})"
-                        )
-
-                        # 将 LLM 的响应加入历史
-                        if text_content:
-                            messages.append(
-                                {
-                                    "role": "assistant",
-                                    "content": [{"type": "text", "text": text_content}],
-                                }
-                            )
-
-                        # 追加强制要求调用工具的消息
-                        messages.append(
-                            {
-                                "role": "user",
-                                "content": (
-                                    "[系统] 请继续完成任务，并在完成时把用户需要看到的最终结果完整写在回复正文中。"
-                                    "如确实需要工具，请调用合适工具；如不需要工具，请直接给出最终结果。"
-                                ),
-                            }
-                        )
-                        continue  # 继续循环，让 LLM 调用工具
-
-                    # 追问次数用尽，任务完成
-                    break
-
-                # 循环检测：记录工具调用签名
-                call_signature = "|".join(
-                    [f"{tc['name']}:{sorted(tc['input'].items())}" for tc in tool_calls]
-                )
-                recent_tool_calls.append(call_signature)
-
-                # 只保留最近的调用记录
-                if len(recent_tool_calls) > max_repeated_calls:
-                    recent_tool_calls = recent_tool_calls[-max_repeated_calls:]
-
-                # 检测连续重复调用
-                if len(recent_tool_calls) >= max_repeated_calls:
-                    if len(set(recent_tool_calls)) == 1:
-                        logger.warning(
-                            f"[Loop Detection] Same tool call repeated {max_repeated_calls} times, forcing task end"
-                        )
-                        final_response = (
-                            "任务执行中检测到重复操作，已自动结束。如需继续，请重新描述任务。"
-                        )
-                        break
-
-                # 执行工具调用
-                # MiniMax M2.1 Interleaved Thinking 支持：
-                # 必须完整保留 thinking 块以保持思维链连续性
-                assistant_content = []
-                for block in response.content:
-                    if block.type == "thinking":
-                        # 保留 thinking 块（MiniMax M2.1 要求）
-                        assistant_content.append(
-                            {
-                                "type": "thinking",
-                                "thinking": block.thinking
-                                if hasattr(block, "thinking")
-                                else str(block),
-                            }
-                        )
-                    elif block.type == "text":
-                        assistant_content.append({"type": "text", "text": block.text})
-                    elif block.type == "tool_use":
-                        assistant_content.append(
-                            {
-                                "type": "tool_use",
-                                "id": block.id,
-                                "name": block.name,
-                                "input": block.input,
-                            }
-                        )
-
-                messages.append({"role": "assistant", "content": assistant_content})
-
-                # 执行每个工具并收集结果
-                # execute_task() 场景没有“工具间中断检查”的强需求，可按配置启用并行
-                tool_results, executed_names, _ = await self.tool_executor.execute_batch(
-                    tool_calls,
-                    state=self.agent_state.current_task if self.agent_state else None,
-                    task_monitor=task_monitor,
-                    allow_interrupt_checks=False,
-                    capture_delivery_receipts=False,
-                )
-                if executed_names:
-                    has_executed_tools = True
-
-                messages.append({"role": "user", "content": tool_results})
-
-                # === 统一处理 skip 反思 + 用户插入消息 ===
-                if self.agent_state and self.agent_state.current_task:
-                    await self.agent_state.current_task.process_post_tool_signals(messages)
-
-                # 注意：不在工具执行后检查 stop_reason，让循环继续获取 LLM 的最终总结
-            # 循环结束后，如果 final_response 为空，尝试让 LLM 生成一个总结
-            if not final_response or len(final_response.strip()) < 10:
-                logger.info("Task completed but no final response, requesting summary...")
-                try:
-                    # 请求 LLM 生成任务完成总结
-                    messages.append(
-                        {
-                            "role": "user",
-                            "content": "任务执行完毕。请简要总结一下执行结果和完成情况。",
-                        }
-                    )
-                    _tt_sum = set_tracking_context(
-                        TokenTrackingContext(
-                            operation_type="task_summary",
-                            session_id=conversation_id or "",
-                            channel="scheduler",
-                        )
-                    )
-                    try:
-                        summary_response = await self._cancellable_await(
-                            self.brain.messages_create_async(
-                                max_tokens=1000,
-                                system=_build_effective_system_prompt_task(),
-                                messages=messages,
-                                conversation_id=conversation_id,
-                            ),
-                            _cancel_event,
-                        )
-                    finally:
-                        reset_tracking_context(_tt_sum)
-                    for block in summary_response.content:
-                        if block.type == "text":
-                            final_response = clean_llm_response(block.text)
-                            break
-                except UserCancelledError:
-                    final_response = "✅ 任务已停止。"
-                except Exception as e:
-                    logger.warning(f"Failed to get summary: {e}")
-                    final_response = "任务已执行完成。"
         finally:
-            # 清理 per-conversation override，避免影响后续任务/会话
-            with contextlib.suppress(Exception):
-                self.brain.restore_default_model(conversation_id=conversation_id)
+            try:
+                task_monitor.complete(success=success, response=response or "", error=error)
+            except Exception:
+                pass
+            if success:
+                try:
+                    from ..utils.desktop_notify import notify_task_completed_async
 
-        # === 完成任务监控 ===
-        metrics = task_monitor.complete(
-            success=True,
-            response=final_response,
-        )
-
-        # === 后台复盘分析（如果任务耗时过长，不阻塞响应） ===
-        if metrics.retrospect_needed:
-            # 创建后台任务执行复盘，不等待结果
-            self._bg_tasks.create_task(
-                self._do_task_retrospect_background(task_monitor, task.session_id or task.id)
-            )
-            logger.info(f"[Task:{task.id}] Retrospect scheduled (background)")
-
-        task.mark_completed(final_response)
-
-        duration = time.time() - start_time
-
-        # === 桌面通知（仅本地通道：cli/desktop；IM 通道已有自己的通知机制）===
-        if settings.desktop_notify_enabled and not getattr(
-            self, "_suppress_desktop_task_notification", False
-        ):
-            _session = getattr(self, "_current_session", None)
-            _channel = getattr(_session, "channel", "cli") if _session else "cli"
-            if _channel in ("cli", "desktop"):
-                from .desktop_notify import notify_task_completed_async
-
-                self._bg_tasks.create_task(
-                    notify_task_completed_async(
-                        task.description[:80],
-                        success=True,
-                        duration_seconds=duration,
-                        sound=settings.desktop_notify_sound,
+                    self._bg_tasks.create_task(
+                        notify_task_completed_async(
+                            task.description[:80],
+                            success=True,
+                            duration_seconds=time.time() - start_time,
+                            sound=settings.desktop_notify_sound,
+                        )
                     )
-                )
-
-        return TaskResult(
-            success=True,
-            data=final_response,
-            iterations=iteration,
-            duration_seconds=duration,
-        )
+                except Exception:
+                    pass
 
     def _format_task_result(self, result: TaskResult) -> str:
         """格式化任务结果"""

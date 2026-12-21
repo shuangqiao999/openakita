@@ -2500,20 +2500,14 @@ class OrgRuntime:
         )
 
     def _get_shared_profile(self, profile_id: str) -> Any:
-        """Get an AgentProfile from the shared ProfileStore via orchestrator."""
+        """Get an AgentProfile from the shared ProfileStore."""
         try:
-            from openakita.main import _orchestrator
-            if _orchestrator and hasattr(_orchestrator, "_profile_store"):
-                return _orchestrator._profile_store.get(profile_id)
-        except (ImportError, AttributeError):
-            pass
-        try:
-            from openakita.agents.profile import get_profile_store
+            from ..core.service_refs import get_profile_store
+
             store = get_profile_store()
-            return store.get(profile_id)
+            return store.get(profile_id) if store is not None else None
         except Exception:
-            pass
-        return None
+            return None
 
     # ------------------------------------------------------------------
     # Message handler (called by messenger when a node receives a message)
@@ -2739,10 +2733,12 @@ class OrgRuntime:
     def _done_callback(self, org_id: str, task_key: str) -> None:
         """Cleanup callback for completed org tasks."""
         try:
-            from openakita.main import _orchestrator
-            if _orchestrator and hasattr(_orchestrator, "_task_queue"):
-                _orchestrator._task_queue.deregister_task(task_key)
-        except (ImportError, AttributeError):
+            from ..core.service_refs import get_task_queue
+
+            tq = get_task_queue()
+            if tq is not None:
+                tq.deregister_task(task_key)
+        except Exception:
             pass
 
     def _register_clone_in_messenger(self, org_id: str, clone: OrgNode) -> None:
@@ -3283,10 +3279,12 @@ class OrgRuntime:
     async def _get_task_queue(self):
         """Get the global TaskQueue for org/node task tracking."""
         try:
-            from openakita.main import _orchestrator
-            if _orchestrator and hasattr(_orchestrator, "_task_queue"):
-                return _orchestrator._task_queue
-        except (ImportError, AttributeError):
+            from ..core.service_refs import get_task_queue
+
+            tq = get_task_queue()
+            if tq is not None:
+                return tq
+        except Exception:
             pass
         from openakita.agents.task_queue import TaskQueue
         return TaskQueue(max_concurrent=5)
@@ -3294,15 +3292,12 @@ class OrgRuntime:
     def _node_active_count(self, org_id: str, node_id: str) -> int:
         """Count running (not-done) tasks for a node via global TaskQueue."""
         try:
-            from openakita.main import _orchestrator
-            if _orchestrator and hasattr(_orchestrator, "_task_queue"):
-                tq_obj = _orchestrator._task_queue
-                ids = tq_obj._index.get((org_id, node_id), set())
-                return sum(
-                    1 for tid in ids
-                    if tid in tq_obj._registered and not tq_obj._registered[tid].done()
-                )
-        except (ImportError, AttributeError):
+            from ..core.service_refs import get_task_queue
+
+            tq = get_task_queue()
+            if tq is not None:
+                return tq.get_node_active_count_sync(org_id, node_id)
+        except Exception:
             pass
         return 0
 
