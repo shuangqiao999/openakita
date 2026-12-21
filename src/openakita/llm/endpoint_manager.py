@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import locale
 import logging
 import os
 import shutil
@@ -17,59 +16,12 @@ import threading
 import time
 from pathlib import Path
 
+from .config import _parse_env_content as _parse_env
+from .config import _read_text_robust
+
 logger = logging.getLogger(__name__)
 
 _ENDPOINT_LISTS = ("endpoints", "compiler_endpoints", "stt_endpoints", "embedding_endpoints")
-
-
-def _strip_bom(raw: bytes) -> bytes:
-    """Strip UTF-8 BOM if present."""
-    if raw.startswith(b"\xef\xbb\xbf"):
-        return raw[3:]
-    return raw
-
-
-def _read_text_robust(path: Path) -> str:
-    """Read a text file with BOM stripping and encoding fallback."""
-    if not path.exists():
-        return ""
-    raw = path.read_bytes()
-    raw = _strip_bom(raw)
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        logger.warning("Failed to decode %s as UTF-8, falling back to system encoding", path)
-        try:
-            return raw.decode(locale.getpreferredencoding(False), errors="replace")
-        except Exception:
-            return raw.decode("utf-8", errors="replace")
-
-
-def _parse_env(content: str) -> dict[str, str]:
-    """Parse .env content into key-value dict."""
-    env: dict[str, str] = {}
-    for line in content.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-            inner = value[1:-1]
-            if "\\" in inner:
-                inner = inner.replace("\\\\", "\x00").replace('\\"', '"').replace("\x00", "\\")
-            value = inner
-        else:
-            for sep in (" #", "\t#"):
-                idx = value.find(sep)
-                if idx != -1:
-                    value = value[:idx].rstrip()
-                    break
-        env[key] = value
-    return env
 
 
 def _needs_quoting(value: str) -> bool:

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import shutil
 from pathlib import Path
 
@@ -23,6 +24,32 @@ _BROWSER_URL_ARG_KEYS = frozenset(
 )
 
 _injected_browser_urls: dict[str, str] = {}
+
+_SERVER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+def validate_server_name(name: str) -> str:
+    """Validate an MCP server name used as a directory name.
+
+    Raises ValueError for empty or traversal-capable names.
+    """
+    if (
+        not isinstance(name, str)
+        or not name
+        or name in (".", "..")
+        or not _SERVER_NAME_RE.fullmatch(name)
+    ):
+        raise ValueError(f"Invalid MCP server name: {name!r}")
+    return name
+
+
+def _safe_server_dir(config_base_dir: Path, name: str) -> Path:
+    validate_server_name(name)
+    base = config_base_dir.resolve()
+    server_dir = (base / name).resolve()
+    if not server_dir.is_relative_to(base):
+        raise ValueError(f"Invalid MCP server name: {name!r}")
+    return server_dir
 
 
 async def prepare_chrome_devtools_args(client: MCPClient, server_name: str) -> None:
@@ -124,7 +151,7 @@ async def add_server_to_workspace(
 
     Returns a result dict with keys: status, server, path, connect_result.
     """
-    server_dir = config_base_dir / name
+    server_dir = _safe_server_dir(config_base_dir, name)
     server_dir.mkdir(parents=True, exist_ok=True)
 
     resolved_args = (
@@ -200,7 +227,7 @@ async def remove_server_from_workspace(
 
     Returns a result dict with keys: status, server, removed, message (optional).
     """
-    server_dir = config_base_dir / name
+    server_dir = _safe_server_dir(config_base_dir, name)
 
     if not server_dir.exists():
         if builtin_dir and (builtin_dir / name).exists():

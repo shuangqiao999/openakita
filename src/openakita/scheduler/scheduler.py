@@ -462,8 +462,16 @@ class TaskScheduler:
 
     @staticmethod
     def _deterministic_jitter(task_id: str, max_jitter_seconds: int = 10) -> float:
-        """基于 task_id 的确定性抖动，防止多任务同时触发雷群"""
-        return (hash(task_id) % (max_jitter_seconds * 1000)) / 1000.0
+        """基于 task_id 的确定性抖动，防止多任务同时触发雷群。
+
+        使用稳定哈希（SHA-256），避免 Python 进程随机化 hash() 导致重启后
+        调度时间漂移。
+        """
+        import hashlib
+
+        digest = hashlib.sha256(task_id.encode("utf-8")).digest()
+        value = int.from_bytes(digest[:8], "big")
+        return (value % (max_jitter_seconds * 1000)) / 1000.0
 
     async def _scheduler_loop(self) -> None:
         """调度循环"""

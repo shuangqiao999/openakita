@@ -160,7 +160,7 @@ async def ws_events(ws: WebSocket):
                 # Handle ping
                 if msg == "ping":
                     await ws.send_text(json.dumps({"event": "pong", "ts": time.time()}))
-            except (asyncio.TimeoutError, TimeoutError):
+            except TimeoutError:
                 # Send server-side ping to keep connection alive
                 try:
                     await ws.send_text(json.dumps({"event": "ping", "ts": time.time()}))
@@ -193,3 +193,12 @@ async def broadcast_event(event: str, data: Any = None) -> None:
             return
 
     await manager.broadcast(event, data)
+
+
+# Register the API broadcaster for core-layer modules (decouples core -> api).
+try:
+    from openakita.core.events_bus import set_event_broadcaster
+
+    set_event_broadcaster(broadcast_event)
+except Exception:  # pragma: no cover - defensive
+    pass

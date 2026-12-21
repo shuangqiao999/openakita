@@ -9,6 +9,7 @@ Security: Only serves files under the current workspace directory.
 
 import logging
 import mimetypes
+import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
@@ -74,7 +75,7 @@ async def serve_file(request: Request, path: str = ""):
     workspace_resolved = workspace.resolve()
     safe_roots = [
         workspace_resolved,
-        Path.home().resolve(),  # Allow files from user home (Downloads, etc.)
+        Path(tempfile.gettempdir()).resolve(),  # Agent temp files only
     ]
 
     is_safe = any(full_path.is_relative_to(root) for root in safe_roots)

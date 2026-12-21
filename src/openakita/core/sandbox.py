@@ -36,6 +36,8 @@ class SandboxPolicy:
             "/root",
             os.path.expanduser("~/.ssh"),
             os.path.expanduser("~/.aws"),
+            os.path.expanduser("~/.config/gcloud"),
+            "C:/Windows/System32/config",
         ]
     )
     allowed_commands: list[str] = field(default_factory=list)
@@ -89,9 +91,10 @@ class CommandSandbox:
 
     def check_command(self, command: str) -> SandboxVerdict:
         """检查命令是否被允许执行。"""
+        normalized_cmd = " ".join(command.strip().split())
         # Check denied commands (exact match / glob)
         for denied in self._policy.denied_commands:
-            if fnmatch.fnmatch(command.strip(), denied):
+            if fnmatch.fnmatch(normalized_cmd, " ".join(denied.split())):
                 return SandboxVerdict(
                     allowed=False,
                     reason=f"Command matches deny rule: {denied}",
@@ -154,15 +157,27 @@ class CommandSandbox:
             return ""
 
         for part in parts:
-            if not part.startswith("/") and not part.startswith("~"):
+            token = part
+            # Handle VAR=/path/arg style tokens and options like --dir=/path
+            if "=" in token and not token.startswith("="):
+                token = token.split("=", 1)[1]
+            expanded = os.path.expandvars(os.path.expanduser(token))
+            looks_absolute = (
+                token.startswith("/")
+                or token.startswith("~")
+                or token.startswith("./")
+                or token.startswith("../")
+                or re.match(r"^[A-Za-z]:[\\/]", token) is not None
+            )
+            if not looks_absolute:
                 continue
 
-            expanded = os.path.expanduser(part)
-            abs_path = os.path.abspath(expanded)
-
+            abs_path = os.path.abspath(expanded).replace("\\", "/").lower()
             for denied in self._policy.denied_dirs:
-                denied_abs = os.path.abspath(os.path.expanduser(denied))
-                if abs_path.startswith(denied_abs):
+                denied_abs = (
+                    os.path.abspath(os.path.expanduser(denied)).replace("\\", "/").lower()
+                )
+                if abs_path == denied_abs or abs_path.startswith(denied_abs.rstrip("/") + "/"):
                     return f"Path '{abs_path}' is in denied directory: {denied}"
 
         return ""
@@ -184,8 +199,10 @@ class SandboxResult:
 
 
 class SandboxExecutor:
-    """轻量沙箱执行器 — 基于 subprocess 的基础隔离。
+    """轻量命令策略检查器 — 基于 subprocess 的进程级执行。
 
+    注意: 本类不做 OS 级隔离（无容器/namespace/权限降级），仅是执行前的
+    规则检查。不可将它当作强安全边界来运行不可信命令。
     未来可扩展为 Docker/seatbelt/landlock 后端。
     """
 
@@ -230,7 +247,7 @@ class SandboxExecutor:
                 stderr=stderr_bytes.decode("utf-8", errors="replace"),
                 returncode=proc.returncode or 0,
             )
-        except (asyncio.TimeoutError, TimeoutError):
+        except TimeoutError:
             try:
                 proc.kill()
             except Exception:

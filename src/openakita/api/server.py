@@ -303,7 +303,14 @@ def create_app(
                 origins.append(cap_origin)
         cors_kwargs["allow_origins"] = origins
     else:
-        cors_kwargs["allow_origin_regex"] = r".*"
+        # Never default to a wildcard origin with credentials enabled: that
+        # lets any website issue authenticated cross-origin requests to the
+        # local API. Restrict the implicit allowlist to local app origins.
+        cors_kwargs["allow_origin_regex"] = (
+            r"^(https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?|"
+            r"https?://(tauri\.localhost|app\.localhost)(:\d+)?|"
+            r"tauri://localhost|capacitor://localhost|app://localhost)$"
+        )
     app.add_middleware(CORSMiddleware, **cors_kwargs)
 
     # Store references in app state
@@ -518,7 +525,7 @@ def create_app(
 
     async def _startup_health_checks(app):
         """Background task: endpoint + compiler health checks.
-        
+
         Runs as fire-and-forget after HTTP is ready; failures do not
         block the server from accepting requests.
         """

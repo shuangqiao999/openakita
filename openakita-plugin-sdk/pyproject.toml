@@ -25,3 +25,11 @@ Documentation = "https://docs.openakita.ai/plugins/"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/openakita_plugin_sdk"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"

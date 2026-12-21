@@ -1531,7 +1531,7 @@ class PolicyEngine:
                 f"累计拒绝={self._total_denials}, Agent 进入只读模式"
             )
             try:
-                from openakita.api.routes.websocket import broadcast_event
+                from .events_bus import broadcast_event
 
                 task = asyncio.ensure_future(broadcast_event(
                     "security:death_switch",

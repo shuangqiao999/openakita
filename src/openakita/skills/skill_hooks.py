@@ -104,7 +104,9 @@ class SkillHookRunner:
 
         import os as _os
 
-        env = dict(_os.environ)
+        from ..utils.subprocess_env import scrub_sensitive_env
+
+        env = scrub_sensitive_env(_os.environ)
         env["OPENAKITA_SKILL_ID"] = self._skill_id
         env["OPENAKITA_HOOK_NAME"] = hook_name
         if env_extra:

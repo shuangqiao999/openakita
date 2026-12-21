@@ -350,24 +350,23 @@ if __name__ == "__main__":
         return code
 
     async def _test_script(self, script_path: Path) -> bool:
-        """测试脚本"""
-        logger.info(f"Testing script: {script_path}")
+        """校验脚本语法。
 
-        # 语法检查
-        result = await self.shell.run(f'python -m py_compile "{script_path}"')
-
-        if not result.success:
-            logger.error(f"Syntax error: {result.stderr}")
+        安全: 只做静态编译检查，不执行 LLM 生成的脚本。自动执行不受信任的
+        生成代码等同于任意代码执行，必须由用户显式触发运行。
+        """
+        logger.info(f"Validating script syntax: {script_path}")
+        try:
+            source = script_path.read_text(encoding="utf-8")
+            compile(source, str(script_path), "exec")
+        except SyntaxError as exc:
+            logger.error(f"Syntax error: {exc}")
+            return False
+        except OSError as exc:
+            logger.error(f"Cannot read script: {exc}")
             return False
 
-        # 尝试运行 --help
-        result = await self.shell.run(f'python "{script_path}" --help')
-
-        if not result.success:
-            logger.error(f"Script error: {result.output}")
-            return False
-
-        logger.info("Script test passed")
+        logger.info("Script syntax check passed")
         return True
 
     async def _fix_script(self, code: str, name: str, description: str) -> str | None:

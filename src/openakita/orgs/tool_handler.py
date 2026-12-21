@@ -1084,6 +1084,11 @@ class OrgToolHandler:
             logger.debug("delegate closed-chain check skipped: %s", exc)
 
         chain_depth = self._runtime._chain_delegation_depth.get(chain_id, 0)
+        # 新建子 chain 时 chain_id 尚无深度记录；深度必须继承调用方 chain，
+        # 否则多级委派永远只会看到第 1 层，上限形同虚设。
+        if parent_chain and parent_chain != chain_id:
+            parent_depth = self._runtime._chain_delegation_depth.get(parent_chain, 0)
+            chain_depth = max(chain_depth, parent_depth)
         max_depth = self._effective_max_delegation_depth(org)
         if chain_depth + 1 > max_depth:
             return (

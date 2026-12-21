@@ -85,7 +85,7 @@ async def maybe_broadcast_death_switch_reset(result: dict[str, Any]) -> None:
     if result.get("kind") != "security_death_switch" or result.get("status") != "ok":
         return
     try:
-        from openakita.api.routes.websocket import broadcast_event
+        from .events_bus import broadcast_event
 
         await broadcast_event("security:death_switch", {"active": False})
     except Exception:

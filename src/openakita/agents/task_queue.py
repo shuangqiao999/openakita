@@ -212,6 +212,32 @@ class TaskQueue:
                 completed_id[:8],
             )
 
+    def _propagate_failure(self, failed_id: str, exc: BaseException) -> None:
+        """Fail all transitive dependants so they never wait forever."""
+        stack = [failed_id]
+        while stack:
+            fid = stack.pop()
+            for tid, deps in list(self._dependency_map.items()):
+                if fid not in deps:
+                    continue
+                self._dependency_map.pop(tid, None)
+                deferred = self._deferred_tasks.pop(tid, None)
+                fut = self._results.get(tid)
+                if fut is not None and not fut.done():
+                    if isinstance(exc, asyncio.CancelledError):
+                        fut.cancel()
+                    else:
+                        fut.set_exception(
+                            RuntimeError(f"Dependency {fid[:8]} failed: {exc}")
+                        )
+                if deferred is not None:
+                    stack.append(tid)
+                    logger.debug(
+                        "[TaskQueue] Propagated failure %s -> %s",
+                        fid[:8],
+                        tid[:8],
+                    )
+
     async def cancel(self, task_id: str) -> bool:
         async with self._lock:
             for t in self._heap:
@@ -263,6 +289,10 @@ class TaskQueue:
         while self._running:
             async with self._lock:
                 task = heapq.heappop(self._heap) if self._heap else None
+                if task is None:
+                    # Clear under the same lock used by enqueue() so an item
+                    # pushed right after the pop cannot be lost.
+                    self._not_empty.clear()
 
             if task is None:
                 if self._enable_work_stealing:
@@ -270,7 +300,6 @@ class TaskQueue:
                     if stolen:
                         task = stolen
                 if task is None:
-                    self._not_empty.clear()
                     await self._not_empty.wait()
                     if not self._running:
                         break
@@ -304,16 +333,20 @@ class TaskQueue:
             self._total_completed += 1
             async with self._lock:
                 self._completed_ids.add(task.task_id)
-            self._release_dependants(task.task_id)
+                self._release_dependants(task.task_id)
         except asyncio.CancelledError:
             if fut and not fut.done():
                 fut.cancel()
             self._total_cancelled += 1
+            async with self._lock:
+                self._propagate_failure(task.task_id, asyncio.CancelledError())
         except Exception as e:
             if fut and not fut.done():
                 fut.set_exception(e)
             self._total_failed += 1
             logger.error("[TaskQueue] Task %s failed: %s", task.task_id[:8], e)
+            async with self._lock:
+                self._propagate_failure(task.task_id, e)
 
     async def _cleanup_loop(self) -> None:
         while self._running:

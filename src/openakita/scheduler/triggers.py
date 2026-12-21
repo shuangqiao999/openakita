@@ -242,30 +242,54 @@ class CronTrigger(Trigger):
         """
         result = set()
 
+        def _validate(v: int) -> int:
+            if v < min_val or v > max_val:
+                raise ValueError(
+                    f"Invalid value {v} in field '{field}' for cron: {self.expression} "
+                    f"(expected {min_val}-{max_val})"
+                )
+            return v
+
         for part in field.split(","):
             if part == "*":
                 result.update(range(min_val, max_val + 1))
             elif "/" in part:
                 # 步进 (*/N 或 M-N/S)
-                base, step = part.split("/")
-                step = int(step)
+                base, step_raw = part.split("/", 1)
+                step = int(step_raw)
+                if step <= 0:
+                    raise ValueError(
+                        f"Invalid step {step} in cron: {self.expression}"
+                    )
 
                 if base == "*":
                     result.update(range(min_val, max_val + 1, step))
                 elif "-" in base:
-                    start, end = map(int, base.split("-"))
+                    start, end = (int(x) for x in base.split("-", 1))
+                    _validate(start)
+                    _validate(end)
+                    if start > end:
+                        raise ValueError(
+                            f"Invalid range {base} in cron: {self.expression}"
+                        )
                     result.update(range(start, end + 1, step))
                 else:
-                    start = int(base)
+                    start = _validate(int(base))
                     result.update(range(start, max_val + 1, step))
             elif "-" in part:
                 # 范围
-                start, end = map(int, part.split("-"))
+                start, end = (int(x) for x in part.split("-", 1))
+                _validate(start)
+                _validate(end)
+                if start > end:
+                    raise ValueError(f"Invalid range {part} in cron: {self.expression}")
                 result.update(range(start, end + 1))
             else:
                 # 单个值
-                result.add(int(part))
+                result.add(_validate(int(part)))
 
+        if not result:
+            raise ValueError(f"Empty field '{field}' in cron: {self.expression}")
         return result
 
     def get_next_run_time(self, last_run: datetime | None = None) -> datetime:
@@ -289,9 +313,7 @@ class CronTrigger(Trigger):
                     break
                 continue
 
-            if current.day not in self.day_spec or current.weekday() not in self._convert_weekday(
-                self.weekday_spec
-            ):
+            if not self._day_matches(current):
                 # 跳到下一天
                 current = (current + timedelta(days=1)).replace(hour=0, minute=0)
                 if current > start + timedelta(days=max_iterations):
@@ -319,7 +341,18 @@ class CronTrigger(Trigger):
             return current
 
         logger.warning(f"Could not find next run time for cron: {self.expression}")
-        return start + timedelta(days=365)
+        raise ValueError(f"No valid next run time found for cron: {self.expression}")
+
+    def _day_matches(self, dt: datetime) -> bool:
+        """Standard cron day matching: if both DOM and DOW are restricted,
+        either may match (OR); otherwise both constraints apply (AND)."""
+        dom_restricted = self.day_spec != set(range(1, 32))
+        dow_restricted = self.weekday_spec != set(range(0, 7))
+        dom_ok = dt.day in self.day_spec
+        dow_ok = dt.weekday() in self._convert_weekday(self.weekday_spec)
+        if dom_restricted and dow_restricted:
+            return dom_ok or dow_ok
+        return dom_ok and dow_ok
 
     @staticmethod
     def _next_in_set(current_val: int, spec: set[int]) -> int | None:
@@ -343,9 +376,8 @@ class CronTrigger(Trigger):
         return (
             dt.minute in self.minute_spec
             and dt.hour in self.hour_spec
-            and dt.day in self.day_spec
+            and self._day_matches(dt)
             and dt.month in self.month_spec
-            and dt.weekday() in self._convert_weekday(self.weekday_spec)
         )
 
     def _convert_weekday(self, weekday_spec: set[int]) -> set[int]:

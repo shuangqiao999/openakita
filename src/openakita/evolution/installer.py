@@ -112,7 +112,7 @@ class AutoInstaller:
         if not package:
             package = gap.name.lower().replace(" ", "-")
 
-        if not re.match(r"^[a-zA-Z0-9_.-]+$", package):
+        if not re.match(r"^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$", package):
             logger.warning("[AutoInstaller] 拒绝非法的包名: %s", package)
             return InstallResult(
                 success=False,
@@ -155,6 +155,15 @@ class AutoInstaller:
             )
 
         package = gap.name.lower().replace(" ", "-")
+
+        if not re.match(r"^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$", package):
+            logger.warning("[AutoInstaller] 拒绝非法的 npm 包名: %s", package)
+            return InstallResult(
+                success=False,
+                capability=gap.name,
+                method="npm",
+                details=f"包名包含非法字符: {package}",
+            )
 
         logger.info(f"Trying npm install: {package}")
 

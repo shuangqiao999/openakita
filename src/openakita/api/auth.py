@@ -1,8 +1,9 @@
 """
 Web access authentication for OpenAkita.
 
-Single-password mode with JWT tokens. Local requests (127.0.0.1) are exempt
-from authentication to preserve the desktop experience.
+Single-password mode with JWT tokens. Local requests (127.0.0.1) without an
+untrusted browser Origin are exempt from authentication to preserve the desktop
+experience.
 
 Storage: data/web_access.json
 """
@@ -14,6 +15,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from pathlib import Path
@@ -325,6 +327,30 @@ def _is_auth_exempt(path: str) -> bool:
     return any(path.startswith(prefix) for prefix in AUTH_EXEMPT_PREFIXES)
 
 
+_TRUSTED_LOCAL_ORIGIN_RE = re.compile(
+    r"^(?:"
+    r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?|"
+    r"https?://(?:tauri\.localhost|app\.localhost)(?::\d+)?|"
+    r"tauri://localhost|capacitor://localhost|app://localhost"
+    r")$",
+    re.IGNORECASE,
+)
+
+
+def _is_trusted_local_origin(request: Request) -> bool:
+    """Return True when Origin is absent or is a known local app origin.
+
+    Direct native clients (Tauri, CLI, curl) send no Origin header, while
+    browsers always send one for cross-origin requests. A malicious website
+    can still connect to 127.0.0.1, so localhost exemption must be refused
+    when the request carries an untrusted Origin.
+    """
+    origin = request.headers.get("origin", "").strip()
+    if not origin:
+        return True
+    return bool(_TRUSTED_LOCAL_ORIGIN_RE.match(origin))
+
+
 def create_auth_middleware(config: WebAccessConfig):
     """Create the authentication middleware function."""
 
@@ -349,8 +375,10 @@ def create_auth_middleware(config: WebAccessConfig):
         # (e.g. Tauri desktop) also comes from 127.0.0.1 but has NO
         # X-Forwarded-For.  We use this to distinguish the two: direct local
         # connections are still exempt; proxy-forwarded ones must authenticate.
-        if _is_local_request(request) and (
-            not trust_proxy or not request.headers.get("x-forwarded-for")
+        if (
+            _is_local_request(request)
+            and (not trust_proxy or not request.headers.get("x-forwarded-for"))
+            and _is_trusted_local_origin(request)
         ):
             return await call_next(request)
 

@@ -293,6 +293,9 @@ class OrgRuntime:
         self._org_semaphores: dict[str, asyncio.Semaphore] = {}
 
         self._save_locks: dict[str, asyncio.Lock] = {}
+        # 每个节点的执行串行锁：同一节点共享同一个 Agent 实例，
+        # 并发运行会互相覆盖 _org_context / current_chain / 会话状态。
+        self._node_run_locks: dict[str, asyncio.Lock] = {}
 
         self._node_consecutive_failures: dict[str, int] = {}
         self._org_quota_failures: dict[str, int] = {}
@@ -1412,38 +1415,42 @@ class OrgRuntime:
         if node.status == NodeStatus.OFFLINE:
             return {"error": f"{node.role_title} 已下线"}
 
-        sem = self._get_org_semaphore(org.id)
-        async with sem:
-            tq = await self._get_task_queue()
-            if tq is None:
-                return await self._activate_and_run_inner(
-                    org, node, prompt, chain_id,
-                    activation_origin=activation_origin,
-                )
+        node_lock = self._node_run_locks.setdefault(
+            f"{org.id}:{node.id}", asyncio.Lock()
+        )
+        async with node_lock:
+            sem = self._get_org_semaphore(org.id)
+            async with sem:
+                tq = await self._get_task_queue()
+                if tq is None:
+                    return await self._activate_and_run_inner(
+                        org, node, prompt, chain_id,
+                        activation_origin=activation_origin,
+                    )
 
-            # Submit through global TaskQueue for per-node concurrency control
-            async def _runner() -> dict:
-                """Captures org/node/prompt in closure; runs inside TaskQueue."""
-                return await self._activate_and_run_inner(
-                    org, node, prompt, chain_id,
-                    activation_origin=activation_origin,
-                )
+                # Submit through global TaskQueue for per-node concurrency control
+                async def _runner() -> dict:
+                    """Captures org/node/prompt in closure; runs inside TaskQueue."""
+                    return await self._activate_and_run_inner(
+                        org, node, prompt, chain_id,
+                        activation_origin=activation_origin,
+                    )
 
-            try:
-                future = await tq.enqueue_task(
-                    factory=_runner,
-                    org_id=org.id,
-                    node_id=node.id,
-                    max_concurrent=self.max_concurrent_per_node,
-                )
-                result = await future
-                return result
-            except asyncio.CancelledError:
-                logger.info(
-                    "[OrgRuntime] Task cancelled via TaskQueue: %s:%s",
-                    org.id, node.id,
-                )
-                return {"ok": False, "cancelled": True, "reason": "task_cancelled"}
+                try:
+                    future = await tq.enqueue_task(
+                        factory=_runner,
+                        org_id=org.id,
+                        node_id=node.id,
+                        max_concurrent=self.max_concurrent_per_node,
+                    )
+                    result = await future
+                    return result
+                except asyncio.CancelledError:
+                    logger.info(
+                        "[OrgRuntime] Task cancelled via TaskQueue: %s:%s",
+                        org.id, node.id,
+                    )
+                    return {"ok": False, "cancelled": True, "reason": "task_cancelled"}
 
     async def _activate_and_run_inner(
         self, org: Organization, node: OrgNode, prompt: str,

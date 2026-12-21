@@ -496,6 +496,66 @@ async def write_env(body: EnvUpdateRequest, request: Request):
     _sensitive_key_re = _re.compile(
         r"(TOKEN|SECRET|PASSWORD|KEY|APIKEY|CREDENTIAL)", _re.IGNORECASE
     )
+    _valid_key_re = _re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+    _blocked_env_keys = {
+        "PATH",
+        "PATHEXT",
+        "PYTHONPATH",
+        "PYTHONHOME",
+        "PYTHONSTARTUP",
+        "PYTHONUSERBASE",
+        "PYTHONEXECUTABLE",
+        "PYTHONNOUSERSITE",
+        "LD_PRELOAD",
+        "LD_LIBRARY_PATH",
+        "DYLD_INSERT_LIBRARIES",
+        "DYLD_LIBRARY_PATH",
+        "NODE_OPTIONS",
+        "NODE_PATH",
+        "ELECTRON_RUN_AS_NODE",
+        "BASH_ENV",
+        "ENV",
+        "SHELLOPTS",
+        "GIT_SSH_COMMAND",
+        "GIT_EXEC_PATH",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "COMSPEC",
+        "WINDIR",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+        "OPENAKITA_WEB_PASSWORD",
+        "TRUST_PROXY",
+    }
+    all_keys = list(body.entries.keys()) + list(body.delete_keys)
+    invalid_keys = [
+        k
+        for k in all_keys
+        if not _valid_key_re.match(k) or k.upper() in _blocked_env_keys
+    ]
+    if invalid_keys:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "invalid_env_keys",
+                "message": f"Disallowed environment keys: {', '.join(invalid_keys)}",
+            },
+        )
+    unsafe_values = [
+        k for k, v in body.entries.items() if "\n" in v or "\r" in v
+    ]
+    if unsafe_values:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "invalid_env_values",
+                "message": f"Values must be single-line: {', '.join(unsafe_values)}",
+            },
+        )
     runtime_key_map = _runtime_env_key_map()
     safe_entries: dict[str, str] = {}
     runtime_entries: dict[str, str] = {}

@@ -246,10 +246,15 @@ class MCPHandler:
 
         from ...config import settings
         from ..mcp import VALID_TRANSPORTS
+        from ..mcp_workspace import validate_server_name
 
         name = params.get("name", "").strip()
         if not name:
             return "❌ 服务器名称不能为空"
+        try:
+            validate_server_name(name)
+        except ValueError:
+            return "❌ 服务器名称非法：仅允许字母、数字、下划线、点和连字符，且不能包含路径分隔符"
 
         transport = params.get("transport", "stdio")
         if transport not in VALID_TRANSPORTS:
@@ -303,10 +308,15 @@ class MCPHandler:
     async def _remove_server(self, params: dict) -> str:
         """移除 MCP 服务器配置"""
         from ...config import settings
+        from ..mcp_workspace import validate_server_name
 
         name = params.get("name", "").strip()
         if not name:
             return "❌ 服务器名称不能为空"
+        try:
+            validate_server_name(name)
+        except ValueError:
+            return "❌ 服务器名称非法：仅允许字母、数字、下划线、点和连字符，且不能包含路径分隔符"
 
         result = await remove_server_from_workspace(
             name,

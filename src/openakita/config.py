@@ -123,6 +123,10 @@ class Settings(BaseSettings):
         default=True,
         description="任务失败时是否自动分析缺失能力并生成技能",
     )
+    auto_evolve_auto_execute: bool = Field(
+        default=False,
+        description="是否允许自进化自动安装依赖/生成并运行技能脚本（默认关闭，需显式授权）",
+    )
     benchmark_evolve_enabled: bool = Field(
         default=True,
         description="是否启用 benchmark 驱动的实验循环（定期自主优化）",

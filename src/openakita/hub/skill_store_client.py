@@ -16,6 +16,7 @@ import json
 import logging
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -215,7 +216,19 @@ class SkillStoreClient:
             repo_part = install_url
             skill_name = install_url.rsplit("/", 1)[-1]
 
-        skill_dir = target_dir / skill_name
+        # Security: the skill name becomes a directory name and is later used
+        # with shutil.rmtree(). Reject anything that could escape target_dir
+        # (path separators, traversal segments, drive letters, control chars).
+        if (
+            not skill_name
+            or skill_name in (".", "..")
+            or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", skill_name)
+        ):
+            raise ValueError(f"Invalid skill name: {skill_name!r}")
+        resolved_target = target_dir.resolve()
+        skill_dir = (resolved_target / skill_name).resolve()
+        if not skill_dir.is_relative_to(resolved_target):
+            raise ValueError(f"Invalid skill name: {skill_name!r}")
         if skill_dir.exists():
             logger.info(f"Skill {skill_name} already exists, updating...")
             shutil.rmtree(skill_dir)

@@ -34,6 +34,32 @@ export async function apiPost<T = unknown>(
   return res.json() as Promise<T>;
 }
 
+export async function apiPut<T = unknown>(
+  url: string,
+  body?: unknown,
+  opts?: { timeout?: number; signal?: AbortSignal },
+): Promise<T> {
+  const signal =
+    opts?.signal ?? (opts?.timeout ? AbortSignal.timeout(opts.timeout) : undefined);
+  const res = await safeFetch(url, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: body != null ? JSON.stringify(body) : undefined,
+    signal,
+  });
+  return res.json() as Promise<T>;
+}
+
+export async function apiDelete<T = unknown>(
+  url: string,
+  opts?: { timeout?: number; signal?: AbortSignal },
+): Promise<T> {
+  const signal =
+    opts?.signal ?? (opts?.timeout ? AbortSignal.timeout(opts.timeout) : undefined);
+  const res = await safeFetch(url, { method: "DELETE", signal });
+  return res.json() as Promise<T>;
+}
+
 export async function apiPostRaw(
   url: string,
   body?: unknown,

@@ -16,7 +16,9 @@ Reason -> Act -> Observe 三阶段循环。
 
 import asyncio
 import contextlib
+import contextvars
 import copy
+import functools
 import hashlib
 import json
 import logging
@@ -28,13 +30,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from ..api.routes.websocket import broadcast_event
 from ..config import settings
 from ..llm.converters.tools import PARSE_ERROR_KEY
 from ..tracing.tracer import get_tracer
 from .agent_state import AgentState, TaskState, TaskStatus
 from .context_manager import ContextManager
 from .context_manager import _CancelledError as _CtxCancelledError
+from .events_bus import broadcast_event
 
 # Prefer shared types from decisions.py; fallback to local definitions
 # for compatibility with older wheel builds that lack the module.
@@ -73,6 +75,35 @@ from .response_handler import (
 )
 from .stream_accumulator import StreamAccumulator, post_process_streamed_decision
 from .supervisor import TOKEN_ANOMALY_THRESHOLD, RuntimeSupervisor
+
+_engine_run_ctx: contextvars.ContextVar[bool] = contextvars.ContextVar(
+    "openakita_engine_run", default=False
+)
+
+
+def _serialized_engine_run(fn):
+    """Serialize top-level engine runs per instance/event-loop.
+
+    ReasoningEngine keeps per-run mutable state on the instance. Concurrent
+    top-level runs on the same instance would overwrite each other. Nested
+    runs triggered by tool handlers within the same task are allowed.
+    """
+
+    @functools.wraps(fn)
+    async def wrapper(self, *args, **kwargs):
+        if _engine_run_ctx.get():
+            return await fn(self, *args, **kwargs)
+        loop = asyncio.get_running_loop()
+        locks = self.__dict__.setdefault("_run_locks_by_loop", {})
+        lock = locks.setdefault(id(loop), asyncio.Lock())
+        async with lock:
+            token = _engine_run_ctx.set(True)
+            try:
+                return await fn(self, *args, **kwargs)
+            finally:
+                _engine_run_ctx.reset(token)
+
+    return wrapper
 
 # 不产出"最终交付物"的管理类工具集合 —— 用于：
 #   1) ``tools_executed_in_task`` 标记（仅这些工具被调用 → 视为本轮无实质执行）
@@ -1699,6 +1730,7 @@ class ReasoningEngine:
         )
         return False
 
+    @_serialized_engine_run
     async def run(
         self,
         messages: list[dict],
@@ -3380,6 +3412,7 @@ class ReasoningEngine:
 
     # ==================== 流式输出 (SSE) ====================
 
+    @_serialized_engine_run
     async def reason_stream(
         self,
         messages: list[dict],

@@ -218,6 +218,13 @@ class AutoEvolver:
         if not self._skill_gen:
             return EvolutionResult(action="skip", reason="SkillGenerator 不可用")
 
+        from ..config import settings
+
+        if not getattr(settings, "auto_evolve_auto_execute", False):
+            detail = "自动生成技能需人工授权（设置 AUTO_EVOLVE_AUTO_EXECUTE=true 后启用）"
+            self._log_evolution("weak_verification", task_description, "flagged", detail)
+            return EvolutionResult(action="flagged", reason=detail)
+
         try:
             gen_result = await self._skill_gen.generate(
                 f"任务验证器: {task_description[:100]}", name=None
@@ -262,6 +269,18 @@ class AutoEvolver:
         gaps = [g for g in analysis.missing_capabilities if g.priority >= 7]
         if not gaps:
             return EvolutionResult(action="skip", reason="未识别到高优先级能力缺口")
+
+        from ..config import settings
+
+        if not getattr(settings, "auto_evolve_auto_execute", False):
+            detail = (
+                "自动安装依赖/生成技能需人工授权"
+                "（设置 AUTO_EVOLVE_AUTO_EXECUTE=true 后启用）"
+            )
+            if suggestion:
+                detail += f" | 分析建议: {suggestion[:200]}"
+            self._log_evolution(harness_gap, task_description, "flagged", detail)
+            return EvolutionResult(action="flagged", reason=detail)
 
         installed: list[dict] = []
         generated: list[dict] = []

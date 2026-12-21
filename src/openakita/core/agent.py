@@ -4707,23 +4707,36 @@ class Agent:
         if not self._initialized:
             await self.initialize()
 
-        # 懒初始化 CLI Session（在 Agent 生命周期内持久存在）
-        if not hasattr(self, "_cli_session") or self._cli_session is None:
+        # 按 session_id 隔离持久会话，避免不同组织节点/调用方串扰
+        session_key = session_id or "cli"
+        sessions = getattr(self, "_chat_sessions", None)
+        if sessions is None:
+            sessions = {}
+            self._chat_sessions = sessions
+        if session_key == "cli":
+            existing_cli = getattr(self, "_cli_session", None)
+            if existing_cli is not None and sessions.get("cli") is not existing_cli:
+                sessions["cli"] = existing_cli
+        session = sessions.get(session_key)
+        if session is None:
             from ..sessions.session import Session
 
-            self._cli_session = Session.create(channel="cli", chat_id="cli", user_id="user")
-            self._cli_session.set_metadata("_memory_manager", self.memory_manager)
+            session = Session.create(channel="cli", chat_id=session_key, user_id="user")
+            session.set_metadata("_memory_manager", self.memory_manager)
+            sessions[session_key] = session
+        if session_key == "cli":
+            self._cli_session = session
 
         # 模拟 Gateway 的消息管理流程：先记录用户消息到 Session
-        self._cli_session.add_message("user", message)
-        session_messages = self._cli_session.context.get_messages()
+        session.add_message("user", message)
+        session_messages = session.context.get_messages()
 
         # 委托给统一的 chat_with_session
         response = await self.chat_with_session(
             message=message,
             session_messages=session_messages,
-            session_id=session_id or self._cli_session.id,
-            session=self._cli_session,
+            session_id=session_id or session.id,
+            session=session,
             gateway=None,  # CLI 无 Gateway
         )
 
@@ -4735,7 +4748,7 @@ class Agent:
                 _cli_meta["tool_summary"] = _cli_tool_summary
         except Exception:
             pass
-        self._cli_session.add_message("assistant", response, **_cli_meta)
+        session.add_message("assistant", response, **_cli_meta)
 
         # 同步更新旧属性（保持向后兼容：conversation_history 属性、/status 命令等依赖）
         self._conversation_history.append(

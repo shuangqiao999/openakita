@@ -608,13 +608,13 @@ class ShellTool:
     async def npm_install(self, package: str, global_: bool = False) -> CommandResult:
         """使用 npm 安装包"""
         flag = "-g " if global_ else ""
-        return await self.run(f"npm install {flag}{package}")
+        return await self.run(f"npm install {flag}{shlex.quote(package)}")
 
     async def git_clone(self, url: str, path: str | None = None) -> CommandResult:
         """克隆 Git 仓库"""
-        cmd = f"git clone {url}"
+        cmd = f"git clone {shlex.quote(url)}"
         if path:
-            cmd += f" {path}"
+            cmd += f" {shlex.quote(path)}"
         return await self.run(cmd)
 
     async def run_powershell(self, command: str) -> CommandResult:
