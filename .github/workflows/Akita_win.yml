@@ -59,7 +59,7 @@ jobs:
             TAG="v${VERSION}"
             echo "从代码自动获取版本: ${VERSION}"
           fi
-          
+
           # 确定要 checkout 的 ref
           if [ -n "${{ github.event.inputs.ref }}" ]; then
             REF="${{ github.event.inputs.ref }}"
@@ -70,11 +70,11 @@ jobs:
           else
             REF="${{ github.sha }}"
           fi
-          
+
           echo "version=${VERSION}" >> $GITHUB_OUTPUT
           echo "tag=${TAG}" >> $GITHUB_OUTPUT
           echo "ref=${REF}" >> $GITHUB_OUTPUT
-          
+
           echo "📦 版本号: ${VERSION}"
           echo "🏷️ 标签: ${TAG}"
           echo "🔖 提交: ${REF}"
@@ -160,30 +160,30 @@ jobs:
           echo "=========================================="
           echo "🧹 开始清理所有构建缓存"
           echo "=========================================="
-          
+
           pip cache purge || true
           rm -rf ~/.cache/pip || true
           rm -rf ~/AppData/Local/pip/cache || true
-          
+
           npm cache clean --force || true
           rm -rf ~/.npm || true
           rm -rf ~/AppData/Local/npm-cache || true
-          
+
           rm -rf apps/setup-center/node_modules || true
-          
+
           rm -rf apps/setup-center/.vite || true
           rm -rf apps/setup-center/dist || true
           rm -rf apps/setup-center/dist-web || true
-          
+
           rm -rf build/openakita-server || true
           rm -rf build/pyinstaller_work || true
           rm -rf dist/openakita-server || true
-          
+
           rm -rf *.egg-info || true
           rm -rf build/lib || true
           find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
           find . -type d -name "*.pyc" -exec rm -rf {} + 2>/dev/null || true
-          
+
           echo "=========================================="
           echo "✅ 所有缓存清理完成"
           echo "=========================================="
@@ -215,18 +215,40 @@ jobs:
           python-version: '3.11'
           cache: pip
 
-      - name: 安装 UPX 二进制压缩工具（修复 SSL 吊销错误）
+      # ========== 修复: 用 PowerShell Expand-Archive 替代 unzip ==========
+      - name: 安装 UPX 二进制压缩工具（修复 SSL 吊销 + unzip 缺失）
         shell: bash
         run: |
+          set -euo pipefail
           echo "=========================================="
           echo "📦 安装 UPX 压缩工具"
           echo "=========================================="
           # 使用 --ssl-no-revoke 绕过吊销检查，解决 CRYPT_E_REVOCATION_OFFLINE 错误
           curl -L --ssl-no-revoke -o upx.zip https://github.com/upx/upx/releases/download/v4.2.4/upx-4.2.4-win64.zip
-          unzip -o upx.zip
+
+          # 🔧 关键修复: windows-latest 的 Git Bash 不再自带 unzip
+          # 使用 Windows 内置 PowerShell 的 Expand-Archive 解压（无需任何额外依赖）
+          echo "📦 使用 PowerShell Expand-Archive 解压..."
+          powershell.exe -NoProfile -NonInteractive -Command "Expand-Archive -Path 'upx.zip' -DestinationPath '.' -Force"
+
+          # 校验解压结果
+          if [ ! -f "upx-4.2.4-win64/upx.exe" ]; then
+            echo "❌ UPX 解压失败，目录内容:"
+            ls -la
+            exit 1
+          fi
+
           mkdir -p ~/bin
           cp upx-4.2.4-win64/upx.exe ~/bin/
+          chmod +x ~/bin/upx.exe 2>/dev/null || true
+
+          # 立即生效（供本 step 内验证使用）
+          export PATH="$HOME/bin:$PATH"
+
+          # 持久化到后续 steps
           echo "$HOME/bin" >> $GITHUB_PATH
+
+          # 验证（同 step 内使用刚 export 的 PATH）
           upx --version
 
       - name: 设置 Node.js
@@ -269,29 +291,29 @@ jobs:
           export PYTHONIOENCODING=utf-8
           export LANG=en_US.UTF-8
           export LC_ALL=en_US.UTF-8
-          
+
           pip cache purge
           rm -rf ~/.cache/pip
-          
+
           python -m pip install --upgrade pip setuptools wheel
           pip install cython
           pip install numpy --only-binary=:all: --no-cache-dir
-          
+
           python -c "import numpy; import sys; sys.stdout.reconfigure(encoding='utf-8'); print('NumPy 优化状态:'); numpy.show_config()" 2>&1 || true
-          
+
           pip install hatchling --no-cache-dir
-          
+
           # 关键修复：先本地安装 SDK
           echo "📦 本地安装 openakita-plugin-sdk..."
           pip install ./openakita-plugin-sdk --no-cache-dir
-          
+
           # 再安装主包（此时 SDK 已可用）
           echo "📦 安装主包 openakita[all]..."
           pip install -e ".[all]" --no-cache-dir
-          
+
           pip install "pyinstaller>=6.18.0" --no-cache-dir
           pip install build --no-cache-dir
-          
+
           echo "✅ Python 依赖安装完成"
 
       - name: 清理之前的 PyInstaller 输出
@@ -310,12 +332,12 @@ jobs:
           rm -rf build/bootstrap-uv
           mkdir -p build/bootstrap-wheels
           mkdir -p build/bootstrap-uv
-          
+
           python -m build --wheel --outdir build/bootstrap-wheels
-          
+
           # 安装 uv 二进制用于 bootstrap
           python -m pip install --target build/bootstrap-uv --prefer-binary uv
-          
+
           python - <<'PY'
           import hashlib
           import json
@@ -327,7 +349,7 @@ jobs:
           bootstrap_dir = root / "apps" / "setup-center" / "src-tauri" / "resources" / "bootstrap"
           wheel_dir = bootstrap_dir / "wheels"
           bin_dir = bootstrap_dir / "bin"
-          
+
           # 复制 wheel
           wheels = sorted((root / "build" / "bootstrap-wheels").glob("openakita-*.whl"))
           if len(wheels) != 1:
@@ -356,13 +378,13 @@ jobs:
           # 更新 manifest
           sha256 = hashlib.sha256(dest.read_bytes()).hexdigest()
           uv_sha256 = hashlib.sha256(uv_dest.read_bytes()).hexdigest()
-          
+
           manifest_path = bootstrap_dir / "manifest.json"
           if manifest_path.exists():
               manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
           else:
               manifest = {}
-          
+
           manifest["wheel"] = {
               "name": f"wheels/{dest.name}",
               "sha256": sha256
@@ -372,7 +394,7 @@ jobs:
               "sha256": uv_sha256
           }
           manifest_path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-          
+
           print(f"Bootstrap wheel: {dest}")
           print(f"wheel sha256: {sha256}")
           print(f"Bootstrap uv: {uv_dest}")
@@ -395,9 +417,9 @@ jobs:
           echo "  • UPX 压缩: 已启用"
           echo "  • CPU 优化指令集: AVX2, BMI2, FMA, SSE4.2"
           echo "=========================================="
-          
+
           python build/build_backend.py
-          
+
           echo ""
           echo "📦 打包后的后端大小:"
           du -sh dist/openakita-server/ || true
@@ -508,7 +530,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          
+
           echo "=========================================="
           echo "🚀 AVX2 + BMI2 双重极致优化构建"
           echo "=========================================="
@@ -519,30 +541,30 @@ jobs:
           echo "  • 向量计算优化 (AVX2): 启用 SIMD 加速"
           echo "  • 位操作优化 (BMI2): 启用哈希/加密/压缩加速"
           echo "=========================================="
-          
+
           MAX_ATTEMPTS=2
           ATTEMPT=1
-          
+
           while [ $ATTEMPT -le $MAX_ATTEMPTS ]; do
             echo ""
             echo "=== 构建尝试 $ATTEMPT/$MAX_ATTEMPTS ==="
             echo "开始时间: $(date)"
             echo ""
-            
+
             cargo clean
             rm -rf src-tauri/target/release/incremental
-            
+
             export CARGO_PROFILE_RELEASE_LTO_FOR_PROC_MACRO=false
-            
+
             time npx tauri build --bundles "nsis"
             EXIT_CODE=$?
-            
+
             echo "结束时间: $(date)"
-            
+
             if [ $EXIT_CODE -eq 0 ]; then
               echo ""
               echo "✅ 构建成功 (尝试 $ATTEMPT)"
-              
+
               echo ""
               echo "📦 二进制文件信息:"
               TARGET_BASE="src-tauri/target"
@@ -553,16 +575,16 @@ jobs:
               fi
               exit 0
             fi
-            
+
             echo "❌ 构建失败 (退出码 $EXIT_CODE) 尝试 $ATTEMPT"
             ATTEMPT=$((ATTEMPT + 1))
-            
+
             if [ $ATTEMPT -le $MAX_ATTEMPTS ]; then
               echo "30秒后重试..."
               sleep 30
             fi
           done
-          
+
           echo "❌ 所有 $MAX_ATTEMPTS 次尝试均失败"
           exit 1
 
@@ -572,7 +594,7 @@ jobs:
           TARGET_BASE="apps/setup-center/src-tauri/target"
           RELEASE_DIR="${TARGET_BASE}/release"
           BUNDLE_DIR="${RELEASE_DIR}/bundle"
-          
+
           echo "=========================================="
           echo "📂 构建产物"
           echo "=========================================="
@@ -584,7 +606,7 @@ jobs:
           echo ""
           echo "== NSIS 安装包目录 =="
           ls -la "${BUNDLE_DIR}/nsis" || true
-          
+
           if ls "${BUNDLE_DIR}/nsis/"*.exe 1> /dev/null 2>&1; then
             echo ""
             echo "📊 安装包大小:"
@@ -624,7 +646,7 @@ jobs:
             cp -f "$sigf" "${OUT_DIR}/"
             sig_count=$((sig_count+1))
           done < <(find "${BUNDLE_DIR}" -type f -name "*.sig" -print0)
-          
+
           echo "✅ 已收集 ${found} 个 Windows 安装包 (AVX2 + BMI2 双重优化)"
           echo "✅ 已收集 ${sig_count} 个签名文件"
           echo ""
@@ -645,7 +667,7 @@ jobs:
           TARGET_BASE="apps/setup-center/src-tauri/target"
           BUNDLE_DIR="${TARGET_BASE}/release/bundle"
           OUT_DIR="${BUNDLE_DIR}/_upload"
-          
+
           echo "📤 上传构建产物到 GitHub 发布: $RELEASE_TAG"
           ls -la "${OUT_DIR}"
           gh release upload "${RELEASE_TAG}" "${OUT_DIR}"/* --clobber
