@@ -23,7 +23,7 @@ OpenAkita 是一个多智能体 AI 助手，基于 Python 3.11+ 异步架构，�
 | 上下文管理 | `ContextManager` | 对话上下文压缩和预算控制 |
 | Prompt 构建 | `PromptAssembler` | 分层组装 system prompt |
 | 工具执行 | `ToolExecutor` | 工具调度引擎（支持并行） |
-| 持久执行 | `RalphLoop` | "永不放弃"的持久任务循环 |
+| 持久执行 | `ReasoningEngine` | ReAct 推理与工具调用循环（`Task/TaskResult` 由 `core/ralph.py` 提供） |
 
 ### 对话处理流水线
 
@@ -38,19 +38,10 @@ OpenAkita 是一个多智能体 AI 助手，基于 Python 3.11+ 异步架构，�
 
 **流式对话入口**：`Agent.chat_with_session_stream(message, ...)` → SSE 事件流（每 token + 工具调用 + 完成）
 
-### Ralph Loop — 永不放弃引擎
+### ReAct 执行循环
 
-`core/ralph.py` — 核心执行循环。设计哲学：**持久化进度到 MEMORY.md，自动重启，自适应策略**。
-
-```
-while 任务未完成:
-    1. 从 MEMORY.md 加载进度
-    2. 执行一次推理迭代
-    3. 检查结果
-    4. 如果失败 → 分析原因 → 调整策略
-    5. 保存进度到 MEMORY.md
-    6. 继续下一轮
-```
+`core/reasoning_engine.py` — 统一推理循环（`run()` 非流式 / `reason_stream()` 流式），
+`Agent.execute_task()` 委托给 `run()`；任务状态 DTO (`Task`/`TaskResult`) 保留在 `core/ralph.py`。
 
 ---
 

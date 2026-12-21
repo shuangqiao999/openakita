@@ -8,8 +8,10 @@ OrgInbox — 统一消息收件箱
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 from collections import defaultdict
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -31,6 +33,52 @@ class OrgInbox:
         self._messages: dict[str, list[InboxMessage]] = defaultdict(list)
         self._next_approval_seq: dict[str, int] = {}
         self._listeners: dict[str, list[asyncio.Queue]] = defaultdict(list)
+        self._loaded: set[str] = set()
+
+    def _inbox_path(self, org_id: str) -> Path | None:
+        try:
+            org_dir = self._runtime._manager._org_dir(org_id)
+            return Path(org_dir) / "inbox.json"
+        except Exception:
+            return None
+
+    def _ensure_loaded(self, org_id: str) -> None:
+        if org_id in self._loaded:
+            return
+        self._loaded.add(org_id)
+        path = self._inbox_path(org_id)
+        if path is None or not path.exists():
+            return
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            messages = [
+                InboxMessage.from_dict(item)
+                for item in (raw.get("messages") or [])
+                if isinstance(item, dict)
+            ]
+            if messages:
+                self._messages[org_id] = messages
+            seq = raw.get("next_approval_seq")
+            if isinstance(seq, int) and seq > 0:
+                self._next_approval_seq[org_id] = seq
+        except Exception as e:
+            logger.warning("[OrgInbox] Failed to load inbox for %s: %s", org_id, e)
+
+    def _persist(self, org_id: str) -> None:
+        path = self._inbox_path(org_id)
+        if path is None:
+            return
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            payload = {
+                "messages": [m.to_dict() for m in self._messages.get(org_id, [])],
+                "next_approval_seq": self._next_approval_seq.get(org_id, 1),
+            }
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(path)
+        except Exception as e:
+            logger.debug("[OrgInbox] Persist failed for %s: %s", org_id, e)
 
     # ------------------------------------------------------------------
     # Push messages
@@ -49,6 +97,7 @@ class OrgInbox:
         approval_options: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> InboxMessage:
+        self._ensure_loaded(org_id)
         approval_id: str | None = None
         if requires_approval:
             seq = self._next_approval_seq.get(org_id, 1)
@@ -92,6 +141,7 @@ class OrgInbox:
             ))
             bucket[:] = bucket[-self.MAX_MESSAGES_PER_ORG:]
 
+        self._persist(org_id)
         self._notify_listeners(org_id, msg)
         return msg
 
@@ -156,6 +206,7 @@ class OrgInbox:
         limit: int = 50,
         offset: int = 0,
     ) -> list[InboxMessage]:
+        self._ensure_loaded(org_id)
         bucket = self._messages.get(org_id, [])
         result = list(bucket)
 
@@ -184,12 +235,14 @@ class OrgInbox:
         return result[offset : offset + limit]
 
     def get_message(self, org_id: str, msg_id: str) -> InboxMessage | None:
+        self._ensure_loaded(org_id)
         for m in self._messages.get(org_id, []):
             if m.id == msg_id:
                 return m
         return None
 
     def find_by_approval_id(self, org_id: str, approval_id: str) -> InboxMessage | None:
+        self._ensure_loaded(org_id)
         for m in self._messages.get(org_id, []):
             if m.approval_id == approval_id:
                 return m
@@ -199,21 +252,27 @@ class OrgInbox:
         msg = self.get_message(org_id, msg_id)
         if msg and msg.status == "unread":
             msg.status = "read"
+            self._persist(org_id)
             return True
         return False
 
     def mark_all_read(self, org_id: str) -> int:
+        self._ensure_loaded(org_id)
         count = 0
         for msg in self._messages.get(org_id, []):
             if msg.status == "unread":
                 msg.status = "read"
                 count += 1
+        if count:
+            self._persist(org_id)
         return count
 
     def unread_count(self, org_id: str) -> int:
+        self._ensure_loaded(org_id)
         return sum(1 for m in self._messages.get(org_id, []) if m.status == "unread")
 
     def pending_approval_count(self, org_id: str) -> int:
+        self._ensure_loaded(org_id)
         return sum(
             1 for m in self._messages.get(org_id, [])
             if m.requires_approval and m.status != "acted"
@@ -240,6 +299,7 @@ class OrgInbox:
         if decision == "approve":
             self._execute_approval_side_effects(org_id, msg)
 
+        self._persist(org_id)
         self._runtime.get_event_store(org_id).emit(
             "approval_resolved", by,
             {"msg_id": msg.id, "approval_id": msg.approval_id, "decision": decision},

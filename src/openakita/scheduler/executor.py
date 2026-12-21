@@ -1521,7 +1521,7 @@ class TaskExecutor:
                 kept: list = []
             else:
                 loop = ExperimentLoop(agent)
-                results = await loop.run_cycle(benchmark_report=report)
+                results = await loop.run_cycle(benchmark_report=report, allow_apply=True)
                 kept = [r for r in results if r.action == "keep"]
                 summary += f" | 实验: {len(results)}次, 保留{len(kept)}项改进"
 

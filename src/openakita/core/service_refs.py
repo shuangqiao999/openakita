@@ -18,14 +18,7 @@ def register_orchestrator(orchestrator: Any) -> None:
 
 
 def get_orchestrator() -> Any:
-    if _orchestrator is not None:
-        return _orchestrator
-    try:
-        from openakita import main as _main
-
-        return getattr(_main, "_orchestrator", None)
-    except Exception:
-        return None
+    return _orchestrator
 
 
 def get_task_queue() -> Any:

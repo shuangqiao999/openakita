@@ -72,31 +72,13 @@ def _friendly_error_hint(failed_providers: list | None = None, last_error: str =
             if err:
                 provider_errors.append(str(err))
 
-    # last_error 字符串中的关键字也参与分类（chat_stream 路径下 provider 上
-    # 可能没来得及打 _error_category 标记，但错误消息里仍保留 data_inspection 关键字）
+    # last_error 字符串中的关键字也参与分类（统一使用 error_types 分类器）
+    from .error_types import classify_error_text
+
     err_l = "\n".join([last_error or "", *provider_errors]).lower()
-    if (
-        "data_inspection" in err_l
-        or "datainspectionfailed" in err_l
-        or "inappropriate content" in err_l
-        or "content_filter" in err_l
-    ):
-        categories.add(FailoverReason.CONTENT_SAFETY)
-    if (
-        "quota_exhausted" in err_l
-        or "insufficient_quota" in err_l
-        or "insufficient balance" in err_l
-        or "payment required" in err_l
-        or "api error (402)" in err_l
-        or "http 402" in err_l
-        or "(402)" in err_l
-        or "余额不足" in err_l
-        or "额度不足" in err_l
-        or "额度已用尽" in err_l
-    ):
-        categories.add(FailoverReason.QUOTA)
-    if "invalid function response" in err_l:
-        categories.add(FailoverReason.STRUCTURAL)
+    _cat = classify_error_text(err_l)
+    if _cat != FailoverReason.UNKNOWN:
+        categories.add(_cat)
 
     if FailoverReason.CONTENT_SAFETY in categories:
         hints.append(

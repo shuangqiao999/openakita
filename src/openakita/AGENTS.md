@@ -8,8 +8,8 @@ Python backend for the OpenAkita multi-agent AI assistant.
 |--------|---------|
 | `core/agent.py` | Main Agent class — orchestrates brain, tools, identity, memory |
 | `core/brain.py` | LLM interaction layer (streaming, tool calls, retries) |
-| `core/ralph.py` | Ralph Loop — never-give-up execution with failure analysis |
-| `core/reasoning_engine.py` | ReAct reasoning engine (stream-based) |
+| `core/ralph.py` | Task / TaskResult / StopHook DTOs (legacy loop removed) |
+| `core/reasoning_engine.py` | ReAct reasoning engine (unified run / stream loop) |
 | `core/identity.py` | Loads SOUL.md, AGENT.md, USER.md, MEMORY.md |
 | `prompt/builder.py` | Assembles system prompt in layers (identity → runtime → catalogs → memory) |
 | `prompt/compiler.py` | Compiles identity files to `identity/runtime/` optimized fragments |

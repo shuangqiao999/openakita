@@ -25,7 +25,6 @@ import asyncio
 import contextlib
 import json
 import logging
-import os
 import re
 import threading
 import time
@@ -197,9 +196,7 @@ class MemoryManager:
         except Exception as e:
             logger.warning(f"[Manager] Failed to load from SQLite: {e}")
 
-        # Sync in-memory cache → JSON (keep JSON in sync, not the other way around)
-        if self._memories:
-            self._save_memories()
+        # SQLite/UnifiedStore is the single source of truth; no JSON dual-write.
 
     def _backfill_legacy_json_memories(self, existing_mems: list[Memory]) -> int:
         """Backfill old memories.json into SQLite when SQLite is incomplete.
@@ -289,28 +286,11 @@ class MemoryManager:
         return migrated
 
     def _save_memories(self) -> None:
-        """Save to memories.json (backward compat, dual-write)"""
-        import tempfile
+        """Legacy no-op: UnifiedStore(SQLite) 是唯一持久化真相。
 
-        try:
-            with self._memories_lock:
-                data = [m.to_dict() for m in self._memories.values()]
-            target_dir = self.memories_file.parent
-            fd, tmp_path = tempfile.mkstemp(
-                suffix=".tmp", prefix="memories_", dir=target_dir
-            )
-            try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-                os.replace(tmp_path, self.memories_file)
-            except BaseException:
-                try:
-                    os.unlink(tmp_path)
-                except OSError:
-                    pass
-                raise
-        except Exception as e:
-            logger.error(f"Failed to save memories.json: {e}")
+        保留方法名以兼容旧调用方；不再写 memories.json 第二份副本。
+        """
+        return None
 
     async def _save_memories_async(self) -> None:
         await asyncio.to_thread(self._save_memories)
@@ -335,17 +315,19 @@ class MemoryManager:
         # 排查跨用户串扰时不必再去翻代码或 DB。
         # 同时 user_id 仍为默认 "default" 时降级为 warning：在多用户 IM 通道下
         # 这往往意味着上游忘了把真实 OpenID 传下来，会导致所有人共用同一份长期记忆。
-        if self._current_user_id in ("default", "anonymous", ""):
+        _uid = getattr(self, "_current_user_id", "default")
+        _wid = getattr(self, "_current_workspace_id", "default")
+        if _uid in ("default", "anonymous", ""):
             logger.warning(
                 "[Memory] start_session(%s) using fallback user_id=%r workspace_id=%r — "
                 "long-term memories will be shared across all 'default' callers; "
                 "upstream channel/API entry should pass a real user_id to enforce tenant isolation.",
-                session_id, self._current_user_id, self._current_workspace_id,
+                session_id, _uid, _wid,
             )
         else:
             logger.info(
                 "[Memory] start_session(%s) tenant=(user=%s workspace=%s)",
-                session_id, self._current_user_id, self._current_workspace_id,
+                session_id, _uid, _wid,
             )
         self._session_turns = []
         self._recent_messages = []
@@ -1903,20 +1885,10 @@ class MemoryManager:
             if isinstance(e, LLMError):
                 self._reload_from_sqlite()
                 raise  # LLM unavailable — legacy fallback would fail too
-            logger.error(f"[Manager] Daily consolidation failed, using legacy: {e}")
-            from ..config import settings
-            from .daily_consolidator import DailyConsolidator
+            logger.error(f"[Manager] Daily consolidation failed: {e}")
+            result = {"success": False, "error": str(e)}
 
-            dc = DailyConsolidator(
-                data_dir=self.data_dir,
-                memory_md_path=self.memory_md_path,
-                memory_manager=self,
-                brain=self.brain,
-                identity_dir=settings.identity_path,
-            )
-            result = await dc.consolidate_daily()
-
-        # After consolidation, sync SQLite → in-memory cache → JSON
+        # After consolidation, sync SQLite → in-memory cache
         self._reload_from_sqlite()
         return result
 

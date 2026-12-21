@@ -547,7 +547,7 @@ OpenAkita 内置多种预设角色人格：
 
 **记忆与向量化（遗留功能，可选）：**
 
-> **注意**：向量记忆功能依赖 `sentence-transformers` 和 `chromadb`，这些组件已不再作为默认依赖安装。如需使用向量记忆，请手动安装：`pip install sentence-transformers chromadb`。未安装时系统将使用基于数据库的普通记忆方案。
+> **注意**：默认向量后端为 LanceDB（`lancedb`）；旧 `chromadb` / `api_embedding` 配置已退役并会自动映射到 LanceDB。未安装可用向量依赖时系统仍会回退到 FTS5 全文检索。
 
 | 配置项 | 默认值 | 说明 |
 |--------|--------|------|
@@ -641,7 +641,7 @@ OpenAkita 内置多种预设角色人格：
 
 ### 向量与记忆（遗留，可选）
 
-> 以下配置仅在手动安装 `sentence-transformers` 和 `chromadb` 后生效。
+> 以下配置仅在使用 LanceDB 向量后端（默认）时生效；`chromadb` 配置项已弃用。
 
 | 配置项 | 默认值 |
 |--------|--------|

@@ -18,9 +18,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from openakita.evolution.auto_evolve import AutoEvolver, EvolutionResult
+from openakita.evolution.auto_evolve import AutoEvolver
 from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkMetrics, BenchmarkTask
-from openakita.evolution.experiment_loop import ExperimentLoop, ExperimentResult, Hypothesis
+from openakita.evolution.experiment_loop import ExperimentLoop, Hypothesis
 from openakita.evolution.pattern_learner import PatternLearner, ToolPattern
 from openakita.evolution.research_org import ResearchOrg
 
@@ -419,8 +419,8 @@ class TestExperimentLoopSafety:
         with patch.object(BenchmarkEngine, "run_suite", side_effect=fake_suite):
             loop = ExperimentLoop(mock_agent, data_dir=tmp_path / "exp", project_root=tmp_path)
             loop._brain = None
-            t1 = asyncio.create_task(loop.run_cycle())
-            t2 = asyncio.create_task(loop.run_cycle())
+            t1 = asyncio.create_task(loop.run_cycle(allow_apply=True))
+            t2 = asyncio.create_task(loop.run_cycle(allow_apply=True))
             await asyncio.gather(t1, t2)
         assert call_order == ["start", "end", "start", "end"]
 
@@ -453,12 +453,14 @@ class TestResearchOrgSafety:
             call_order.append("end")
             return []
 
-        with patch.object(ResearchOrg, "_gather_performance_data", fake_gather):
-            with patch.object(ResearchOrg, "_run_analyst", fake_analyst):
-                org = ResearchOrg(mock_agent)
-                t1 = asyncio.create_task(org.run_research_cycle())
-                t2 = asyncio.create_task(org.run_research_cycle())
-                await asyncio.gather(t1, t2)
+        with (
+            patch.object(ResearchOrg, "_gather_performance_data", fake_gather),
+            patch.object(ResearchOrg, "_run_analyst", fake_analyst),
+        ):
+            org = ResearchOrg(mock_agent)
+            t1 = asyncio.create_task(org.run_research_cycle())
+            t2 = asyncio.create_task(org.run_research_cycle())
+            await asyncio.gather(t1, t2)
         assert call_order == ["start", "end", "start", "end"]
 
     def test_gather_performance_data_structure(self, mock_agent):
@@ -529,7 +531,7 @@ class TestPatternLearner:
         assert tools == ["web_search", "web_fetch"]
 
     def test_efficient_cluster_uses_median(self):
-        from openakita.evolution.pattern_learner import ToolSequence as TS
+        from openakita.evolution.pattern_learner import ToolSequence as TS  # noqa: N817
         seqs = [
             TS(task_category="test", tools=["a"], tokens_used=100, success=True, time_seconds=1),
             TS(task_category="test", tools=["b"], tokens_used=500, success=True, time_seconds=2),

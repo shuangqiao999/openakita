@@ -195,7 +195,26 @@ class ExperimentLoop:
         except Exception:
             return default
 
-    async def run_cycle(self, benchmark_report: Any = None) -> list[ExperimentResult]:
+    async def run_cycle(
+        self, benchmark_report: Any = None, *, allow_apply: bool = False
+    ) -> list[ExperimentResult]:
+        """运行实验循环。
+
+        自动改源码/.env 默认禁用；定时任务或显式调用需传 allow_apply=True，
+        或设置 EXPERIMENT_AUTO_APPLY_ENABLED=true。
+        """
+        if not allow_apply:
+            try:
+                from ..config import settings
+
+                enabled = bool(getattr(settings, "experiment_auto_apply_enabled", False))
+            except Exception:
+                enabled = False
+            if not enabled:
+                raise PermissionError(
+                    "ExperimentLoop auto-apply is disabled; "
+                    "set EXPERIMENT_AUTO_APPLY_ENABLED=true or pass allow_apply=True"
+                )
         async with ExperimentLoop._cycle_lock:
             return await self._run_cycle_locked(benchmark_report)
 

@@ -59,6 +59,8 @@ import { getThemePref, setThemePref, THEME_CHANGE_EVENT, type Theme } from "./th
 import { copyToClipboard } from "./utils/clipboard";
 import { BUILTIN_PROVIDERS, PIP_INDEX_PRESETS } from "./constants";
 import { safeFetch } from "./providers";
+import { parseHashRoute, viewToHash } from "./routing";
+import { UserDocsFrame } from "./components/UserDocsFrame";
 import {
   joinPath, toFileUrl,
   envGet, envSet,
@@ -129,50 +131,6 @@ interface EnvFieldCtx {
 
 const EnvFieldContext = createContext<EnvFieldCtx | null>(null);
 
-const _HASH_TO_VIEW: Record<string, ViewId> = {
-  "chat": "chat", "im": "im", "skills": "skills", "mcp": "mcp",
-  "scheduler": "scheduler", "memory": "memory", "status": "status",
-  "token-stats": "token_stats", "identity": "identity",
-  "dashboard": "dashboard", "org-editor": "org_editor",
-  "pixel-office": "pixel_office",
-  "agent-manager": "agent_manager", "agent-store": "agent_store",
-  "skill-store": "skill_store", "wizard": "wizard", "docs": "docs",
-  "security": "security", "plugins": "plugins", "my_feedback": "my_feedback",
-  "knowledge-base": "knowledge_base", "evolution": "evolution",
-};
-
-const _VIEW_TO_HASH: Record<string, string> = Object.fromEntries(
-  Object.entries(_HASH_TO_VIEW).map(([k, v]) => [v, k]),
-);
-
-const _HASH_TO_STEP: Record<string, StepId> = {
-  "llm": "llm", "im": "im", "tools": "tools", "agent": "agent", "advanced": "advanced",
-};
-
-function _parseHashRoute(hash: string): { view: ViewId; stepId?: StepId } | null {
-  const path = hash.replace(/^#\/?/, "");
-  if (!path) return null;
-  if (_HASH_TO_VIEW[path]) return { view: _HASH_TO_VIEW[path] };
-  if (path.startsWith("config/")) {
-    const step = path.slice(7);
-    if (_HASH_TO_STEP[step]) return { view: "wizard", stepId: _HASH_TO_STEP[step] as StepId };
-  }
-  if (path.startsWith("app/")) {
-    const pluginId = path.slice(4);
-    if (pluginId) return { view: `plugin_app:${pluginId}` as ViewId };
-  }
-  return null;
-}
-
-function _viewToHash(view: string, stepId?: string): string {
-  if (view === "wizard" && stepId) {
-    return `#/config/${stepId}`;
-  }
-  if (view.startsWith("plugin_app:")) {
-    return `#/app/${view.slice("plugin_app:".length)}`;
-  }
-  return _VIEW_TO_HASH[view] ? `#/${_VIEW_TO_HASH[view]}` : "";
-}
 
 export function App() {
   if (window.location.pathname === '/pet') {
@@ -181,49 +139,6 @@ export function App() {
   return <MainApp />;
 }
 
-function UserDocsFrame({ docsBase, title }: { docsBase: string; title: string }) {
-  const [available, setAvailable] = useState<"checking" | "yes" | "no">("checking");
-  const docsUrl = `${docsBase}/user-docs/`;
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch(docsUrl, { method: "GET", signal: AbortSignal.timeout(5_000) })
-      .then((res) => {
-        if (!cancelled) setAvailable(res.ok ? "yes" : "no");
-      })
-      .catch(() => {
-        if (!cancelled) setAvailable("no");
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [docsUrl]);
-
-  if (available === "yes") {
-    return (
-      <iframe
-        src={docsUrl}
-        style={{ flex: 1, border: "none", width: "100%", height: "100%", borderRadius: 8, background: "var(--bg, #fff)" }}
-        title={title}
-      />
-    );
-  }
-
-  return (
-    <div className="card" style={{ margin: 16, padding: 32, textAlign: "center" }}>
-      <h2 className="cardTitle">用户文档暂不可用</h2>
-      <p style={{ color: "var(--muted)", fontSize: 13, lineHeight: 1.7, margin: "8px auto 16px", maxWidth: 520 }}>
-        当前安装包未包含本地文档资源，后端没有挂载 <code>/user-docs/</code>。核心功能不受影响，可以先访问在线文档。
-      </p>
-      <button onClick={() => window.open("https://openakita.ai", "_blank", "noopener,noreferrer")}>
-        打开在线文档
-      </button>
-      {available === "checking" && (
-        <div style={{ marginTop: 12, fontSize: 12, color: "var(--muted)" }}>正在检查本地文档...</div>
-      )}
-    </div>
-  );
-}
 
 function MainApp() {
   const { t, i18n } = useTranslation();
@@ -369,7 +284,7 @@ function MainApp() {
   );
 
   const [view, setView] = useState<ViewId>(() => {
-    const parsed = _parseHashRoute(window.location.hash);
+    const parsed = parseHashRoute(window.location.hash);
     if (parsed) return parsed.view;
     return (IS_WEB || IS_CAPACITOR) ? "chat" : "wizard";
   });
@@ -392,7 +307,7 @@ function MainApp() {
   // ── Hash-based deep link routing ──
   useEffect(() => {
     const onHashChange = () => {
-      const parsed = _parseHashRoute(window.location.hash);
+      const parsed = parseHashRoute(window.location.hash);
       if (parsed) {
         transitionToView(parsed.view);
         if (parsed.stepId) setStepId(parsed.stepId);
@@ -443,11 +358,11 @@ function MainApp() {
   }, [apiBaseUrl, dataMode]);
 
   const [stepId, setStepId] = useState<StepId>(() => {
-    const parsed = _parseHashRoute(window.location.hash);
+    const parsed = parseHashRoute(window.location.hash);
     return parsed?.stepId || "llm";
   });
   const navigateToView = useCallback((nextView: ViewId, nextStepId?: StepId) => {
-    const newHash = _viewToHash(nextView, nextStepId);
+    const newHash = viewToHash(nextView, nextStepId);
     startTransition(() => {
       setView(nextView);
       if (nextStepId) setStepId(nextStepId);
@@ -6277,5 +6192,4 @@ function MainApp() {
     </EnvFieldContext.Provider>
   );
 }
-
 

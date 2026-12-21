@@ -630,7 +630,7 @@ export function ChatView({
   }, []);
 
   // ── 持久化消息（流式中由 StreamContext 管理，finally 一次性写入） ──
-  const saveMessagesTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const saveMessagesTimerRef = useRef<number | null>(null);
   const latestActiveConvIdRef = useRef<string | null>(activeConvId);
   useEffect(() => { latestActiveConvIdRef.current = activeConvId; }, [activeConvId]);
 
@@ -660,13 +660,13 @@ export function ChatView({
 
     const ric = typeof requestIdleCallback === "function" ? requestIdleCallback : null;
     if (ric) {
-      saveMessagesTimerRef.current = setTimeout(() => {
+      saveMessagesTimerRef.current = window.setTimeout(() => {
         ric(doSave, { timeout: 2000 });
-      }, 150) as unknown as number;
+      }, 150);
     } else {
-      saveMessagesTimerRef.current = setTimeout(doSave, 300) as unknown as number;
+      saveMessagesTimerRef.current = window.setTimeout(doSave, 300);
     }
-    return () => { if (saveMessagesTimerRef.current) clearTimeout(saveMessagesTimerRef.current); };
+    return () => { if (saveMessagesTimerRef.current) window.clearTimeout(saveMessagesTimerRef.current); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- STORAGE_KEY_* excluded
   // to avoid writing stale data to a new workspace key during workspace transition.
   }, [messages, activeConvId, streamingTick]);
@@ -677,7 +677,7 @@ export function ChatView({
   useEffect(() => {
     const flushNow = () => {
       if (saveMessagesTimerRef.current) {
-        clearTimeout(saveMessagesTimerRef.current);
+        window.clearTimeout(saveMessagesTimerRef.current);
         saveMessagesTimerRef.current = null;
       }
       flushCurrentConversationToStorage();
