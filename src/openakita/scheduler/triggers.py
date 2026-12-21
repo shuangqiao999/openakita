@@ -17,6 +17,18 @@ logger = logging.getLogger(__name__)
 class Trigger(ABC):
     """触发器基类"""
 
+    timezone: str | None = None
+
+    def _now(self) -> datetime:
+        if self.timezone:
+            try:
+                from zoneinfo import ZoneInfo
+
+                return datetime.now(ZoneInfo(self.timezone)).replace(tzinfo=None)
+            except Exception:
+                pass
+        return datetime.now()
+
     @abstractmethod
     def get_next_run_time(self, last_run: datetime | None = None) -> datetime | None:
         """
@@ -44,7 +56,9 @@ class Trigger(ABC):
         pass
 
     @classmethod
-    def from_config(cls, trigger_type: str, config: dict) -> "Trigger":
+    def from_config(
+        cls, trigger_type: str, config: dict, *, timezone: str | None = None
+    ) -> "Trigger":
         """
         从配置创建触发器
 
@@ -56,11 +70,11 @@ class Trigger(ABC):
             触发器实例
         """
         if trigger_type == "once":
-            return OnceTrigger.from_config(config)
+            return OnceTrigger.from_config(config, timezone=timezone)
         elif trigger_type == "interval":
-            return IntervalTrigger.from_config(config)
+            return IntervalTrigger.from_config(config, timezone=timezone)
         elif trigger_type == "cron":
-            return CronTrigger.from_config(config)
+            return CronTrigger.from_config(config, timezone=timezone)
         else:
             raise ValueError(f"Unknown trigger type: {trigger_type}")
 
@@ -72,8 +86,9 @@ class OnceTrigger(Trigger):
     在指定时间执行一次
     """
 
-    def __init__(self, run_at: datetime):
+    def __init__(self, run_at: datetime, *, timezone: str | None = None):
         self.run_at = run_at
+        self.timezone = timezone
         self._fired = False
 
     def get_next_run_time(self, last_run: datetime | None = None) -> datetime | None:
@@ -84,13 +99,13 @@ class OnceTrigger(Trigger):
     def should_run(self, last_run: datetime | None = None) -> bool:
         if last_run is not None or self._fired:
             return False
-        return datetime.now() >= self.run_at
+        return self._now() >= self.run_at
 
     def mark_fired(self) -> None:
         self._fired = True
 
     @classmethod
-    def from_config(cls, config: dict) -> "OnceTrigger":
+    def from_config(cls, config: dict, *, timezone: str | None = None) -> "OnceTrigger":
         run_at = config.get("run_at")
         if isinstance(run_at, str):
             run_at = datetime.fromisoformat(run_at)
@@ -100,7 +115,7 @@ class OnceTrigger(Trigger):
         if not run_at:
             raise ValueError("OnceTrigger requires 'run_at' in config")
 
-        return cls(run_at=run_at)
+        return cls(run_at=run_at, timezone=timezone)
 
 
 class IntervalTrigger(Trigger):
@@ -117,6 +132,8 @@ class IntervalTrigger(Trigger):
         interval_hours: int = 0,
         interval_days: int = 0,
         start_time: datetime | None = None,
+        *,
+        timezone: str | None = None,
     ):
         """
         Args:
@@ -136,10 +153,11 @@ class IntervalTrigger(Trigger):
         if self.interval.total_seconds() <= 0:
             raise ValueError("Interval must be positive")
 
-        self.start_time = start_time or datetime.now()
+        self.timezone = timezone
+        self.start_time = start_time or self._now()
 
     def get_next_run_time(self, last_run: datetime | None = None) -> datetime:
-        now = datetime.now()
+        now = self._now()
 
         if last_run is None:
             # 首次运行：计算从 start_time 开始的下一个间隔时间点
@@ -165,10 +183,10 @@ class IntervalTrigger(Trigger):
 
     def should_run(self, last_run: datetime | None = None) -> bool:
         next_run = self.get_next_run_time(last_run)
-        return datetime.now() >= next_run
+        return self._now() >= next_run
 
     @classmethod
-    def from_config(cls, config: dict) -> "IntervalTrigger":
+    def from_config(cls, config: dict, *, timezone: str | None = None) -> "IntervalTrigger":
         interval_seconds = config.get("interval_seconds", 0)
         interval_minutes = config.get("interval_minutes", 0)
         interval_hours = config.get("interval_hours", 0)
@@ -188,6 +206,7 @@ class IntervalTrigger(Trigger):
             interval_hours=interval_hours,
             interval_days=interval_days,
             start_time=start_time,
+            timezone=timezone,
         )
 
 
@@ -205,12 +224,13 @@ class CronTrigger(Trigger):
     - "0 0 1 * *"     每月 1 日 0:00
     """
 
-    def __init__(self, cron_expression: str):
+    def __init__(self, cron_expression: str, *, timezone: str | None = None):
         """
         Args:
             cron_expression: cron 表达式
         """
         self.expression = cron_expression
+        self.timezone = timezone
         self._parse_expression()
 
     def _parse_expression(self) -> None:
@@ -294,10 +314,7 @@ class CronTrigger(Trigger):
 
     def get_next_run_time(self, last_run: datetime | None = None) -> datetime:
         """计算下一次运行时间（层级跳跃搜索，避免逐分钟遍历）"""
-        if last_run:
-            start = last_run + timedelta(minutes=1)
-        else:
-            start = datetime.now() + timedelta(minutes=1)
+        start = last_run + timedelta(minutes=1) if last_run else self._now() + timedelta(minutes=1)
 
         start = start.replace(second=0, microsecond=0)
 
@@ -397,14 +414,14 @@ class CronTrigger(Trigger):
 
     def should_run(self, last_run: datetime | None = None) -> bool:
         next_run = self.get_next_run_time(last_run)
-        return datetime.now() >= next_run
+        return self._now() >= next_run
 
     @classmethod
-    def from_config(cls, config: dict) -> "CronTrigger":
+    def from_config(cls, config: dict, *, timezone: str | None = None) -> "CronTrigger":
         cron = config.get("cron")
         if not cron:
             raise ValueError("CronTrigger requires 'cron' in config")
-        return cls(cron_expression=cron)
+        return cls(cron_expression=cron, timezone=timezone)
 
     def describe(self) -> str:
         """生成人类可读的描述"""

@@ -16,8 +16,7 @@
 
 import asyncio
 import json
-from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -25,7 +24,6 @@ from openakita.evolution.auto_evolve import AutoEvolver
 from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkMetrics, BenchmarkTask
 from openakita.evolution.experiment_loop import ExperimentLoop
 from openakita.evolution.pattern_learner import PatternLearner, ToolPattern
-from openakita.evolution.prompt_optimizer import PromptOptimizer, PromptVariant
 from openakita.evolution.research_org import ResearchOrg, ResearchProposal
 
 
@@ -161,40 +159,6 @@ class TestCancelledErrorRollback:
         assert "original content" in restored
         assert "modified content" not in restored
 
-    @pytest.mark.asyncio
-    async def test_prompt_optimizer_rollback_on_cancel(self, tmp_path):
-        """验证 PromptOptimizer 取消时文件被回滚"""
-        target = tmp_path / "identity" / "AGENT.md"
-        target.parent.mkdir(parents=True)
-        target.write_text("## section\ncontent\n", encoding="utf-8")
-
-        mock_agent = MagicMock()
-        mock_agent.brain = MagicMock()
-        opt = PromptOptimizer(mock_agent, project_root=tmp_path)
-
-        var = PromptVariant(
-            section="identity/AGENT.md",
-            original="content\n",
-            proposed="modified\n",
-            hypothesis="test",
-        )
-
-        async def fake_run_suite(*args, **kwargs):
-            raise asyncio.CancelledError()
-
-        from openakita.evolution.benchmark import BenchmarkEngine
-        with patch.object(BenchmarkEngine, "run_suite", fake_run_suite):
-            with pytest.raises(asyncio.CancelledError):
-                await opt._test_variant(var, {
-                    "success_rate": 0.8, "avg_tokens": 5000, "avg_time": 10,
-                    "efficiency_score": 80,
-                })
-
-        restored = target.read_text(encoding="utf-8")
-        assert "content" in restored
-        assert "modified" not in restored
-
-
 class TestResearchOrgBaselineUpdate:
     """缺陷: research_org 基线未在 adoption 后更新"""
 
@@ -234,12 +198,16 @@ class TestResearchOrgBaselineUpdate:
         async def fake_suite(*args, **kwargs):
             nonlocal call_count
             call_count += 1
-            mock_report = MagicMock()
-            mock_report.metrics = BenchmarkMetrics(
-                success_rate=0.85, avg_tokens=4500,
-                avg_time=9, efficiency_score=80,
+            from openakita.evolution.benchmark import BenchmarkReport
+
+            return BenchmarkReport(
+                timestamp="2026-01-01T00:00:00",
+                results=[],
+                metrics=BenchmarkMetrics(
+                    success_rate=0.85, avg_tokens=4500,
+                    avg_time=9, efficiency_score=80,
+                ),
             )
-            return mock_report
 
         from openakita.evolution.benchmark import BenchmarkEngine
         with patch.object(BenchmarkEngine, "run_suite", fake_suite):
@@ -313,19 +281,6 @@ class TestBenchmarkFailureReason:
         result = _aio.run(engine._run_single(MagicMock(), task))
         assert result.success is False
         assert "Network timeout" in (result.error or "")
-
-
-class TestPromptOptimizerAvgTime:
-    """缺陷: _collect_recent_performance 缺 avg_time"""
-
-    def test_collect_performance_has_all_fields(self):
-        """验证 _collect_recent_performance 返回 avg_time"""
-        opt = PromptOptimizer(MagicMock())
-        data = opt._collect_recent_performance()
-        assert "success_rate" in data
-        assert "avg_tokens" in data
-        assert "avg_time" in data
-        assert "efficiency_score" in data
 
 
 class TestResearchOrgSafetyChecks:

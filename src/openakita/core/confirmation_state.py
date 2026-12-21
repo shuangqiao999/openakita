@@ -5,11 +5,11 @@ from __future__ import annotations
 import time
 import uuid
 from dataclasses import asdict, dataclass, field
-from enum import Enum
+from enum import StrEnum
 from typing import Any
 
 
-class ConfirmationDecision(str, Enum):
+class ConfirmationDecision(StrEnum):
     CONFIRM = "confirm_continue"
     INSPECT_ONLY = "inspect_only"
     CANCEL = "cancel"
@@ -101,10 +101,10 @@ class PendingRiskConfirmationStore:
 
 _CONFIRM_WORDS = {
     "confirm_continue", "确认继续", "继续", "确认", "继续吧", "继续执行",
-    "好", "好的", "好滴", "好啊", "嗯", "嗯嗯",
-    "是", "是的", "对", "对的",
-    "行", "可以", "中", "ok", "okay", "yes", "y", "go", "gogogo",
-    "同意", "批准", "通过", "执行", "开始", "开始吧", "做",
+    "好的", "好滴", "好呀", "嗯", "嗯哼",
+    "是的", "对的",
+    "可以", "中", "ok", "okay", "yes", "y", "go", "gogogo",
+    "同意", "批准", "通过", "执行",
 }
 _INSPECT_WORDS = {
     "inspect_only", "只查看", "仅查看", "查看", "看看",

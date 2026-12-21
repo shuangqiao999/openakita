@@ -84,6 +84,11 @@ class EndpointManager:
 
             return saved
 
+    def replace_config(self, data: dict) -> None:
+        """Replace the whole endpoints config atomically under the manager lock."""
+        with self._lock:
+            self._write_json(data)
+
     def save_endpoints(
         self,
         endpoints: list[dict],

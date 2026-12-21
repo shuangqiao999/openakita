@@ -354,6 +354,11 @@ def _safe_extract_zip(zf: zipfile.ZipFile, dest: Path) -> None:
 
 
 def _download_to_file(url: str, dest: Path) -> None:
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https"):
+        raise PluginInstallError(f"Unsupported plugin download scheme: {parsed.scheme!r}")
     req = Request(url, headers={"User-Agent": "OpenAkita-PluginInstaller/1.0"})
     try:
         with urlopen(req, timeout=120) as resp:
@@ -378,11 +383,24 @@ def _parse_pip_specs(manifest_requires: dict) -> list[str]:
     if raw is None:
         return []
     if isinstance(raw, str):
-        return [raw] if raw.strip() else []
-    if isinstance(raw, list):
-        return [str(x).strip() for x in raw if str(x).strip()]
-    logger.warning("requires.pip must be a string or list of strings")
-    return []
+        items = [raw.strip()] if raw.strip() else []
+    elif isinstance(raw, list):
+        items = [str(x).strip() for x in raw if str(x).strip()]
+    else:
+        logger.warning("requires.pip must be a string or list of strings")
+        return []
+
+    safe: list[str] = []
+    for spec in items:
+        # Reject option injection / VCS / URL specs; only plain package specs allowed.
+        if spec.startswith(("-", ".", "/", "~")) or "://" in spec or " @ " in spec:
+            logger.warning("Ignoring unsafe pip requirement: %r", spec)
+            continue
+        if not re.fullmatch(r"[A-Za-z0-9_.\-\[\]<>=!~,; ]+", spec):
+            logger.warning("Ignoring invalid pip requirement: %r", spec)
+            continue
+        safe.append(spec)
+    return safe
 
 
 def _resolve_pip_runner() -> tuple[str, list[str]]:

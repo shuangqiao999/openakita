@@ -9,6 +9,7 @@
 
 import json
 import logging
+import threading
 from abc import ABC, abstractmethod
 from datetime import datetime
 from pathlib import Path
@@ -48,6 +49,8 @@ class FileExporter(TraceExporter):
     同时维护一个 daily_summary.json 用于聚合统计。
     """
 
+    _summary_lock = threading.Lock()
+
     def __init__(self, base_dir: str | Path = "data/traces") -> None:
         self._base_dir = Path(base_dir)
         self._base_dir.mkdir(parents=True, exist_ok=True)
@@ -76,23 +79,19 @@ class FileExporter(TraceExporter):
             logger.warning(f"[Tracing] Failed to export trace to file: {e}")
 
     def _update_daily_summary(self, day_dir: Path, trace: Trace) -> None:
-        """更新每日摘要文件"""
+        """更新每日摘要文件（原子写 + 增量统计）。"""
         summary_file = day_dir / "daily_summary.json"
+        with self._summary_lock:
+            summary: dict[str, Any] = {}
+            if summary_file.exists():
+                try:
+                    with open(summary_file, encoding="utf-8") as f:
+                        summary = json.load(f)
+                except Exception:
+                    summary = {}
 
-        # 加载现有摘要
-        summary: dict[str, Any] = {}
-        if summary_file.exists():
-            try:
-                with open(summary_file, encoding="utf-8") as f:
-                    summary = json.load(f)
-            except Exception:
-                summary = {}
-
-        # 更新统计
-        trace_summary = trace.get_summary()
-        traces = summary.get("traces", [])
-        traces.append(
-            {
+            trace_summary = trace.get_summary()
+            entry = {
                 "trace_id": trace.trace_id,
                 "session_id": trace.session_id,
                 "duration_ms": trace_summary.get("duration_ms"),
@@ -102,36 +101,53 @@ class FileExporter(TraceExporter):
                 "total_input_tokens": trace_summary.get("total_input_tokens", 0),
                 "total_output_tokens": trace_summary.get("total_output_tokens", 0),
             }
-        )
+            traces = summary.get("traces", [])
+            traces.append(entry)
 
-        # 聚合统计
-        total_llm_calls = sum(t.get("llm_calls", 0) for t in traces)
-        total_tool_calls = sum(t.get("tool_calls", 0) for t in traces)
-        total_tool_errors = sum(t.get("tool_errors", 0) for t in traces)
-        total_input_tokens = sum(t.get("total_input_tokens", 0) for t in traces)
-        total_output_tokens = sum(t.get("total_output_tokens", 0) for t in traces)
+            # 增量维护聚合值，避免每次全量遍历 traces
+            prev_count = int(summary.get("total_traces", 0)) if summary.get("total_traces") is not None else 0
+            if prev_count != len(traces) - 1 or "total_llm_calls" not in summary:
+                # 旧摘要/不一致时回退全量计算
+                total_llm_calls = sum(t.get("llm_calls", 0) for t in traces)
+                total_tool_calls = sum(t.get("tool_calls", 0) for t in traces)
+                total_tool_errors = sum(t.get("tool_errors", 0) for t in traces)
+                total_input_tokens = sum(t.get("total_input_tokens", 0) for t in traces)
+                total_output_tokens = sum(t.get("total_output_tokens", 0) for t in traces)
+                durations = [t.get("duration_ms", 0) for t in traces if t.get("duration_ms")]
+                duration_sum = sum(durations)
+                duration_count = len(durations)
+            else:
+                total_llm_calls = int(summary.get("total_llm_calls", 0)) + entry["llm_calls"]
+                total_tool_calls = int(summary.get("total_tool_calls", 0)) + entry["tool_calls"]
+                total_tool_errors = int(summary.get("total_tool_errors", 0)) + entry["tool_errors"]
+                total_input_tokens = int(summary.get("total_input_tokens", 0)) + entry["total_input_tokens"]
+                total_output_tokens = int(summary.get("total_output_tokens", 0)) + entry["total_output_tokens"]
+                duration_sum = float(summary.get("_duration_sum_ms", 0)) + float(entry["duration_ms"] or 0)
+                duration_count = int(summary.get("_duration_count", 0)) + (1 if entry["duration_ms"] else 0)
 
-        durations = [t.get("duration_ms", 0) for t in traces if t.get("duration_ms")]
-        avg_duration = sum(durations) / len(durations) if durations else 0
+            avg_duration = duration_sum / duration_count if duration_count else 0
+            summary = {
+                "date": day_dir.name,
+                "total_traces": len(traces),
+                "total_llm_calls": total_llm_calls,
+                "total_tool_calls": total_tool_calls,
+                "total_tool_errors": total_tool_errors,
+                "total_input_tokens": total_input_tokens,
+                "total_output_tokens": total_output_tokens,
+                "avg_duration_ms": round(avg_duration, 2),
+                "tool_error_rate": round(total_tool_errors / max(total_tool_calls, 1), 4),
+                "traces": traces,
+                "_duration_sum_ms": duration_sum,
+                "_duration_count": duration_count,
+            }
 
-        summary = {
-            "date": day_dir.name,
-            "total_traces": len(traces),
-            "total_llm_calls": total_llm_calls,
-            "total_tool_calls": total_tool_calls,
-            "total_tool_errors": total_tool_errors,
-            "total_input_tokens": total_input_tokens,
-            "total_output_tokens": total_output_tokens,
-            "avg_duration_ms": round(avg_duration, 2),
-            "tool_error_rate": round(total_tool_errors / max(total_tool_calls, 1), 4),
-            "traces": traces,
-        }
-
-        try:
-            with open(summary_file, "w", encoding="utf-8") as f:
-                json.dump(summary, f, ensure_ascii=False, indent=2, default=str)
-        except Exception as e:
-            logger.warning(f"[Tracing] Failed to update daily summary: {e}")
+            try:
+                tmp = summary_file.with_suffix(".json.tmp")
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(summary, f, ensure_ascii=False, indent=2, default=str)
+                tmp.replace(summary_file)
+            except Exception as e:
+                logger.warning(f"[Tracing] Failed to update daily summary: {e}")
 
     def load_traces_by_date(self, date_str: str) -> list[dict]:
         """加载指定日期的所有 Trace"""

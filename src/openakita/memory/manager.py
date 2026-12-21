@@ -12,11 +12,9 @@ v2 架构:
 - 由 builder.py 调用, 不再在本模块组装
 
 子组件:
-- store: UnifiedStore
+- store: UnifiedStore (唯一持久化真相)
 - extractor: MemoryExtractor
 - retrieval_engine: RetrievalEngine
-- consolidator: MemoryConsolidator (保留, JSONL 双写)
-- vector_store: VectorStore (可选, 由 SearchBackend 封装)
 """
 
 from __future__ import annotations
@@ -31,7 +29,6 @@ import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .consolidator import MemoryConsolidator
 from .extractor import MemoryExtractor
 from .json_utils import coerce_text
 from .retention import apply_retention
@@ -83,7 +80,6 @@ class MemoryManager:
 
         # Sub-components
         self.extractor = MemoryExtractor(brain)
-        self.consolidator = MemoryConsolidator(data_dir, brain, self.extractor)
 
         # 旧 chromadb 后端已下线：统一映射到默认 LanceDB 后端
         if search_backend == "chromadb":
@@ -723,10 +719,6 @@ class MemoryManager:
                 tool_calls=tool_calls,
                 tool_results=tool_results,
             )
-
-        # v1 compat: Write to JSONL
-        if self._current_session_id:
-            self.consolidator.save_conversation_turn(self._current_session_id, turn)
 
     def record_cited_memories(self, memories: list[dict]) -> None:
         """Record memories retrieved via search_memory for later LLM scoring.
@@ -2012,8 +2004,6 @@ class MemoryManager:
             "total": total,
             "by_type": type_counts,
             "by_priority": priority_counts,
-            "sessions_today": len(self.consolidator.get_today_sessions()),
-            "unprocessed_sessions": len(self.consolidator.get_unprocessed_sessions()),
             "v2_store": v2_stats,
         }
 

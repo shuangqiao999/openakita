@@ -234,7 +234,7 @@ class TaskScheduler:
                     f"已达到任务数量上限（{self.MAX_TASKS}），请先取消不需要的任务再创建新任务"
                 )
 
-            trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
+            trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config, timezone=self.timezone)
 
             task.next_run = trigger.get_next_run_time(self._now())
             task.status = TaskStatus.SCHEDULED
@@ -316,7 +316,7 @@ class TaskScheduler:
             task.updated_at = self._now()
 
             if "trigger_config" in updates or "trigger_type" in updates:
-                trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
+                trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config, timezone=self.timezone)
                 self._triggers[task_id] = trigger
                 task.next_run = trigger.get_next_run_time(task.last_run)
 
@@ -646,7 +646,7 @@ class TaskScheduler:
         """更新任务的下一次运行时间"""
         trigger = self._triggers.get(task.id)
         if not trigger:
-            trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
+            trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config, timezone=self.timezone)
             self._triggers[task.id] = trigger
 
         task.next_run = trigger.get_next_run_time(task.last_run)
@@ -662,7 +662,7 @@ class TaskScheduler:
         """
         trigger = self._triggers.get(task.id)
         if not trigger:
-            trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
+            trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config, timezone=self.timezone)
             self._triggers[task.id] = trigger
 
         missed_at = task.next_run
@@ -779,7 +779,7 @@ class TaskScheduler:
 
                     self._tasks[task.id] = task
 
-                    trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config)
+                    trigger = Trigger.from_config(task.trigger_type.value, task.trigger_config, timezone=self.timezone)
                     self._triggers[task.id] = trigger
 
                 except Exception as e:

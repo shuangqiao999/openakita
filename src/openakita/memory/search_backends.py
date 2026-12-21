@@ -132,6 +132,8 @@ class FTS5Backend:
 
     def _segment(self, text: str) -> str:
         """jieba 中文分词, 回退到原文"""
+        if getattr(self, "_jieba_available", True) is False:
+            return text
         return segment_text(text)
 
 

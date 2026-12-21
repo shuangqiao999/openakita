@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 import pytest
 
@@ -70,6 +69,29 @@ def test_hub_skill_install_rejects_traversal(tmp_path):
     client = SkillStoreClient(base_url="http://127.0.0.1:1")
     with pytest.raises(ValueError):
         asyncio.run(client.install_skill("owner/repo@../evil", target_dir=tmp_path))
+
+
+def test_cli_slash_completer_and_renderer():
+    from types import SimpleNamespace
+
+    from rich.console import Console
+
+    from openakita.cli.input import SlashCommandCompleter
+    from openakita.cli.stream_renderer import render_stream
+
+    completer = SlashCommandCompleter([("/help", "帮助"), ("/status", "状态")])
+    doc = SimpleNamespace(text_before_cursor="/he")
+    completions = list(completer.get_completions(doc, None))
+    assert [c.text for c in completions] == ["/help"]
+
+    async def events():
+        yield {"type": "text_delta", "content": "hello "}
+        yield {"type": "text_delta", "content": "world"}
+        yield {"type": "done"}
+
+    console = Console(file=__import__("io").StringIO(), force_terminal=False)
+    content = asyncio.run(render_stream(events(), console))
+    assert content == "hello world"
 
 
 def test_is_within_uses_path_boundaries(tmp_path):

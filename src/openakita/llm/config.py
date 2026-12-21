@@ -4,7 +4,6 @@ LLM 端点配置加载
 支持从 JSON 文件加载端点配置。
 """
 
-import json
 import locale
 import logging
 import os
@@ -12,7 +11,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from ..utils.atomic_io import read_json_safe, safe_write
+from ..utils.atomic_io import read_json_safe
 from .types import ConfigurationError, EndpointConfig
 
 logger = logging.getLogger(__name__)
@@ -476,8 +475,11 @@ def save_endpoints_config(
         "fallback_on_error": True,
     }
 
-    content = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
-    safe_write(config_path, content)
+    # 统一经由 EndpointManager 原子写入（加锁 + 备份 + 同格式）
+    from .endpoint_manager import EndpointManager
+
+    workspace_dir = get_workspace_dir(config_path)
+    EndpointManager(workspace_dir, config_path=config_path).replace_config(data)
 
     logger.info(f"Saved {len(endpoints)} endpoints to {config_path}")
 

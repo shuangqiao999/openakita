@@ -31,6 +31,21 @@ logger = logging.getLogger(__name__)
 
 _engine_loop: asyncio.AbstractEventLoop | None = None
 _api_loop: asyncio.AbstractEventLoop | None = None
+_pending_fire_tasks: set[asyncio.Task] = set()
+
+
+def _track_task(task: asyncio.Task) -> None:
+    _pending_fire_tasks.add(task)
+
+    def _done(t: asyncio.Task) -> None:
+        _pending_fire_tasks.discard(t)
+        try:
+            if not t.cancelled():
+                t.exception()
+        except (asyncio.CancelledError, asyncio.InvalidStateError):
+            pass
+
+    task.add_done_callback(_done)
 
 
 def set_engine_loop(loop: asyncio.AbstractEventLoop) -> None:
@@ -80,7 +95,12 @@ async def to_engine(coro: Coroutine[Any, Any, Any]) -> Any:
     if current is _engine_loop:
         return await coro
     future = asyncio.run_coroutine_threadsafe(coro, _engine_loop)
-    return await asyncio.wrap_future(future)
+    wrapped = asyncio.wrap_future(future)
+    try:
+        return await wrapped
+    except asyncio.CancelledError:
+        future.cancel()
+        raise
 
 
 async def to_api(coro: Coroutine[Any, Any, Any]) -> Any:
@@ -91,7 +111,12 @@ async def to_api(coro: Coroutine[Any, Any, Any]) -> Any:
     if current is _api_loop:
         return await coro
     future = asyncio.run_coroutine_threadsafe(coro, _api_loop)
-    return await asyncio.wrap_future(future)
+    wrapped = asyncio.wrap_future(future)
+    try:
+        return await wrapped
+    except asyncio.CancelledError:
+        future.cancel()
+        raise
 
 
 def fire_in_api(coro: Coroutine[Any, Any, Any]) -> None:
@@ -103,13 +128,16 @@ def fire_in_api(coro: Coroutine[Any, Any, Any]) -> None:
     if _api_loop is None:
         loop = _current_loop()
         if loop is not None:
-            loop.create_task(coro)
+            _track_task(loop.create_task(coro))
+        else:
+            coro.close()
         return
     current = _current_loop()
     if current is _api_loop:
-        _api_loop.create_task(coro)
+        _track_task(_api_loop.create_task(coro))
     else:
-        asyncio.run_coroutine_threadsafe(coro, _api_loop)
+        future = asyncio.run_coroutine_threadsafe(coro, _api_loop)
+        future.add_done_callback(lambda f: f.exception() if not f.cancelled() else None)
 
 
 # ── Cross-loop async generator bridge ──────────────────────────────────
@@ -146,11 +174,12 @@ async def engine_stream(async_gen: AsyncIterator[Any]) -> AsyncIterator[Any]:
     async def _pump() -> None:
         try:
             async for item in async_gen:
-                buf.put(item)
+                # Do not block the engine event loop when the consumer is slow.
+                await asyncio.to_thread(buf.put, item)
         except Exception as exc:
-            buf.put((_STREAM_ERROR, exc))
+            await asyncio.to_thread(buf.put, (_STREAM_ERROR, exc))
         finally:
-            buf.put(_STREAM_DONE)
+            await asyncio.to_thread(buf.put, _STREAM_DONE)
 
     fut = asyncio.run_coroutine_threadsafe(_pump(), _engine_loop)
     try:
@@ -172,5 +201,9 @@ async def engine_stream(async_gen: AsyncIterator[Any]) -> AsyncIterator[Any]:
 def shutdown() -> None:
     """Clear loop references (called during process shutdown)."""
     global _engine_loop, _api_loop
+    for task in list(_pending_fire_tasks):
+        if not task.done():
+            task.cancel()
+    _pending_fire_tasks.clear()
     _engine_loop = None
     _api_loop = None

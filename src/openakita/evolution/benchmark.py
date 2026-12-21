@@ -341,22 +341,23 @@ class BenchmarkEngine:
                 return await self._run_single(agent, task)
 
         try:
-            tokens_before_suite = self._token_counter(agent)
+            tokens_before_suite = self._token_counter(agent) if mc > 1 else None
             results = list(await asyncio.gather(*[_guarded(t) for t in tasks]))
-            tokens_after_suite = self._token_counter(agent)
-            suite_total = max(0, tokens_after_suite - tokens_before_suite)
-            if mc > 1 and suite_total > 0:
-                per_task_sum = sum(r.tokens_used for r in results)
-                if per_task_sum > 0:
-                    scale = suite_total / per_task_sum
-                    for r in results:
-                        r.tokens_used = int(r.tokens_used * scale)
-                else:
-                    n_success = sum(1 for r in results if r.success) or len(results)
-                    avg = suite_total // n_success
-                    for r in results:
-                        if r.success:
-                            r.tokens_used = avg
+            if mc > 1 and tokens_before_suite is not None:
+                tokens_after_suite = self._token_counter(agent)
+                suite_total = max(0, tokens_after_suite - tokens_before_suite)
+                if suite_total > 0:
+                    per_task_sum = sum(r.tokens_used for r in results)
+                    if per_task_sum > 0:
+                        scale = suite_total / per_task_sum
+                        for r in results:
+                            r.tokens_used = int(r.tokens_used * scale)
+                    else:
+                        n_success = sum(1 for r in results if r.success) or len(results)
+                        avg = suite_total // n_success
+                        for r in results:
+                            if r.success:
+                                r.tokens_used = avg
         finally:
             self._cleanup_temp_files()
 

@@ -1,15 +1,9 @@
 """
-Ralph Wiggum 循环引擎
+Ralph Wiggum 任务 DTO
 
-参考来源:
-- https://github.com/anthropics/claude-code/tree/main/plugins/ralph-wiggum
-- https://claytonfarr.github.io/ralph-playbook/
-
-核心理念:
-- 任务未完成，绝不终止
-- 通过文件持久化状态
-- 每次迭代 fresh context
-- 通过 backpressure（测试验证）强制自我修正
+历史:
+- 早期为独立 Ralph Loop 执行引擎；现执行循环统一由 ``reasoning_engine.ReasoningEngine`` 承担。
+- 本模块仅保留 ``Task`` / ``TaskResult`` / ``StopHook`` 兼容数据结构（供 Agent/测试使用）。
 """
 
 import logging

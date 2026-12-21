@@ -191,6 +191,10 @@ class Settings(BaseSettings):
         default=True,
         description="是否启用 Multi-Agent 研究组织周期",
     )
+    research_auto_apply_enabled: bool = Field(
+        default=False,
+        description="是否允许研究组织自动应用代码/提示词修改（默认关闭，需人工审批）",
+    )
 
     # 动态 Benchmark
     dynamic_benchmark_enabled: bool = Field(default=True)

@@ -10,7 +10,6 @@ from openakita.memory.extractor import MemoryExtractor
 from openakita.memory.types import (
     ConversationTurn,
     Episode,
-    Scratchpad,
 )
 from tests.fixtures.mock_llm import MockLLMClient
 
@@ -172,26 +171,6 @@ class TestExtractFromTurnV2:
         assert result == []
 
 
-class TestExtractQuickFacts:
-    """extract_quick_facts is deprecated (always returns []).
-    Tests verify the deprecated stub behaves correctly."""
-
-    def test_deprecated_returns_empty(self, extractor_no_brain):
-        messages = [{"role": "user", "content": "我喜欢使用 Vim 编辑器"}]
-        facts = extractor_no_brain.extract_quick_facts(messages)
-        assert facts == []
-
-    def test_limit_to_5(self, extractor_no_brain):
-        messages = [
-            {"role": "user", "content": f"我喜欢工具 {i}，必须使用它"} for i in range(10)
-        ]
-        facts = extractor_no_brain.extract_quick_facts(messages)
-        assert len(facts) <= 5
-
-    def test_empty_messages(self, extractor_no_brain):
-        assert extractor_no_brain.extract_quick_facts([]) == []
-
-
 class TestExtractFromConversation:
     async def test_handles_structured_conversation_content(self, mock_brain_simple):
         mock_brain_simple.preset(json.dumps([
@@ -316,86 +295,4 @@ class TestGenerateEpisode:
         assert nodes[0].tool_name == "read_file"
         assert nodes[1].tool_name == "write_file"
 
-
-class TestUpdateScratchpad:
-    async def test_with_brain(self, extractor, mock_brain_simple):
-        mock_brain_simple.preset("""
-## 当前项目
-- 记忆系统重构
-
-## 未解决的问题
-- FTS5 中文分词效果待验证
-
-## 下一步
-- 编写单元测试
-""")
-        episode = Episode(
-            session_id="s1", summary="重构了记忆系统",
-            goal="记忆系统重构", outcome="success",
-        )
-        result = await extractor.update_scratchpad(None, episode)
-        assert isinstance(result, Scratchpad)
-        assert "记忆系统重构" in result.active_projects
-
-    async def test_without_brain_appends(self, extractor_no_brain):
-        current = Scratchpad(content="## 近期进展\n- 之前的内容")
-        episode = Episode(
-            session_id="s1", summary="完成了新功能",
-            goal="新功能", outcome="success",
-        )
-        result = await extractor_no_brain.update_scratchpad(current, episode)
-        assert "完成了新功能" in result.content
-
-    async def test_without_brain_creates_new(self, extractor_no_brain):
-        episode = Episode(
-            session_id="s1", summary="第一次对话",
-            goal="hello", outcome="success",
-        )
-        result = await extractor_no_brain.update_scratchpad(None, episode)
-        assert "第一次对话" in result.content
-
-
-class TestBuildToolContext:
-    def test_empty_calls(self, extractor):
-        assert extractor._build_tool_context(None, None) == ""
-        assert extractor._build_tool_context([], []) == ""
-
-    def test_with_calls_and_results(self, extractor):
-        calls = [{"name": "read_file", "input": {"path": "test.py"}, "id": "t1"}]
-        results = [{"tool_use_id": "t1", "content": "file contents here"}]
-        ctx = extractor._build_tool_context(calls, results)
-        assert "read_file" in ctx
-        assert "test.py" in ctx
-
-    def test_error_result(self, extractor):
-        calls = [{"name": "execute_command", "input": {"command": "bad"}, "id": "t1"}]
-        results = [{"tool_use_id": "t1", "content": "command not found", "is_error": True}]
-        ctx = extractor._build_tool_context(calls, results)
-        assert "错误" in ctx
-
-
-class TestHelperMethods:
-    def test_parse_list_section(self, extractor):
-        text = "## 当前项目\n- 项目A\n- 项目B\n\n## 其他"
-        items = extractor._parse_list_section(text, "当前项目")
-        assert items == ["项目A", "项目B"]
-
-    def test_parse_list_section_not_found(self, extractor):
-        assert extractor._parse_list_section("no sections", "不存在") == []
-
-    def test_parse_first_item(self, extractor):
-        text = "## 当前项目\n- 项目A\n- 项目B"
-        assert extractor._parse_first_item(text, "当前项目") == "项目A"
-
-    def test_append_to_section_existing(self, extractor):
-        content = "## 近期进展\n- old item"
-        result = extractor._append_to_section(content, "近期进展", "- new item")
-        assert "- new item" in result
-        assert "- old item" in result
-
-    def test_append_to_section_new(self, extractor):
-        content = "no sections here"
-        result = extractor._append_to_section(content, "近期进展", "- first item")
-        assert "## 近期进展" in result
-        assert "- first item" in result
 

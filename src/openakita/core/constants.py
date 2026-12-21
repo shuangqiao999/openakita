@@ -114,6 +114,9 @@ _TASK_PROGRESS_ONLY_MARKERS: tuple[str, ...] = (
     "第一步", "第二步", "第三步",
     "接下来", "然后",
     "首先", "其次",
+    "我来执行", "我将执行", "我先", "先访问", "先查询",
+    "正在处理", "请稍候", "让我先",
+    "let me ", "i will ", "i'll ",
 )
 
 # ── Replay request markers (from agent.py) ──

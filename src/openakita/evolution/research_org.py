@@ -199,9 +199,12 @@ class ResearchOrg:
         adoption_failures: list[str] = []
 
         max_benchmarks = self._get_config("research_max_benchmarks", _DEFAULT_MAX_BENCHMARKS)
+        auto_apply = bool(self._get_config("research_auto_apply_enabled", False))
         benchmark_count = 0
         for _i, (proposal, verdict) in enumerate(approved_pairs):
-            if verdict.risk_level == "high" and proposal.agent_role == "prompt_engineer":
+            if proposal.agent_role == "prompt_engineer" and (
+                verdict.risk_level == "high" or not auto_apply
+            ):
                 req_id = self._submit_to_approval_queue(proposal, verdict, performance_data)
                 queued.append({
                     "role": proposal.agent_role,

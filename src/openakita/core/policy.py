@@ -1581,6 +1581,11 @@ class PolicyEngine:
             - ESCALATE: still needs human confirmation
         """
         try:
+            from ..config import settings
+
+            if not getattr(settings, "smart_approval_enabled", False):
+                return "ESCALATE", "smart approval disabled"
+
             from ..core.brain import Brain
 
             brain = Brain()
@@ -1627,11 +1632,12 @@ class PolicyEngine:
     # ----- Confirmation cache & allowlists -----------------------------------
 
     def _confirm_cache_key(self, tool_name: str, params: dict[str, Any]) -> str:
-        """Generate a cache key for a confirmed action."""
+        """Generate a cache key for a confirmed action (all params included)."""
         import hashlib
+        import json
 
-        param_str = f"{tool_name}:{params.get('command', '')}{params.get('path', '')}"
-        return hashlib.md5(param_str.encode()).hexdigest()
+        param_str = f"{tool_name}:{json.dumps(params, ensure_ascii=False, sort_keys=True, default=str)}"
+        return hashlib.sha256(param_str.encode()).hexdigest()
 
     @staticmethod
     def _command_to_pattern(command: str) -> str:
