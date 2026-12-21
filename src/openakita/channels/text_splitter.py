@@ -124,8 +124,9 @@ def _split_code_block(segment: str, max_length: int) -> list[str]:
     lang_tag = opening.lstrip()[fence_len:].strip()
 
     body_lines = lines[1:]
+    while body_lines and not body_lines[-1].strip():
+        body_lines.pop()
     if body_lines and body_lines[-1].strip().startswith(fence_char * fence_len):
-        body_lines[-1]
         body_lines = body_lines[:-1]
 
     body = "\n".join(body_lines)

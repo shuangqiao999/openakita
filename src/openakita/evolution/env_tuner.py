@@ -28,15 +28,15 @@ class EnvTuner:
     def read(self, key: str) -> str | None:
         if not self._env_path.exists():
             return None
-        for line in self._env_path.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if stripped.startswith(f"{key}=") or stripped.startswith(f"{key} ="):
-                val = stripped.split("=", 1)[1].strip()
-                return val.strip('"').strip("'")
-        return None
+        from ..llm.config import parse_env_content
+
+        content = self._env_path.read_text(encoding="utf-8")
+        return parse_env_content(content).get(key)
 
     def apply(self, key: str, value: str) -> tuple[Path | None, bool]:
         """原子修改 .env，返回 (备份路径, 是否成功)"""
+        from ..llm.config import merge_env_content
+
         content = ""
         if self._env_path.exists():
             content = self._env_path.read_text(encoding="utf-8")
@@ -46,20 +46,7 @@ class EnvTuner:
             backup = self._backup_dir / f"env_backup_{int(time.time() * 1000)}"
             shutil.copy2(self._env_path, backup)
 
-        new_lines = []
-        found = False
-        for line in content.splitlines():
-            stripped = line.strip()
-            if stripped.startswith(f"{key}=") or stripped.startswith(f"{key} ="):
-                new_lines.append(f"{key}={value}")
-                found = True
-            else:
-                new_lines.append(line)
-
-        if not found:
-            new_lines.append(f"{key}={value}")
-
-        new_content = "\n".join(new_lines).strip() + "\n"
+        new_content = merge_env_content(content, {key: value})
 
         tmp = self._env_path.with_suffix(".env.tmp")
         tmp.write_text(new_content, encoding="utf-8")

@@ -42,12 +42,9 @@ def _hub_unavailable_detail(store: str, message: str, guidance: str) -> dict[str
 
 
 def _project_root() -> Path:
-    try:
-        from openakita.config import settings
+    from openakita.config import project_root_or_cwd
 
-        return Path(settings.project_root)
-    except Exception:
-        return Path.cwd()
+    return project_root_or_cwd()
 
 
 def _get_stores():

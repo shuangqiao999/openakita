@@ -19,12 +19,9 @@ router = APIRouter()
 
 
 def _project_root() -> Path:
-    try:
-        from openakita.config import settings
+    from openakita.config import project_root_or_cwd
 
-        return Path(settings.project_root)
-    except Exception:
-        return Path.cwd()
+    return project_root_or_cwd()
 
 
 # ─── Pydantic models ──────────────────────────────────────────────────

@@ -33,62 +33,27 @@ _EMBEDDING_TIMEOUT_SEC = 15
 
 
 def _run_embedding_sync(embedder, method_name: str, *args):
-    """安全地在同步上下文中调用异步嵌入。
+    """安全地在同步上下文中调用异步嵌入（复用 utils.async_utils.run_coro_sync）。
 
     超时时间由 ``_EMBEDDING_TIMEOUT_SEC`` 控制（默认 15s）。
     超时时返回 None，由调用方处理降级。
-
-    处理三种线程上下文：
-    1. 无事件循环（纯同步脚本）→ asyncio.run() 创建临时循环
-    2. 当前线程有运行中的事件循环（如 FastAPI handler）→
-       此时 run_coroutine_threadsafe + future.result() 会死锁，
-       改用 ThreadPoolExecutor 在线程池中创建独立事件循环执行
-    3. 其他线程存在运行中的主事件循环（如 threading.Thread）→
-       run_coroutine_threadsafe 提交到主循环，正确
     """
-    import asyncio
-    import concurrent.futures
-
-    method = getattr(embedder, method_name)
+    from openakita.utils.async_utils import run_coro_sync
 
     try:
-        asyncio.get_running_loop()
-        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
-            future = ex.submit(asyncio.run, method(*args))
-            try:
-                return future.result(timeout=_EMBEDDING_TIMEOUT_SEC)
-            except concurrent.futures.TimeoutError:
-                logger.error(
-                    "[LanceDBBackend] Embedding call timed out after %ds",
-                    _EMBEDDING_TIMEOUT_SEC,
-                )
-                return None
-            except Exception as e:
-                logger.error("[LanceDBBackend] Embedding call failed: %s", e)
-                return None
-    except RuntimeError:
-        pass
-
-    try:
-        loop = asyncio.get_event_loop()
-    except RuntimeError:
-        return asyncio.run(method(*args))
-
-    if loop.is_running():
-        future = asyncio.run_coroutine_threadsafe(method(*args), loop)
-        try:
-            return future.result(timeout=_EMBEDDING_TIMEOUT_SEC)
-        except TimeoutError:
-            logger.error(
-                "[LanceDBBackend] Embedding call timed out after %ds",
-                _EMBEDDING_TIMEOUT_SEC,
-            )
-            return None
-        except Exception as e:
-            logger.error("[LanceDBBackend] Embedding call failed: %s", e)
-            return None
-    else:
-        return asyncio.run(method(*args))
+        return run_coro_sync(
+            lambda: getattr(embedder, method_name)(*args),
+            timeout=_EMBEDDING_TIMEOUT_SEC,
+        )
+    except TimeoutError:
+        logger.error(
+            "[LanceDBBackend] Embedding call timed out after %ds",
+            _EMBEDDING_TIMEOUT_SEC,
+        )
+        return None
+    except Exception as e:
+        logger.error("[LanceDBBackend] Embedding call failed: %s", e)
+        return None
 
 
 class EmbeddingHealthBreaker:

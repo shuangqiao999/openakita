@@ -357,7 +357,9 @@ class DingTalkAdapter(ChannelAdapter):
         return content if isinstance(content, dict) else {}
 
     def _make_session_key(self, chat_id: str, thread_id: str | None = None) -> str:
-        return f"{chat_id}:{thread_id or ''}"
+        from ..base import make_session_key_with_empty_thread
+
+        return make_session_key_with_empty_thread(chat_id, thread_id)
 
     def is_streaming_enabled(self, is_group: bool = False) -> bool:
         return self._streaming_enabled
@@ -1345,21 +1347,16 @@ class DingTalkAdapter(ChannelAdapter):
         base_delay: float = 1.0,
         operation: str = "",
     ):
-        """通用发送重试，用于 Webhook/OpenAPI/Card API 调用。"""
-        last_error: Exception | None = None
-        for attempt in range(max_retries + 1):
-            try:
-                return await coro_factory()
-            except Exception as e:
-                last_error = e
-                if attempt < max_retries:
-                    delay = base_delay * (2**attempt)
-                    logger.warning(
-                        f"DingTalk: {operation} failed (attempt {attempt + 1}), "
-                        f"retrying in {delay:.1f}s: {e}"
-                    )
-                    await asyncio.sleep(delay)
-        raise last_error
+        """通用发送重试（委托给 channels.retry.async_with_retry）。"""
+        from ..retry import async_with_retry
+
+        return await async_with_retry(
+            lambda: coro_factory(),
+            max_retries=max_retries,
+            base_delay=base_delay,
+            should_retry=lambda _exc: True,
+            operation_name=operation or "dingtalk_send",
+        )
 
     # ==================== 消息发送 ====================
 
@@ -2001,44 +1998,12 @@ class DingTalkAdapter(ChannelAdapter):
 
     @staticmethod
     def _chunk_markdown_text(text: str, max_length: int = 4000) -> list[str]:
-        """将超长 Markdown 文本分块，避免在代码块中间断开。
-
-        分块策略（按优先级）：
-        1. 在段落边界 (\\n\\n) 处断开
-        2. 在行边界 (\\n) 处断开
-        3. 硬截断
-        额外检查：避免在未闭合的 ``` 代码块中间断开。
-        """
-        if len(text) <= max_length:
+        """将超长 Markdown 文本分块（委托给 channels.text_splitter 的统一实现）。"""
+        if not text:
             return [text]
+        from ..text_splitter import chunk_markdown_text
 
-        chunks: list[str] = []
-        remaining = text
-        while remaining:
-            if len(remaining) <= max_length:
-                chunks.append(remaining)
-                break
-
-            chunk = remaining[:max_length]
-            split_pos = chunk.rfind("\n\n")
-            if split_pos < max_length // 3:
-                split_pos = chunk.rfind("\n")
-            if split_pos < max_length // 4:
-                split_pos = max_length
-            else:
-                split_pos += 1
-
-            # 检查是否会截断代码块
-            open_fences = chunk[:split_pos].count("```")
-            if open_fences % 2 != 0:
-                fence_pos = chunk[:split_pos].rfind("```")
-                if fence_pos > max_length // 4:
-                    split_pos = fence_pos
-
-            chunks.append(remaining[:split_pos])
-            remaining = remaining[split_pos:]
-
-        return chunks
+        return chunk_markdown_text(text, max_length) or [text]
 
     # ==================== Markdown / 卡片 ====================
 

@@ -17,6 +17,9 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
+from ...llm.config import merge_env_content as _update_env_content
+from ...llm.config import parse_env_content as _parse_env
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
@@ -27,12 +30,9 @@ router = APIRouter()
 
 def _project_root() -> Path:
     """Return the project root (settings.project_root or cwd)."""
-    try:
-        from openakita.config import settings
+    from openakita.config import project_root_or_cwd
 
-        return Path(settings.project_root)
-    except Exception:
-        return Path.cwd()
+    return project_root_or_cwd()
 
 
 def _enabled_chat_endpoints_count(endpoints: list[Any]) -> int:
@@ -85,108 +85,6 @@ def _endpoints_config_path() -> Path:
         return get_default_config_path()
     except Exception:
         return _project_root() / "data" / "llm_endpoints.json"
-
-
-def _parse_env(content: str) -> dict[str, str]:
-    """Parse .env file content into a dict (same logic as Tauri bridge)."""
-    # Strip UTF-8 BOM if present (e.g. files saved by Windows Notepad)
-    if content.startswith("\ufeff"):
-        content = content[1:]
-    env: dict[str, str] = {}
-    for line in content.splitlines():
-        line = line.strip()
-        if not line or line.startswith("#"):
-            continue
-        if "=" not in line:
-            continue
-        key, _, value = line.partition("=")
-        key = key.strip()
-        value = value.strip()
-        # Strip surrounding quotes; unescape only \" and \\ (produced by _quote_env_value)
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
-            inner = value[1:-1]
-            if "\\" in inner:
-                # Only unescape sequences produced by our own writer
-                inner = inner.replace("\\\\", "\x00").replace('\\"', '"').replace("\x00", "\\")
-            value = inner
-        else:
-            # Unquoted: strip inline comment (# preceded by whitespace)
-            for sep in (" #", "\t#"):
-                idx = value.find(sep)
-                if idx != -1:
-                    value = value[:idx].rstrip()
-                    break
-        env[key] = value
-    return env
-
-
-def _needs_quoting(value: str) -> bool:
-    """Check whether a .env value must be quoted to survive round-trip parsing."""
-    if not value:
-        return False
-    if value[0] in (" ", "\t") or value[-1] in (" ", "\t"):
-        return True  # leading/trailing whitespace
-    if value[0] in ('"', "'"):
-        return True  # starts with a quote char
-    return any(ch in value for ch in (" ", "#", '"', "'", "\\"))
-
-
-def _quote_env_value(value: str) -> str:
-    """Quote a .env value only when it contains characters that would be
-    mangled by typical .env parsers.  Plain values (the vast majority of
-    API keys, URLs, flags) are written unquoted for maximum compatibility
-    with older OpenAkita versions and third-party .env tooling."""
-    if not _needs_quoting(value):
-        return value
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
-
-
-def _update_env_content(
-    existing: str,
-    entries: dict[str, str],
-    delete_keys: set[str] | None = None,
-) -> str:
-    """Merge entries into existing .env content (preserves comments, order).
-
-    - Non-empty values are written (quoted for round-trip safety).
-    - Empty string values are **ignored** (original line preserved).
-    - Keys in *delete_keys* are explicitly removed.
-    """
-    delete_keys = delete_keys or set()
-    lines = existing.splitlines()
-    updated_keys: set[str] = set()
-    new_lines: list[str] = []
-
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            new_lines.append(line)
-            continue
-        if "=" not in stripped:
-            new_lines.append(line)
-            continue
-        key = stripped.split("=", 1)[0].strip()
-        if key in delete_keys:
-            updated_keys.add(key)
-            continue  # explicit delete — skip line
-        if key in entries:
-            value = entries[key]
-            if value == "":
-                # Empty value → preserve the existing line (do NOT delete)
-                new_lines.append(line)
-            else:
-                new_lines.append(f"{key}={_quote_env_value(value)}")
-            updated_keys.add(key)
-        else:
-            new_lines.append(line)
-
-    # Append new keys that weren't in the existing content
-    for key, value in entries.items():
-        if key not in updated_keys and value != "":
-            new_lines.append(f"{key}={_quote_env_value(value)}")
-
-    return "\n".join(new_lines) + "\n"
 
 
 # ─── Pydantic models ──────────────────────────────────────────────────

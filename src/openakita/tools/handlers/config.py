@@ -189,36 +189,7 @@ def _serialize_env_value(value: Any) -> str:
     return str(value)
 
 
-def _update_env_content(existing: str, entries: dict[str, str]) -> str:
-    """合并 entries 到现有 .env 内容（保留注释和顺序）"""
-    lines = existing.splitlines()
-    updated_keys: set[str] = set()
-    new_lines: list[str] = []
-
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            new_lines.append(line)
-            continue
-        if "=" not in stripped:
-            new_lines.append(line)
-            continue
-        key = stripped.split("=", 1)[0].strip()
-        if key in entries:
-            value = entries[key]
-            if value == "":
-                updated_keys.add(key)
-                continue
-            new_lines.append(f"{key}={value}")
-            updated_keys.add(key)
-        else:
-            new_lines.append(line)
-
-    for key, value in entries.items():
-        if key not in updated_keys and value != "":
-            new_lines.append(f"{key}={value}")
-
-    return "\n".join(new_lines) + "\n"
+from ...llm.config import merge_env_content as _update_env_content
 
 
 def _check_cli_anything_path() -> str | None:

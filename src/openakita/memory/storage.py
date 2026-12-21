@@ -2438,24 +2438,6 @@ class MemoryStorage:
         logger.info(f"Exported {len(memories)} memories to {output_path}")
         return len(memories)
 
-    def import_from_json(self, json_path: str | Path) -> int:
-        json_path = Path(json_path)
-        if not json_path.exists():
-            logger.warning(f"Import file not found: {json_path}")
-            return 0
-        try:
-            with open(json_path, encoding="utf-8") as f:
-                memories = json.load(f)
-            if not isinstance(memories, list):
-                logger.error(f"Invalid memories format in {json_path}")
-                return 0
-            self.save_memories_batch(memories)  # already locked internally
-            logger.info(f"Imported {len(memories)} memories from {json_path}")
-            return len(memories)
-        except Exception as e:
-            logger.error(f"Failed to import memories from {json_path}: {e}")
-            return 0
-
     def cleanup_expired(self) -> int:
         if not self._ensure_conn():
             return 0

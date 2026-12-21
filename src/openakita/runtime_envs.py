@@ -67,15 +67,15 @@ def _deps_hash(deps: tuple[str, ...]) -> str:
 
 
 def _venv_python(venv_root: Path) -> Path:
-    if sys.platform == "win32":
-        return venv_root / "Scripts" / "python.exe"
-    return venv_root / "bin" / "python"
+    from .runtime_env import venv_python
+
+    return venv_python(venv_root)
 
 
 def _venv_bin_dir(venv_root: Path) -> Path:
-    if sys.platform == "win32":
-        return venv_root / "Scripts"
-    return venv_root / "bin"
+    from .runtime_env import venv_bin_dir
+
+    return venv_bin_dir(venv_root)
 
 
 def get_execution_envs_root() -> Path:

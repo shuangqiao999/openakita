@@ -18,7 +18,6 @@ from .extractor import MemoryExtractor
 from .manager import MemoryManager
 from .retrieval import RetrievalEngine
 from .search_backends import (
-    APIEmbeddingBackend,
     ChromaDBBackend,
     FTS5Backend,
     SearchBackend,
@@ -49,7 +48,6 @@ __all__ = [
     "SearchBackend",
     "FTS5Backend",
     "ChromaDBBackend",
-    "APIEmbeddingBackend",
     "create_search_backend",
     # Types
     "Memory",

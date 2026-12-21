@@ -181,69 +181,21 @@ def _patch_backports_zstd() -> None:
 
 
 def _build_isolated_pip_env(py_path: Path, *, is_frozen: bool) -> dict[str, str]:
-    """Build a sanitized subprocess env for ``python -m pip`` execution."""
-    pip_env = os.environ.copy()
-    for harmful_key in (
-        "PYTHONPATH",
-        "PYTHONHOME",
-        "PYTHONSTARTUP",
-        "VIRTUAL_ENV",
-        "CONDA_PREFIX",
-        "CONDA_DEFAULT_ENV",
-        "CONDA_SHLVL",
-        "CONDA_PYTHON_EXE",
-        "PIP_INDEX_URL",
-        "PIP_TARGET",
-        "PIP_PREFIX",
-        "PIP_USER",
-        "PIP_REQUIRE_VIRTUALENV",
-    ):
-        pip_env.pop(harmful_key, None)
+    from .runtime_env import build_isolated_pip_env
 
-    if is_frozen and py_path.parent.name == "_internal":
-        path_parts = [str(py_path.parent)]
-        for sub in ("Lib", "DLLs"):
-            p = py_path.parent / sub
-            if p.is_dir():
-                path_parts.append(str(p))
-        pip_env["PYTHONPATH"] = os.pathsep.join(path_parts)
-
-    return pip_env
+    return build_isolated_pip_env(py_path, is_frozen=is_frozen)
 
 
 def _probe_python_runtime(py: str, env: dict[str, str], *, extra: dict) -> tuple[bool, str]:
-    """Probe whether a Python executable can import encodings/pip normally."""
-    try:
-        result = subprocess.run(
-            [py, "-c", "import encodings, pip; print('ok')"],
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=20,
-            **extra,
-        )
-    except Exception as exc:
-        return False, f"{type(exc).__name__}: {exc}"
+    from .runtime_env import probe_python_runtime
 
-    if result.returncode == 0:
-        return True, ""
-    tail = (result.stderr or result.stdout or "").strip()
-    return False, tail[-600:]
+    return probe_python_runtime(py, env, extra=extra)
 
 
 def _find_bundled_channel_wheels() -> Path | None:
-    """Locate bundled offline wheels for IM deps if present."""
-    exe = Path(sys.executable).resolve()
-    candidates = [
-        exe.parent.parent / "modules" / "channel-deps" / "wheels",
-        exe.parent / "modules" / "channel-deps" / "wheels",
-    ]
-    for p in candidates:
-        if p.is_dir():
-            return p
-    return None
+    from .runtime_env import find_bundled_channel_wheels
+
+    return find_bundled_channel_wheels()
 
 
 def _ensure_channel_deps() -> None:

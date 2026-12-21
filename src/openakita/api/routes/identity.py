@@ -77,9 +77,11 @@ def _identity_dir() -> Path:
 
 def _resolve_file(name: str) -> Path:
     """Resolve a relative identity file name to an absolute path, with traversal guard."""
+    from ...utils.path_helper import is_within
+
     identity = _identity_dir()
     target = (identity / name).resolve()
-    if not str(target).startswith(str(identity.resolve())):
+    if not is_within(target, identity):
         raise HTTPException(400, "Path traversal not allowed")
     return target
 
@@ -501,11 +503,13 @@ async def import_persona_file(file: UploadFile = File(...)):
     except UnicodeDecodeError:
         raise HTTPException(400, "文件编码必须为 UTF-8")
 
+    from ...utils.path_helper import is_within
+
     personas_dir = _identity_dir() / "personas"
     personas_dir.mkdir(parents=True, exist_ok=True)
     target = (personas_dir / safe_name).resolve()
 
-    if not str(target).startswith(str(personas_dir.resolve())):
+    if not is_within(target, personas_dir):
         raise HTTPException(400, "Path traversal not allowed")
 
     target.write_text(content, encoding="utf-8")

@@ -1,7 +1,5 @@
 """L1 Unit Tests: Search Backends (FTS5, factory, protocol)."""
 
-import tempfile
-from pathlib import Path
 
 import pytest
 
@@ -92,11 +90,11 @@ class TestSearchBackendFactory:
         backend = create_search_backend("unknown", storage=tmp_storage)
         assert isinstance(backend, FTS5Backend)
 
-    def test_api_without_key_falls_back(self, tmp_storage):
+    def test_api_embedding_maps_to_lancedb(self, tmp_storage):
         backend = create_search_backend(
             "api_embedding", storage=tmp_storage, api_key=""
         )
-        assert isinstance(backend, FTS5Backend)
+        assert backend.backend_type in ("lancedb", "fts5")
 
     def test_fts5_requires_storage(self):
         with pytest.raises(ValueError):

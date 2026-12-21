@@ -15,8 +15,17 @@ import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+
+def is_within(path: str | Path, root: str | Path) -> bool:
+    """Return True when *path* resolves inside *root* (no prefix false positives)."""
+    try:
+        return Path(path).resolve().is_relative_to(Path(root).resolve())
+    except (OSError, ValueError):
+        return False
 
 
 @functools.lru_cache(maxsize=1)

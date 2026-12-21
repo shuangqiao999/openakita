@@ -4318,27 +4318,6 @@ class OrgRuntime:
                 exc_info=True,
             )
 
-    async def _wait_delegation_completion(
-        self, org_id: str, root_node_id: str, timeout: int = 300,
-    ) -> dict | None:
-        """Deprecated: legacy time-based waiter, kept only for back-compat.
-
-        New code path in :meth:`send_command` uses UserCommandTracker +
-        _command_watchdog for event-driven completion. This wrapper is
-        retained so external callers (if any) keep functioning.
-        """
-        deadline = time.monotonic() + timeout
-        while time.monotonic() < deadline:
-            await asyncio.sleep(5)
-            org = self.get_org(org_id)
-            if not org or org.status not in (OrgStatus.ACTIVE, OrgStatus.RUNNING):
-                break
-            root = org.get_node(root_node_id)
-            if not root:
-                break
-            if root.status == NodeStatus.IDLE and not self._has_active_delegations(org_id, root_node_id):
-                return self._latest_root_result.pop(org_id, None)
-        return self._latest_root_result.pop(org_id, None)
 
     async def _health_check_loop(self, org_id: str) -> None:
         """Command mode: only check node health, recover ERROR nodes to IDLE.

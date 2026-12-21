@@ -206,56 +206,16 @@ class MediaHandler:
         return text
 
     async def _extract_pdf(self, path: Path) -> str:
-        """提取 PDF 内容"""
-        try:
-            import fitz  # PyMuPDF
+        """提取 PDF 内容（委托给 knowledge.extractor 的唯一实现）。"""
+        from openakita.knowledge.extractor import _extract_pdf
 
-            doc = fitz.open(str(path))
-            text_parts = []
-
-            for page in doc:
-                text_parts.append(page.get_text())
-
-            doc.close()
-            return "\n".join(text_parts)
-
-        except ImportError:
-            # 回退方案
-            try:
-                import pypdf
-
-                reader = pypdf.PdfReader(str(path))
-                text_parts = []
-
-                for page in reader.pages:
-                    text_parts.append(page.extract_text())
-
-                return "\n".join(text_parts)
-
-            except ImportError:
-                from openakita.tools._import_helper import import_or_hint
-
-                hint = import_or_hint("fitz")
-                raise ImportError(f"PDF 提取不可用: {hint}")
+        return _extract_pdf(Path(path))
 
     async def _extract_docx(self, path: Path) -> str:
-        """提取 Word 文档内容"""
-        try:
-            from docx import Document
+        """提取 Word 文档内容（委托给 knowledge.extractor 的唯一实现）。"""
+        from openakita.knowledge.extractor import _extract_docx
 
-            doc = Document(str(path))
-            text_parts = []
-
-            for para in doc.paragraphs:
-                text_parts.append(para.text)
-
-            return "\n".join(text_parts)
-
-        except ImportError:
-            from openakita.tools._import_helper import import_or_hint
-
-            hint = import_or_hint("docx")
-            raise ImportError(f"DOCX 提取不可用: {hint}")
+        return _extract_docx(Path(path))
 
     async def _extract_xlsx(self, path: Path) -> str:
         """提取 Excel 内容"""

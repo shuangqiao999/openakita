@@ -277,11 +277,6 @@ class Settings(BaseSettings):
         ge=10,
         description="任务队列和状态清理间隔（秒）",
     )
-    enable_work_stealing: bool = Field(
-        default=True,
-        description="是否启用工作窃取调度（空闲 Agent 可跨会话窃取任务）",
-    )
-
     # === 工具并行执行 ===
     # 单轮模型返回多个 tool_use/tool_calls 时，Agent 可选择并行执行工具以提升吞吐。
     # 默认 1：保持现有串行语义（最安全，尤其是带"思维链连续性"的工具链）。
@@ -819,20 +814,6 @@ class Settings(BaseSettings):
     smart_approval_enabled: bool = Field(
         default=False,
         description="是否启用 LLM 辅助风险评估（对 CONFIRM 级操作用 LLM 做预判）",
-    )
-
-    # === Docker 执行后端配置 ===
-    docker_backend_enabled: bool = Field(
-        default=False,
-        description="是否启用 Docker 容器执行后端（需要本机安装 Docker）",
-    )
-    docker_image: str = Field(
-        default="python:3.12-slim",
-        description="Docker 执行后端使用的镜像",
-    )
-    docker_network: str = Field(
-        default="none",
-        description="Docker 网络模式: none(断网) | bridge(默认桥接) | host",
     )
 
     # === 活人感引擎配置 ===
@@ -1579,6 +1560,14 @@ _restart_requested: bool = False
 
 
 # ── 工具函数 ──────────────────────────────────────────────────
+
+
+def project_root_or_cwd() -> Path:
+    """Return the configured project root, falling back to the current directory."""
+    try:
+        return Path(settings.project_root)
+    except Exception:
+        return Path.cwd()
 
 
 def parse_bool(value, *, default: bool = False) -> bool:

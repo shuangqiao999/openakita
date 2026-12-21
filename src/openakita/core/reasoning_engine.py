@@ -36,34 +36,9 @@ from ..tracing.tracer import get_tracer
 from .agent_state import AgentState, TaskState, TaskStatus
 from .context_manager import ContextManager
 from .context_manager import _CancelledError as _CtxCancelledError
-from .events_bus import broadcast_event
-
-# Prefer shared types from decisions.py; fallback to local definitions
-# for compatibility with older wheel builds that lack the module.
-try:
-    from .decisions import Decision, DecisionType
-except ImportError:
-    from dataclasses import dataclass as _dc
-    from dataclasses import field as _f
-    from enum import Enum as _Enum
-    from typing import Any as _Any
-
-    class DecisionType(_Enum):
-        FINAL_ANSWER = "final_answer"
-        TOOL_CALLS = "tool_calls"
-
-    @_dc
-    class Decision:
-        type: "DecisionType"
-        text_content: str = ""
-        tool_calls: list[dict] = _f(default_factory=list)
-        thinking_content: str = ""
-        raw_response: _Any = None
-        stop_reason: str = ""
-        assistant_content: list[dict] = _f(default_factory=list)
-
-
+from .decisions import Decision, DecisionType
 from .errors import UserCancelledError
+from .events_bus import broadcast_event
 from .loop_budget_guard import LoopBudgetGuard
 from .resource_budget import BudgetAction, ResourceBudget, create_budget_from_settings
 from .response_handler import (

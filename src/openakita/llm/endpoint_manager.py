@@ -17,68 +17,11 @@ import time
 from pathlib import Path
 
 from .config import _parse_env_content as _parse_env
-from .config import _read_text_robust
+from .config import _read_text_robust, merge_env_content
 
 logger = logging.getLogger(__name__)
 
 _ENDPOINT_LISTS = ("endpoints", "compiler_endpoints", "stt_endpoints", "embedding_endpoints")
-
-
-def _needs_quoting(value: str) -> bool:
-    if not value:
-        return False
-    if value[0] in (" ", "\t") or value[-1] in (" ", "\t"):
-        return True
-    if value[0] in ('"', "'"):
-        return True
-    return any(ch in value for ch in (" ", "#", '"', "'", "\\"))
-
-
-def _quote_env_value(value: str) -> str:
-    if not _needs_quoting(value):
-        return value
-    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
-
-
-def _merge_env_content(
-    existing: str,
-    entries: dict[str, str],
-    delete_keys: set[str] | None = None,
-) -> str:
-    """Merge entries into existing .env content (preserves comments, order)."""
-    delete_keys = delete_keys or set()
-    lines = existing.splitlines()
-    updated_keys: set[str] = set()
-    new_lines: list[str] = []
-
-    for line in lines:
-        stripped = line.strip()
-        if not stripped or stripped.startswith("#"):
-            new_lines.append(line)
-            continue
-        if "=" not in stripped:
-            new_lines.append(line)
-            continue
-        key = stripped.split("=", 1)[0].strip()
-        if key in delete_keys:
-            updated_keys.add(key)
-            continue
-        if key in entries:
-            value = entries[key]
-            if value == "":
-                new_lines.append(line)
-            else:
-                new_lines.append(f"{key}={_quote_env_value(value)}")
-            updated_keys.add(key)
-        else:
-            new_lines.append(line)
-
-    for key, value in entries.items():
-        if key not in updated_keys and value != "":
-            new_lines.append(f"{key}={_quote_env_value(value)}")
-
-    return "\n".join(new_lines) + "\n"
 
 
 class EndpointManager:
@@ -469,13 +412,13 @@ class EndpointManager:
     def _write_env_key(self, key: str, value: str) -> None:
         """Write a single key to .env (merge, not overwrite)."""
         existing = _read_text_robust(self._env_path)
-        new_content = _merge_env_content(existing, {key: value})
+        new_content = merge_env_content(existing, {key: value})
         self._atomic_write(self._env_path, new_content)
 
     def _delete_env_key(self, key: str) -> None:
         """Remove a key from .env."""
         existing = _read_text_robust(self._env_path)
-        new_content = _merge_env_content(existing, {}, delete_keys={key})
+        new_content = merge_env_content(existing, {}, delete_keys={key})
         self._atomic_write(self._env_path, new_content)
 
     def _atomic_write(self, path: Path, content: str, retries: int = 3) -> None:

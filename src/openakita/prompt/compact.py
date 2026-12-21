@@ -54,34 +54,9 @@ BASE_COMPACT_PROMPT = f"""\
 - 成功的方案必须详细保留，失败的尝试可简化为一句话
 """
 
-PARTIAL_COMPACT_PROMPT = """\
-你的任务是为对话的最近部分创建摘要。
-只总结最近消息，早期已保留的消息不需要再总结。
-"""
-
-PARTIAL_COMPACT_UP_TO_PROMPT = """\
-你的任务是为这段对话创建摘要。
-这个摘要将放在继续会话的开头，后面还有更新的消息。
-第 8 节应为"已完成的工作"，第 9 节应为"继续工作所需的上下文"。
-"""
-
-
 def get_compact_prompt(custom_instructions: str | None = None) -> str:
     """组装完整压缩提示词。"""
     prompt = NO_TOOLS_PREAMBLE + BASE_COMPACT_PROMPT
-    if custom_instructions and custom_instructions.strip():
-        prompt += f"\n\n额外指导：\n{custom_instructions}"
-    prompt += NO_TOOLS_TRAILER
-    return prompt
-
-
-def get_partial_compact_prompt(
-    custom_instructions: str | None = None,
-    direction: str = "from",
-) -> str:
-    """组装部分压缩提示词。"""
-    template = PARTIAL_COMPACT_UP_TO_PROMPT if direction == "up_to" else PARTIAL_COMPACT_PROMPT
-    prompt = NO_TOOLS_PREAMBLE + template
     if custom_instructions and custom_instructions.strip():
         prompt += f"\n\n额外指导：\n{custom_instructions}"
     prompt += NO_TOOLS_TRAILER
@@ -97,21 +72,3 @@ def format_compact_summary(summary: str) -> str:
         formatted = re.sub(r"<summary>[\s\S]*?</summary>", f"摘要:\n{content}", formatted)
     formatted = re.sub(r"\n\n+", "\n\n", formatted)
     return formatted.strip()
-
-
-def get_compact_user_message(
-    summary: str,
-    suppress_followup: bool = False,
-    recent_preserved: bool = False,
-) -> str:
-    """将压缩摘要包装为用户消息。"""
-    formatted = format_compact_summary(summary)
-    msg = f"本次会话续接自之前的对话。以下摘要覆盖了早期部分。\n\n{formatted}"
-    if recent_preserved:
-        msg += "\n\n最近的消息已原样保留。"
-    if suppress_followup:
-        msg += (
-            "\n\n请直接从中断处继续，不要询问用户。"
-            '不要确认摘要、不要回顾之前的工作、不要加"我继续"之类的前缀。'
-        )
-    return msg

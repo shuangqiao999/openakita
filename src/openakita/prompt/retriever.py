@@ -72,26 +72,29 @@ def retrieve_memory(
     return result
 
 
-def _get_core_memory(memory_manager: "MemoryManager", max_chars: int = 800) -> str:
-    """读取 MEMORY.md 作为 Core Memory 注入 prompt。
-
-    使用 ``truncate_memory_md_with_status`` 同时检查字符 / 行 / 字节三档上限，
-    任一触顶时把 WARNING 文案拼到内容末尾，给模型自我纠偏的机会
-    （借鉴 claude-code memdir 入口文件 truncation + 可读告警的设计）。
-    """
+def _read_memory_md_core(memory_path: Path, max_chars: int = 800) -> str:
+    """Read MEMORY.md (with .bak fallback) and apply the unified truncation."""
     from openakita.memory.types import (
         MEMORY_MD_MAX_CHARS,
         truncate_memory_md_with_status,
     )
 
     max_chars = min(max_chars, MEMORY_MD_MAX_CHARS)
-    memory_path = getattr(memory_manager, "memory_md_path", None)
-    if not memory_path or not memory_path.exists():
+    if not memory_path:
+        return ""
+    content = ""
+    candidates = [memory_path, memory_path.with_suffix(memory_path.suffix + ".bak")]
+    for path_to_try in candidates:
+        try:
+            if path_to_try.exists():
+                content = path_to_try.read_text(encoding="utf-8").strip()
+                if content:
+                    break
+        except Exception:
+            continue
+    if not content:
         return ""
     try:
-        content = memory_path.read_text(encoding="utf-8").strip()
-        if not content:
-            return ""
         truncated, status = truncate_memory_md_with_status(content, max_chars=max_chars)
         if status.get("truncated") and status.get("warning"):
             return f"{truncated}\n\n{status['warning']}"
@@ -99,6 +102,14 @@ def _get_core_memory(memory_manager: "MemoryManager", max_chars: int = 800) -> s
     except Exception as e:
         logger.warning(f"Failed to read MEMORY.md: {e}")
         return ""
+
+
+def _get_core_memory(memory_manager: "MemoryManager | None", max_chars: int = 800) -> str:
+    """读取 MEMORY.md 作为 Core Memory 注入 prompt（唯一实现）。"""
+    memory_path = getattr(memory_manager, "memory_md_path", None) if memory_manager else None
+    if not memory_path:
+        return ""
+    return _read_memory_md_core(memory_path, max_chars)
 
 
 def _search_related_memories(
@@ -172,22 +183,4 @@ def retrieve_memory_simple(
     max_chars: int = 800,
 ) -> str:
     """直接读取 MEMORY.md (不使用向量搜索)，触顶时附带 WARNING 文案。"""
-    from openakita.memory.types import (
-        MEMORY_MD_MAX_CHARS,
-        truncate_memory_md_with_status,
-    )
-
-    max_chars = min(max_chars, MEMORY_MD_MAX_CHARS)
-    if not memory_md_path.exists():
-        return ""
-    try:
-        content = memory_md_path.read_text(encoding="utf-8").strip()
-        if not content:
-            return ""
-        truncated, status = truncate_memory_md_with_status(content, max_chars=max_chars)
-        if status.get("truncated") and status.get("warning"):
-            return f"{truncated}\n\n{status['warning']}"
-        return truncated
-    except Exception as e:
-        logger.warning(f"Failed to read {memory_md_path}: {e}")
-        return ""
+    return _read_memory_md_core(memory_md_path, max_chars)

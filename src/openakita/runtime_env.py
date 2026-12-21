@@ -8,6 +8,7 @@ PyInstaller 打包后 sys.executable 指向 openakita-server.exe 而非 Python �
 import json
 import logging
 import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -305,6 +306,80 @@ def _venv_bin_dir(venv_root: Path) -> Path:
     if sys.platform == "win32":
         return venv_root / "Scripts"
     return venv_root / "bin"
+
+
+venv_python = _venv_python
+venv_bin_dir = _venv_bin_dir
+
+_PIP_ENV_STRIP_KEYS = (
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "PYTHONSTARTUP",
+    "VIRTUAL_ENV",
+    "CONDA_PREFIX",
+    "CONDA_DEFAULT_ENV",
+    "CONDA_SHLVL",
+    "CONDA_PYTHON_EXE",
+    "PIP_INDEX_URL",
+    "PIP_TARGET",
+    "PIP_PREFIX",
+    "PIP_USER",
+    "PIP_REQUIRE_VIRTUALENV",
+)
+
+
+def build_isolated_pip_env(
+    py_path: Path, *, is_frozen: bool | None = None
+) -> dict[str, str]:
+    """Build a sanitized subprocess env for ``python -m pip`` execution."""
+    pip_env = os.environ.copy()
+    for key in _PIP_ENV_STRIP_KEYS:
+        pip_env.pop(key, None)
+    if is_frozen is None:
+        is_frozen = py_path.parent.name == "_internal"
+    if is_frozen and py_path.parent.name == "_internal":
+        path_parts = [str(py_path.parent)]
+        for sub in ("Lib", "DLLs"):
+            p = py_path.parent / sub
+            if p.is_dir():
+                path_parts.append(str(p))
+        pip_env["PYTHONPATH"] = os.pathsep.join(path_parts)
+    return pip_env
+
+
+def probe_python_runtime(
+    py: str, env: dict[str, str], *, extra: dict | None = None
+) -> tuple[bool, str]:
+    """Probe whether a Python executable can import encodings/pip normally."""
+    try:
+        result = subprocess.run(
+            [py, "-c", "import encodings, pip; print('ok')"],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            **(extra or {}),
+        )
+    except Exception as exc:
+        return False, f"{type(exc).__name__}: {exc}"
+    if result.returncode == 0:
+        return True, ""
+    return False, (result.stderr or result.stdout or "").strip()[-600:]
+
+
+def find_bundled_channel_wheels(py_path: Path | None = None) -> Path | None:
+    """Locate bundled offline wheels for IM deps if present."""
+    exe = Path(py_path or sys.executable).resolve()
+    candidates = [
+        exe.parent.parent / "modules" / "channel-deps" / "wheels",
+        exe.parent / "modules" / "channel-deps" / "wheels",
+    ]
+    for p in candidates:
+        if p.is_dir():
+            return p
+    return None
 
 
 def resolve_pip_index() -> dict[str, str]:

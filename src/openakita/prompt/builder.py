@@ -2601,31 +2601,10 @@ def _should_inject_rule(rule: object, query_terms: set[str]) -> tuple[bool, str]
 
 
 def _get_core_memory(memory_manager: Optional["MemoryManager"], max_chars: int = 600) -> str:
-    """获取 MEMORY.md 核心记忆（损坏时自动 fallback 到 .bak）
+    """获取 MEMORY.md 核心记忆（委托给 prompt.retriever 的唯一实现）。"""
+    from .retriever import _get_core_memory as _retriever_get_core_memory
 
-    截断策略委托给 ``truncate_memory_md``：按段落拆分，规则段落优先保留。
-    """
-    from openakita.memory.types import truncate_memory_md
-
-    memory_path = getattr(memory_manager, "memory_md_path", None)
-    if not memory_path:
-        return ""
-
-    content = ""
-    for path_to_try in [memory_path, memory_path.with_suffix(memory_path.suffix + ".bak")]:
-        if not path_to_try.exists():
-            continue
-        try:
-            content = path_to_try.read_text(encoding="utf-8").strip()
-            if content:
-                break
-        except Exception:
-            continue
-
-    if not content:
-        return ""
-
-    return truncate_memory_md(content, max_chars)
+    return _retriever_get_core_memory(memory_manager, max_chars=max_chars)
 
 
 _EXPERIENCE_ITEM_MAX_CHARS = 200

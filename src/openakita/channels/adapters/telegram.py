@@ -1869,7 +1869,9 @@ class TelegramAdapter(ChannelAdapter):
 
     @staticmethod
     def _make_session_key(chat_id: str, thread_id: str | None = None) -> str:
-        return f"{chat_id}:{thread_id}" if thread_id else chat_id
+        from ..base import make_session_key
+
+        return make_session_key(chat_id, thread_id)
 
     def is_streaming_enabled(self, is_group: bool = False) -> bool:
         return self._bot is not None

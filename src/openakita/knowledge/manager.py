@@ -70,11 +70,7 @@ def _load_embed_settings() -> None:
 
 _load_embed_settings()
 
-
-def _segment_text(text: str) -> str:
-    """jieba 中文分词，空格连接。用于 FTS5 索引和搜索。"""
-    from openakita.core.tokenizer import segment_text
-    return segment_text(text)
+from openakita.core.tokenizer import segment_text  # noqa: E402
 
 
 class EmbeddingFailedError(RuntimeError):
@@ -223,7 +219,7 @@ class KnowledgeBaseManager:
                     ).fetchall()
                     conn.executemany(
                         "INSERT INTO knowledge_chunks_fts(rowid, content) VALUES(?, ?)",
-                        [(rowid, _segment_text(content)) for rowid, content in rows],
+                        [(rowid, segment_text(content)) for rowid, content in rows],
                     )
                     conn.commit()
                 logger.info("[KB] FTS5 initial population complete: %d rows", len(rows) if rows else 0)
@@ -456,7 +452,7 @@ class KnowledgeBaseManager:
             for rowid, content in rows:
                 conn.execute(
                     "INSERT INTO knowledge_chunks_fts(rowid, content) VALUES(?, ?)",
-                    (rowid, _segment_text(content)),
+                    (rowid, segment_text(content)),
                 )
             if rows:
                 conn.commit()
@@ -469,7 +465,7 @@ class KnowledgeBaseManager:
             ).fetchall()
             updated = False
             for rowid, chunk_content, fts_content in updates:
-                segmented = _segment_text(chunk_content)
+                segmented = segment_text(chunk_content)
                 if fts_content != segmented:
                     conn.execute(
                         "UPDATE knowledge_chunks_fts SET content = ? WHERE rowid = ?",
@@ -541,12 +537,13 @@ class KnowledgeBaseManager:
         if self._embedding_dim is not None:
             return self._embedding_dim
 
-        from openakita.llm.embeddings import get_embedding_model
-
-        model = get_embedding_model()
-        vec = await model.embed_query("dimension probe")
-        self._embedding_dim = len(vec)
-        return self._embedding_dim
+        model = await self._get_embedder()
+        dim = int(getattr(model, "dimension", 0) or 0)
+        if not dim:
+            vec = await model.embed_query("dimension probe")
+            dim = len(vec)
+        self._embedding_dim = dim
+        return dim
 
     async def _get_embedder(self):
         from openakita.llm.embeddings import get_embedding_model
@@ -1287,7 +1284,7 @@ class KnowledgeBaseManager:
                     doc_params = [doc_filter]
 
                 try:
-                    segmented = _segment_text(query)
+                    segmented = segment_text(query)
                     fts_rows = conn.execute(
                         f"""SELECT kc.id, kc.content, kd.id as doc_id, kd.name as doc_name,
                                    rank as bm25_rank

@@ -535,16 +535,12 @@ async def health_check_endpoint(workspace_dir: str, endpoint_name: str | None) -
 
     env_path = wd / ".env"
     if env_path.exists():
-        for line in env_path.read_bytes().decode("utf-8", errors="replace").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            eq = line.find("=")
-            if eq > 0:
-                val = line[eq + 1 :].strip()
-                if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
-                    val = val[1:-1]
-                os.environ.setdefault(line[:eq].strip(), val)
+        from openakita.llm.config import parse_env_content
+
+        for key, val in parse_env_content(
+            env_path.read_bytes().decode("utf-8", errors="replace")
+        ).items():
+            os.environ.setdefault(key, val)
 
     client = LLMClient(config_path=config_path)
 
@@ -601,13 +597,9 @@ async def health_check_im(workspace_dir: str, channel: str | None) -> None:
     env: dict[str, str] = {}
     env_path = wd / ".env"
     if env_path.exists():
-        for line in env_path.read_bytes().decode("utf-8", errors="replace").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            eq = line.find("=")
-            if eq > 0:
-                env[line[:eq].strip()] = line[eq + 1 :]
+        from openakita.llm.config import parse_env_content
+
+        env = parse_env_content(env_path.read_bytes().decode("utf-8", errors="replace"))
 
     channels_def = [
         {
@@ -828,72 +820,28 @@ def ensure_channel_deps(workspace_dir: str) -> None:
     )
 
     def _build_pip_env(py_path: Path) -> dict[str, str]:
-        e = os.environ.copy()
-        for k in (
-            "PYTHONPATH",
-            "PYTHONHOME",
-            "PYTHONSTARTUP",
-            "VIRTUAL_ENV",
-            "CONDA_PREFIX",
-            "CONDA_DEFAULT_ENV",
-            "CONDA_SHLVL",
-            "CONDA_PYTHON_EXE",
-            "PIP_INDEX_URL",
-            "PIP_TARGET",
-            "PIP_PREFIX",
-            "PIP_USER",
-            "PIP_REQUIRE_VIRTUALENV",
-        ):
-            e.pop(k, None)
-        if py_path.parent.name == "_internal":
-            parts = [str(py_path.parent)]
-            for sub in ("Lib", "DLLs"):
-                p = py_path.parent / sub
-                if p.is_dir():
-                    parts.append(str(p))
-            e["PYTHONPATH"] = os.pathsep.join(parts)
-        return e
+        from openakita.runtime_env import build_isolated_pip_env
+
+        return build_isolated_pip_env(py_path)
 
     def _probe_python(py: str, env: dict[str, str], extra: dict) -> tuple[bool, str]:
-        try:
-            p = subprocess.run(
-                [py, "-c", "import encodings, pip; print('ok')"],
-                env=env,
-                capture_output=True,
-                text=True,
-                encoding="utf-8",
-                errors="replace",
-                timeout=20,
-                **extra,
-            )
-        except Exception as exc:
-            return False, f"{type(exc).__name__}: {exc}"
-        if p.returncode == 0:
-            return True, ""
-        return False, (p.stderr or p.stdout or "").strip()[-600:]
+        from openakita.runtime_env import probe_python_runtime
+
+        return probe_python_runtime(py, env, extra=extra)
 
     def _find_offline_wheels(py_path: Path) -> Path | None:
-        candidates = [
-            py_path.parent.parent / "modules" / "channel-deps" / "wheels",
-            py_path.parent / "modules" / "channel-deps" / "wheels",
-        ]
-        for c in candidates:
-            if c.is_dir():
-                return c
-        return None
+        from openakita.runtime_env import find_bundled_channel_wheels
+
+        return find_bundled_channel_wheels(py_path)
 
     wd = Path(workspace_dir).expanduser().resolve()
 
     env: dict[str, str] = {}
     env_path = wd / ".env"
     if env_path.exists():
-        for line in env_path.read_bytes().decode("utf-8", errors="replace").splitlines():
-            line = line.strip()
-            if not line or line.startswith("#"):
-                continue
-            eq = line.find("=")
-            if eq > 0:
-                env[line[:eq].strip()] = line[eq + 1 :].strip()
+        from openakita.llm.config import parse_env_content
+
+        env = parse_env_content(env_path.read_bytes().decode("utf-8", errors="replace"))
 
     from openakita.channels.deps import CHANNEL_DEPS
 

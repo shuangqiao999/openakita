@@ -30,6 +30,16 @@ def sanitize_filename(name: str) -> str:
     return safe.strip(". ") or "download"
 
 
+def make_session_key(chat_id: str, thread_id: str | None = None) -> str:
+    """Standard session key: ``chat_id:thread_id`` or ``chat_id`` when no thread."""
+    return f"{chat_id}:{thread_id}" if thread_id else chat_id
+
+
+def make_session_key_with_empty_thread(chat_id: str, thread_id: str | None = None) -> str:
+    """Session key variant that keeps the trailing colon: ``chat_id:thread_id``."""
+    return f"{chat_id}:{thread_id or ''}"
+
+
 # 回调类型定义
 MessageCallback = Callable[[UnifiedMessage], Awaitable[None]]
 EventCallback = Callable[[str, dict], Awaitable[None]]

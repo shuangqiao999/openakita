@@ -516,61 +516,6 @@ class SelfChecker:
 
         return actual == expected
 
-    async def fix_failures(self, report: CheckReport) -> int:
-        """
-        尝试修复失败的测试
-
-        Args:
-            report: 自检报告
-
-        Returns:
-            修复数量
-        """
-        fixed = 0
-
-        for result in report.results:
-            if not result.passed:
-                success = await self._try_fix(result)
-                if success:
-                    fixed += 1
-
-        report.fixed_count = fixed
-        logger.info(f"Fixed {fixed} failing tests")
-
-        return fixed
-
-    async def _try_fix(self, result: TestResult) -> bool:
-        """尝试修复单个失败"""
-        logger.info(f"Attempting to fix: {result.test_id}")
-
-        # 使用 LLM 分析错误并提供修复建议
-        prompt = f"""测试失败:
-ID: {result.test_id}
-错误: {result.error}
-实际结果: {result.actual}
-
-请分析可能的原因并提供修复建议。"""
-
-        response = await self.brain.think(prompt)
-
-        logger.info(f"Fix suggestion: {response.content}")
-
-        # TODO: 实现自动修复逻辑
-        # 这需要根据具体错误类型采取不同的修复策略
-
-        return False
-
-    async def learn_from_check(self, report: CheckReport) -> None:
-        """从自检中学习"""
-        if report.failed > 0:
-            # 记录失败模式
-            failures = [r for r in report.results if not r.passed]
-
-            for failure in failures:
-                logger.info(f"Learning from failure: {failure.test_id}")
-
-                # TODO: 将失败模式记录到记忆系统
-                # 这样下次遇到类似问题时可以避免
 
     # ==================== 日志分析与自动修复 ====================
 

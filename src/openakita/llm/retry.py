@@ -11,12 +11,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import random
-from collections.abc import AsyncIterator
-from dataclasses import dataclass, field
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -31,27 +27,6 @@ PERSISTENT_MAX_DELAY_MS = 300_000  # 5 min
 PERSISTENT_HEARTBEAT_INTERVAL_S = 30
 
 FOREGROUND_SOURCES = {"main_loop", "repl_main_thread"}
-
-
-@dataclass
-class RetryContext:
-    """重试上下文（可变状态，不污染 LLMRequest）"""
-
-    max_tokens_override: int | None = None
-    consecutive_529: int = 0
-    total_attempts: int = 0
-    should_fallback: bool = False
-    last_error: Exception | None = None
-    retry_after_seconds: float | None = None
-
-
-@dataclass
-class RetryEvent:
-    """重试过程中的事件（供 UI/日志消费）"""
-
-    type: str  # 'retry_wait', 'heartbeat', 'fallback_triggered', 'error'
-    message: str = ""
-    data: dict = field(default_factory=dict)
 
 
 def calculate_retry_delay(
@@ -224,77 +199,3 @@ def extract_output_token_upper_bound(error: Exception) -> int | None:
     return None
 
 
-async def retry_with_backoff(
-    fn,
-    *,
-    max_retries: int = MAX_RETRIES,
-    query_source: str = "",
-    persistent: bool = False,
-) -> AsyncIterator[RetryEvent | Any]:
-    """带退避的重试包装器 (async generator)。
-
-    在重试等待期间 yield RetryEvent，成功时 yield 结果。
-    调用方通过 async for 消费。
-
-    Args:
-        fn: async callable，调用目标
-        max_retries: 最大重试次数
-        query_source: 请求来源（影响 529 策略）
-        persistent: 持久模式
-    """
-    ctx = RetryContext()
-
-    for attempt in range(1, max_retries + 1):
-        ctx.total_attempts = attempt
-        try:
-            result = await fn()
-            yield result
-            return
-
-        except Exception as e:
-            ctx.last_error = e
-
-            if is_529_error(e):
-                ctx.consecutive_529 += 1
-                if ctx.consecutive_529 >= MAX_529_RETRIES:
-                    ctx.should_fallback = True
-                    yield RetryEvent(
-                        type="fallback_triggered",
-                        message=f"Triggered fallback after {MAX_529_RETRIES} consecutive 529s",
-                    )
-                    raise
-
-                if query_source and query_source not in FOREGROUND_SOURCES:
-                    raise
-            else:
-                ctx.consecutive_529 = 0
-
-            if not should_retry(e, attempt, max_retries):
-                raise
-
-            # Parse Retry-After from exception attributes
-            retry_after = getattr(e, "retry_after_seconds", None)
-            delay_ms = calculate_retry_delay(attempt, retry_after, persistent)
-
-            yield RetryEvent(
-                type="retry_wait",
-                message=f"Retry {attempt}/{max_retries} after {delay_ms:.0f}ms: {e}",
-                data={"attempt": attempt, "delay_ms": delay_ms},
-            )
-
-            if persistent and delay_ms > PERSISTENT_HEARTBEAT_INTERVAL_S * 1000:
-                elapsed = 0.0
-                while elapsed < delay_ms:
-                    wait = min(PERSISTENT_HEARTBEAT_INTERVAL_S * 1000, delay_ms - elapsed)
-                    await asyncio.sleep(wait / 1000)
-                    elapsed += wait
-                    if elapsed < delay_ms:
-                        yield RetryEvent(
-                            type="heartbeat",
-                            message=f"Waiting... ({elapsed / 1000:.0f}s / {delay_ms / 1000:.0f}s)",
-                        )
-            else:
-                await asyncio.sleep(delay_ms / 1000)
-
-    if ctx.last_error:
-        raise ctx.last_error

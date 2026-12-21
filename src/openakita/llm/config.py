@@ -45,6 +45,8 @@ def _read_text_robust(path: Path) -> str:
 
 def _parse_env_content(content: str) -> dict[str, str]:
     """Parse .env content into key-value pairs."""
+    if content.startswith("\ufeff"):
+        content = content[1:]
     env: dict[str, str] = {}
     for line in content.splitlines():
         line = line.strip()
@@ -68,6 +70,81 @@ def _parse_env_content(content: str) -> dict[str, str]:
                     break
         env[key] = value
     return env
+
+
+def parse_env_content(content: str) -> dict[str, str]:
+    """Public alias for the canonical .env parser."""
+    return _parse_env_content(content)
+
+
+def strip_inline_comment(value: str) -> str:
+    """Strip an unquoted inline comment (`` #`` / tab+#) from an env value."""
+    for sep in (" #", "\t#"):
+        idx = value.find(sep)
+        if idx != -1:
+            value = value[:idx].rstrip()
+            break
+    return value
+
+
+def needs_quoting(value: str) -> bool:
+    if not value:
+        return False
+    if value[0] in (" ", "\t") or value[-1] in (" ", "\t"):
+        return True
+    if value[0] in ('"', "'"):
+        return True
+    return any(ch in value for ch in (" ", "#", '"', "'", "\\"))
+
+
+def quote_env_value(value: str) -> str:
+    if not needs_quoting(value):
+        return value
+    escaped = value.replace("\\", "\\\\").replace('"', '\\"')
+    return f'"{escaped}"'
+
+
+def merge_env_content(
+    existing: str,
+    entries: dict[str, str],
+    delete_keys: set[str] | None = None,
+) -> str:
+    """Merge entries into existing .env content (preserves comments, order).
+
+    Empty values preserve the existing line; ``delete_keys`` removes lines.
+    """
+    delete_keys = delete_keys or set()
+    lines = existing.splitlines()
+    updated_keys: set[str] = set()
+    new_lines: list[str] = []
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            new_lines.append(line)
+            continue
+        if "=" not in stripped:
+            new_lines.append(line)
+            continue
+        key = stripped.split("=", 1)[0].strip()
+        if key in delete_keys:
+            updated_keys.add(key)
+            continue
+        if key in entries:
+            value = entries[key]
+            if value == "":
+                new_lines.append(line)
+            else:
+                new_lines.append(f"{key}={quote_env_value(value)}")
+            updated_keys.add(key)
+        else:
+            new_lines.append(line)
+
+    for key, value in entries.items():
+        if key not in updated_keys and value != "":
+            new_lines.append(f"{key}={quote_env_value(value)}")
+
+    return "\n".join(new_lines) + "\n"
 
 
 def _get_workspace_dir_from_config_path(config_path: Path) -> Path:

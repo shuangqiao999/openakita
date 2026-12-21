@@ -1465,10 +1465,7 @@ class FeishuAdapter(ChannelAdapter):
         ``settings`` 字段必须是 JSON **字符串**，sequence 严格递增。
         """
         # 摘要长度受飞书限制，截断到 60 字（聊天列表已显示不下更多）
-        if summary_text:
-            summary = summary_text.strip().replace("\n", " ")[:60]
-        else:
-            summary = ""
+        summary = summary_text.strip().replace("\n", " ")[:60] if summary_text else ""
         settings_obj = {
             "config": {
                 "streaming_mode": False,
@@ -1528,8 +1525,10 @@ class FeishuAdapter(ChannelAdapter):
 
     @staticmethod
     def _make_session_key(chat_id: str, thread_id: str | None = None) -> str:
-        """生成 session 级 key，用于 _thinking_cards / _last_user_msg / streaming 等 dict"""
-        return f"{chat_id}:{thread_id}" if thread_id else chat_id
+        """生成 session 级 key（委托给 channels.base.make_session_key）。"""
+        from ..base import make_session_key
+
+        return make_session_key(chat_id, thread_id)
 
     # ==================== 思考状态指示器 ====================
 

@@ -275,11 +275,9 @@ class AgentOrchestrator:
 
         _max_concurrent = int(getattr(settings, "llm_max_concurrent", 8) or 8)
         _cleanup_interval = int(getattr(settings, "task_queue_cleanup_interval", 60) or 60)
-        _work_stealing = bool(getattr(settings, "enable_work_stealing", True))
         self._task_queue = TaskQueue(
             max_concurrent=_max_concurrent,
             cleanup_interval=_cleanup_interval,
-            enable_work_stealing=_work_stealing,
         )
 
         # Lazy-initialised dependencies

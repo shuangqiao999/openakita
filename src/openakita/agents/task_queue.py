@@ -57,7 +57,6 @@ class TaskQueue:
         self,
         max_concurrent: int = 5,
         cleanup_interval: int = 60,
-        enable_work_stealing: bool = False,
     ):
         self._heap: list[QueuedTask] = []
         self._lock = asyncio.Lock()
@@ -81,9 +80,6 @@ class TaskQueue:
 
         self._cleanup_interval = cleanup_interval
 
-        self._steal_from: list[TaskQueue] = []
-        self._enable_work_stealing = enable_work_stealing
-
         # ── Org / Node tracking (for orgs.runtime migration) ──
         # Externally-registered asyncio.Task objects with org/node metadata.
         self._registered: dict[str, asyncio.Task] = {}       # task_id -> Task
@@ -96,10 +92,6 @@ class TaskQueue:
 
     def set_handler(self, handler: Callable[[QueuedTask], Awaitable[Any]]) -> None:
         self._handler = handler
-
-    def add_steal_target(self, other: "TaskQueue") -> None:
-        if other is not self and other not in self._steal_from:
-            self._steal_from.append(other)
 
     # ── lifecycle ─────────────────────────────────────────────────
 
@@ -264,25 +256,6 @@ class TaskQueue:
         finally:
             self._results.pop(task_id, None)
 
-    # ── work-stealing ─────────────────────────────────────────────
-
-    async def steal_task(self) -> QueuedTask | None:
-        if not self._enable_work_stealing or not self._steal_from:
-            return None
-        for other in self._steal_from:
-            async with other._lock:
-                if other._heap:
-                    task = other._heap.pop()
-                    heapq.heapify(other._heap)
-                    self._total_stolen += 1
-                    logger.debug(
-                        "[TaskQueue] Stolen task %s from queue %s",
-                        task.task_id[:8],
-                        id(other),
-                    )
-                    return task
-        return None
-
     # ── worker + cleanup ──────────────────────────────────────────
 
     async def _worker_loop(self) -> None:
@@ -295,15 +268,10 @@ class TaskQueue:
                     self._not_empty.clear()
 
             if task is None:
-                if self._enable_work_stealing:
-                    stolen = await self.steal_task()
-                    if stolen:
-                        task = stolen
-                if task is None:
-                    await self._not_empty.wait()
-                    if not self._running:
-                        break
-                    continue
+                await self._not_empty.wait()
+                if not self._running:
+                    break
+                continue
 
             if task.cancelled:
                 self._results.pop(task.task_id, None)

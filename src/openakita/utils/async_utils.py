@@ -1,8 +1,35 @@
 import asyncio
 import logging
-from typing import Set
 
 logger = logging.getLogger(__name__)
+
+
+def run_coro_sync(coro_factory, timeout: float | None = None):
+    """Run an async coroutine from synchronous code across loop contexts.
+
+    Handles: no loop, running loop in another thread (submit via
+    run_coroutine_threadsafe), running loop in current thread (run in a
+    worker thread to avoid deadlock). ``coro_factory`` must be a zero-arg
+    callable returning a fresh coroutine so timeouts never leak un-awaited
+    coroutines.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        try:
+            loop = asyncio.get_event_loop()
+        except RuntimeError:
+            loop = None
+        if loop is not None and loop.is_running():
+            future = asyncio.run_coroutine_threadsafe(coro_factory(), loop)
+            return future.result(timeout=timeout)
+        return asyncio.run(coro_factory())
+
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
+        future = ex.submit(asyncio.run, coro_factory())
+        return future.result(timeout=timeout)
 
 
 def drain_loop_tasks(loop: asyncio.AbstractEventLoop, timeout: float = 3.0) -> None:
@@ -59,7 +86,7 @@ class BgTaskSet:
     """
 
     def __init__(self):
-        self._tasks: Set[asyncio.Task] = set()
+        self._tasks: set[asyncio.Task] = set()
 
     def add(self, task: asyncio.Task) -> None:
         self._tasks.add(task)
