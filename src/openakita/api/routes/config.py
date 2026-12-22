@@ -332,12 +332,13 @@ def _sync_runtime_agent_settings(request: Request, changed_fields: set[str]) -> 
         persona_manager = getattr(actual_agent, "persona_manager", None)
         if persona_manager is not None:
             persona_manager.switch_preset(settings.persona_name)
-        if hasattr(actual_agent, "_invalidate_system_prompt_cache"):
+        if actual_agent is not None and hasattr(actual_agent, "_invalidate_system_prompt_cache"):
             actual_agent._invalidate_system_prompt_cache("persona config changed")
         ctx = getattr(actual_agent, "_context", None)
         if (
             ctx is not None
             and getattr(ctx, "system", None)
+            and actual_agent is not None
             and hasattr(actual_agent, "_build_system_prompt")
         ):
             ctx.system = actual_agent._build_system_prompt()

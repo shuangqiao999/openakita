@@ -756,7 +756,9 @@ async def start_api_server(
     proxy_task = asyncio.create_task(_proxy())
     # Keep a handle to the app so the serve process can update late-bound
     # runtime references such as the IM gateway after HTTP is already online.
-    proxy_task._openakita_api_app = app
+    # asyncio.Task 按设计无此属性；读取端 update_runtime_refs 走 getattr
+    # 默认值 → 保持 setattr 动态写入
+    setattr(proxy_task, "_openakita_api_app", app)  # noqa: B010
     return proxy_task
 
 

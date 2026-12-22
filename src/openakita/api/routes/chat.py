@@ -12,6 +12,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
+from typing import Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -694,7 +695,9 @@ def _schedule_background_save(
 async def _stream_chat(
     chat_request: ChatRequest,
     agent: object,
-    session_manager: object | None = None,
+    # app.state 为异构容器，值经 getattr(request.app.state, ..., None) 注入，
+    # 运行时类型由注入方决定 → Any 是诚实类型
+    session_manager: Any = None,
     http_request: Request | None = None,
     busy_generation: int = 0,
     request_id: str = "",

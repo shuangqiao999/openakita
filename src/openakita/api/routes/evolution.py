@@ -48,12 +48,12 @@ async def dashboard(request: Request):
     exp_dir = base / "experiments"
 
     baseline = _read_json(base / "benchmarks" / "baseline.json")
-    baseline_metrics = baseline.get("metrics", {}) if baseline else {}
+    baseline_metrics = baseline.get("metrics", {}) if isinstance(baseline, dict) else {}
 
     recent_benchmarks = []
     for f in _list_json_files(bench_dir)[:7]:
         data = _read_json(f)
-        if data:
+        if data and isinstance(data, dict):
             recent_benchmarks.append(
                 {"timestamp": data.get("timestamp", f.stem), "metrics": data.get("metrics", {})}
             )
@@ -89,7 +89,7 @@ async def list_benchmarks(request: Request, limit: int = 20):
     results = []
     for f in _list_json_files(bench_dir)[:limit]:
         data = _read_json(f)
-        if data:
+        if data and isinstance(data, dict):
             data["_file"] = f.name
             results.append(data)
     return {"benchmarks": results, "total": len(results)}
@@ -135,8 +135,10 @@ async def list_auto_skills(request: Request):
     auto_skills = []
     if skills_dir.exists():
         for skill_dir in sorted(skills_dir.glob("*/metadata.json")):
-            meta = _read_json(skill_dir) or {}
-            if not meta.get("auto_generated"):
+            meta = _read_json(skill_dir)
+            # metadata.json 契约上是 dict；list/None 时原路径 .get 必然
+            # AttributeError（500）→ 守卫后自然跳过
+            if not isinstance(meta, dict) or not meta.get("auto_generated"):
                 continue
             parent = skill_dir.parent
             skill_md = parent / "SKILL.md"
@@ -167,8 +169,8 @@ async def update_skill(request: Request, name: str, body: SkillUpdateRequest):
     meta_file = skill_dir / "metadata.json"
     if not skill_dir.exists():
         raise HTTPException(404, "Skill not found")
-    meta = _read_json(meta_file) or {}
-    if not meta.get("auto_generated"):
+    meta = _read_json(meta_file)
+    if not isinstance(meta, dict) or not meta.get("auto_generated"):
         raise HTTPException(403, "Only auto-generated skills can be modified")
     meta["enabled"] = body.enabled
     meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -184,8 +186,8 @@ async def delete_skill(request: Request, name: str):
         raise HTTPException(403, "Path traversal detected")
     if not skill_dir.exists():
         raise HTTPException(404, "Skill not found")
-    meta = _read_json(skill_dir / "metadata.json") or {}
-    if not meta.get("auto_generated"):
+    meta = _read_json(skill_dir / "metadata.json")
+    if not isinstance(meta, dict) or not meta.get("auto_generated"):
         raise HTTPException(403, "Only auto-generated skills can be deleted")
     shutil.rmtree(skill_dir)
     return {"status": "ok", "name": name}
@@ -229,7 +231,7 @@ async def list_prompt_variants(request: Request, limit: int = 50):
     variants = []
     for f in _list_json_files(archive_dir)[:limit]:
         data = _read_json(f)
-        if data:
+        if data and isinstance(data, dict):
             data["_file"] = f.name
             variants.append(data)
     return {"variants": variants, "total": len(variants)}

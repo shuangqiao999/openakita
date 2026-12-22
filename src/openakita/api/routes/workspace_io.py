@@ -6,9 +6,13 @@ from __future__ import annotations
 
 import logging
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
+
+if TYPE_CHECKING:
+    from openakita.scheduler import TaskScheduler
 
 logger = logging.getLogger(__name__)
 
@@ -205,7 +209,7 @@ def _sync_backup_scheduler_task(settings: dict) -> None:
         _register_backup_task(scheduler, settings)
 
 
-def _register_backup_task(scheduler: object, settings: dict) -> None:
+def _register_backup_task(scheduler: TaskScheduler, settings: dict) -> None:
     """Register the workspace backup system task."""
     from openakita.scheduler.task import ScheduledTask, TaskType, TriggerType
 

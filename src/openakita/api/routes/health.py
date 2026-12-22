@@ -108,6 +108,11 @@ def _get_all_lan_ips() -> list[str]:
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
             addr = info[4][0]
+            # AF_INET sockaddr 为 (str, int)，但 mypy 视通用 sockaddr 为 str | int；
+            # 非 str 只可能是异常 family 数据 → 跳过该条（原路径 startswith 抛
+            # AttributeError 被下方 except 捕获 → 整个收集循环中断）
+            if not isinstance(addr, str):
+                continue
             if addr.startswith("127.") or addr.startswith("169.254."):
                 continue
             if addr not in raw:

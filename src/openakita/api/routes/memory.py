@@ -370,8 +370,12 @@ def _legacy_sort_key(mem: Any) -> tuple[str, str]:
     updated = getattr(mem, "updated_at", None) or getattr(mem, "created_at", None)
     created = getattr(mem, "created_at", None)
     return (
-        updated.isoformat() if hasattr(updated, "isoformat") else str(updated or ""),
-        created.isoformat() if hasattr(created, "isoformat") else str(created or ""),
+        updated.isoformat()
+        if updated is not None and hasattr(updated, "isoformat")
+        else str(updated or ""),
+        created.isoformat()
+        if created is not None and hasattr(created, "isoformat")
+        else str(created or ""),
     )
 
 

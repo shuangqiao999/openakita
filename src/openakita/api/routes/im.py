@@ -102,6 +102,9 @@ async def list_channels(request: Request):
             adapter_name
             or getattr(adapter, "name", None)
             or getattr(adapter, "channel_type", "unknown")
+            # 补全 "unknown" 兜底：channel_type 存在但为 falsy（None/空串）时
+            # 原链得到 None，下方 name.split 必然 AttributeError
+            or "unknown"
         )
         # ChannelAdapter base class has is_running property (backed by _running flag)
         status = (
