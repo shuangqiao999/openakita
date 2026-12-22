@@ -595,7 +595,8 @@ class PluginAPI:
             return
         from . import PLUGIN_PROVIDER_MAP
 
-        provider_class.__plugin_id__ = self._plugin_id
+        # 动态元数据属性: provider_class 为任意类, type 静态类型不声明该属性
+        setattr(provider_class, "__plugin_id__", self._plugin_id)  # noqa: B010
         PLUGIN_PROVIDER_MAP[api_type] = provider_class
         self.log(f"Registered LLM provider for api_type: {api_type}")
 
@@ -619,7 +620,7 @@ class PluginAPI:
         external_sources = self._host.get("external_retrieval_sources")
         if external_sources is not None:
             try:
-                source._plugin_id = self._plugin_id
+                setattr(source, "_plugin_id", self._plugin_id)  # noqa: B010
             except (AttributeError, TypeError):
                 pass
             external_sources.append(source)

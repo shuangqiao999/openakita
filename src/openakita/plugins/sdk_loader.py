@@ -56,7 +56,7 @@ def ensure_plugin_sdk_on_path() -> Path | None:
     global _INJECTED_PATH
 
     try:
-        import importlib
+        import importlib.util
 
         spec = importlib.util.find_spec(_SDK_PACKAGE_NAME)
     except Exception:

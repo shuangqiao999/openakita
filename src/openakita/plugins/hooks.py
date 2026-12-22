@@ -50,9 +50,11 @@ def _wrap_callback(fn: Callable, plugin_id: str) -> Callable:
             return await result
         return result
 
-    _wrapper.__plugin_id__ = plugin_id
-    _wrapper.__hook_timeout__ = DEFAULT_HOOK_TIMEOUT
-    _wrapper.__hook_match__ = None
+    # 动态元数据属性: Callable 静态类型不声明这些 dunder 属性,
+    # setattr 与直接赋值语义等价 (AttributeError 行为一致)
+    setattr(_wrapper, "__plugin_id__", plugin_id)  # noqa: B010
+    setattr(_wrapper, "__hook_timeout__", DEFAULT_HOOK_TIMEOUT)  # noqa: B010
+    setattr(_wrapper, "__hook_match__", None)  # noqa: B010
     return _wrapper
 
 
@@ -86,12 +88,12 @@ class HookRegistry:
         if hook_name not in HOOK_NAMES:
             raise ValueError(f"Unknown hook '{hook_name}', must be one of {sorted(HOOK_NAMES)}")
         try:
-            callback.__plugin_id__ = plugin_id
-            callback.__hook_timeout__ = DEFAULT_HOOK_TIMEOUT
-            callback.__hook_match__ = match
+            setattr(callback, "__plugin_id__", plugin_id)  # noqa: B010
+            setattr(callback, "__hook_timeout__", DEFAULT_HOOK_TIMEOUT)  # noqa: B010
+            setattr(callback, "__hook_match__", match)  # noqa: B010
         except AttributeError:
             wrapper = _wrap_callback(callback, plugin_id)
-            wrapper.__hook_match__ = match
+            setattr(wrapper, "__hook_match__", match)  # noqa: B010
             self._hooks[hook_name].append(wrapper)
             logger.debug(
                 "Hook '%s' registered (wrapped) callback from plugin '%s'",
@@ -109,7 +111,7 @@ class HookRegistry:
     def set_timeout(self, hook_name: str, plugin_id: str, timeout: float) -> None:
         for cb in self._hooks.get(hook_name, []):
             if getattr(cb, "__plugin_id__", "") == plugin_id:
-                cb.__hook_timeout__ = timeout
+                setattr(cb, "__hook_timeout__", timeout)  # noqa: B010
 
     def unregister_plugin(self, plugin_id: str) -> int:
         """Remove all hooks registered by a plugin. Returns count removed."""
