@@ -347,8 +347,6 @@ module = [
     "openakita.orgs.*",
     "openakita.plugins",
     "openakita.plugins.*",
-    "openakita.sessions",
-    "openakita.sessions.*",
     "openakita.skills",
     "openakita.skills.*",
     "openakita.storage",

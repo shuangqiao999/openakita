@@ -330,7 +330,7 @@ class UserManager:
 
     def get_stats(self) -> dict:
         """获取统计"""
-        stats = {
+        stats: dict[str, Any] = {
             "total_users": len(self._users),
             "total_bindings": len(self._binding_index),
             "by_channel": {},

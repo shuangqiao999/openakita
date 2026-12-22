@@ -98,7 +98,9 @@ class SessionManager:
         # 通道注册表：记录每个 IM 通道最后已知的 chat_id / user_id
         # 不受 session 过期清理影响，用于定时任务等场景回溯通道目标
         # 格式: {channel_name: {"chat_id": str, "user_id": str, "last_seen": str}}
-        self._channel_registry: dict[str, dict[str, str]] = {}
+        # 值类型混合: 旧格式单 dict / 新格式 list[dict]（JSON 历史兼容,
+        # 见 _update_channel_registry 的归一化逻辑）, 故声明为宽类型
+        self._channel_registry: dict[str, Any] = {}
         self._load_channel_registry()
 
         self._plugin_hooks = None
@@ -562,12 +564,12 @@ class SessionManager:
 
         return sessions
 
-    def get_session_count(self) -> dict[str, int]:
+    def get_session_count(self) -> dict[str, Any]:
         """获取会话统计"""
         with self._sessions_lock:
             all_sessions = list(self._sessions.values())
 
-        stats = {
+        stats: dict[str, Any] = {
             "total": len(all_sessions),
             "active": 0,
             "idle": 0,
@@ -1004,6 +1006,9 @@ class SessionManager:
     ) -> Session:
         """添加消息到会话"""
         session = self.get_session(channel, chat_id, user_id)
+        if session is None:
+            # create_if_missing=True 时 get_session 保证非 None, 防御性守卫
+            raise RuntimeError(f"cannot get or create session: {channel}:{chat_id}:{user_id}")
         session.add_message(role, content, **metadata)
         self.mark_dirty()  # 标记需要保存
         return session

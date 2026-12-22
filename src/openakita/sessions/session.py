@@ -349,6 +349,11 @@ class Session:
     # 元数据
     metadata: dict = field(default_factory=dict)
 
+    # SessionManager 回引（由 manager._attach_manager 注入, 供
+    # _write_turn_to_store 按需触发 backfill; 消费方经 getattr 带默认值读取）。
+    # 非正式字段: 不进 __init__/__repr__/__eq__/持久化; 未注入时为 None。
+    _manager: Any = field(default=None, init=False, repr=False, compare=False)
+
     @classmethod
     def create(
         cls,
