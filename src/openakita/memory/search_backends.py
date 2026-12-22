@@ -146,7 +146,6 @@ def create_search_backend(
     backend_type: str = "lancedb",
     *,
     storage: Any = None,
-    vector_store: Any = None,
     api_provider: str = "",
     api_key: str = "",
     api_model: str = "",

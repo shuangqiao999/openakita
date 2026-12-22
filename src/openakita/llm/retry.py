@@ -133,6 +133,23 @@ def should_retry(
     return False
 
 
+RETRYABLE_STATUS_CODES = frozenset({429, 503, 529})
+
+
+def is_retryable_error(
+    error: Exception,
+    attempt: int,
+    max_retries: int = MAX_RETRIES,
+) -> bool:
+    """Unified retry decision: structured status_code first, string fallback."""
+    if attempt >= max_retries:
+        return False
+    status = getattr(error, "status_code", None)
+    if status is not None:
+        return status in RETRYABLE_STATUS_CODES
+    return should_retry(error, attempt, max_retries)
+
+
 def is_529_error(error: Exception) -> bool:
     """判断是否为 529 (overloaded) 错误。"""
     return "529" in str(error)

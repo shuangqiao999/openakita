@@ -607,3 +607,128 @@ async def ensure_provider_http_client(
     provider._client = httpx.AsyncClient(**client_kwargs)
     provider._client_loop_id = current_loop_id
     return provider._client
+
+# ---------------------------------------------------------------------------
+# Shared upstream error helpers (moved from openai.py)
+# ---------------------------------------------------------------------------
+def _is_stream_only_error(error: str) -> bool:
+    """检测错误是否表明端点仅支持流式请求（stream-only relay/中转站）。"""
+    err_lower = error.lower()
+    return (
+        "stream must be set to true" in err_lower
+        or "stream is required" in err_lower
+        or ("text/event-stream" in err_lower and "invalid json" in err_lower)
+    )
+
+
+def _is_empty_response_error(error: str) -> bool:
+    """检测错误是否为非流式空响应（可能流式模式能正常返回内容）。
+
+    仅匹配 _chat_non_stream 产生的 "choices/output 为空" 错误，
+    不匹配流式路径的空响应错误。
+    """
+    err_lower = error.lower()
+    if "stream" in err_lower:
+        return False
+    return (
+        "empty response" in err_lower
+        or "no choices" in err_lower
+        or "no output" in err_lower
+    )
+
+
+def _humanize_upstream_error(status: int, body: str) -> str:
+    """把云端 LLM 的英文错误转成对小白用户更友好的中文摘要。
+
+    原始 body 仍会通过 logger.error 留档以便排查；这里只控制传播给用户那条
+    LLMError 的 message。完全找不到匹配时回退到一个通用 HTTP 提示。
+
+    例外：如果是 stream-only relay（"stream must be set to true" 等），
+    必须保留原文，以便 chat() 的 except 分支识别后自动切到流式重试。
+    """
+    if _is_stream_only_error(body or ""):
+        return body or f"API error ({status})"
+    body_l = (body or "").lower()
+
+    # 内容安全审核（DashScope DataInspectionFailed / OpenAI moderation /
+    # 国内云模型绿网拦截等）。返回字符串中必须保留 data_inspection_failed
+    # 关键字，下游 errors.classify_error / reasoning_engine 方案 D /
+    # 前端 chatHelpers.classifyError 共同依赖此关键字判定 content_filter。
+    if (
+        "data_inspection" in body_l
+        or "datainspectionfailed" in body_l
+        or "inappropriate content" in body_l
+        or "content_filter" in body_l
+    ):
+        return (
+            f"云端模型的内容安全审核未通过 (HTTP {status}, data_inspection_failed)。"
+            "请尝试换一种表述、清空对话上下文，或切换到对内容审核更宽松的模型端点。"
+        )
+
+    if (
+        "invalidparameter" in body_l
+        and (
+            "url" in body_l
+            or "image" in body_l
+            or "vision" in body_l
+        )
+    ):
+        return "云端模型未能访问到您发送的图片（图片需可公网访问或采用内嵌方式），请稍后重试或更换更小的图片"
+    if "appidnoautherror" in body_l or "code\":11200" in body_l or "code\":\"11200" in body_l:
+        return (
+            "讯飞模型授权或额度异常 (xfyun_auth_or_quota, AppIdNoAuthError/code 11200)。"
+            "请检查 Coding Plan 订阅、模型权限和当日用量。"
+        )
+    if status == 401 or "authenticationerror" in body_l or "invalid api key" in body_l:
+        return "API Key 无效或已过期，请到设置中心检查模型端点凭据"
+    if status == 429 or "rate limit" in body_l:
+        return "调用频率已超过上游限制，请稍后再试"
+    if (
+        status == 402
+        or "insufficientquota" in body_l
+        or "insufficient_quota" in body_l
+        or "balance" in body_l
+    ):
+        return "云端账户余额不足或额度已用尽 (quota_exhausted)，请充值后再继续使用"
+    if status == 408 or "timeout" in body_l:
+        return "云端响应超时，请稍后重试或换个模型"
+    if status == 404 or "modelnotfound" in body_l or "model not found" in body_l:
+        return "目标模型不存在或当前账号无权限调用该模型"
+    if status >= 500:
+        return f"云端服务暂时不可用 (HTTP {status})，请稍后重试"
+    return f"云端模型调用失败 (HTTP {status})"
+
+
+
+def raise_provider_http_error(
+    status_code: int,
+    body: str,
+    headers: dict | None = None,
+    *,
+    humanize=None,
+) -> None:
+    """Raise the unified LLM error type for an HTTP >= 400 provider response."""
+    from ..retry import parse_retry_after
+    from ..types import AuthenticationError, LLMError, RateLimitError
+
+    body = (body or "")[:2000]
+    message = humanize(status_code, body) if callable(humanize) else ""
+    if status_code == 401:
+        raise AuthenticationError(
+            message or f"Authentication failed: {body}",
+            status_code=401,
+            raw_body=body,
+        )
+    if status_code == 429:
+        retry_after = parse_retry_after(headers or {})
+        raw_body = f"{body}\nretry-after: {retry_after}" if retry_after is not None else body
+        raise RateLimitError(
+            message or f"Rate limit exceeded: {body}",
+            status_code=429,
+            raw_body=raw_body,
+        )
+    raise LLMError(
+        message or f"API error ({status_code}): {body}",
+        status_code=status_code,
+        raw_body=body,
+    )

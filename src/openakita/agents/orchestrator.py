@@ -302,6 +302,9 @@ class AgentOrchestrator:
         # Adaptive concurrency controller
         self._adaptive_concurrency = None
 
+        # start() idempotency guard — background tasks must not be duplicated
+        self._started = False
+
         # Ephemeral agent tracking for cleanup
         self._ephemeral_agents: dict[str, float] = {}
 
@@ -356,6 +359,15 @@ class AgentOrchestrator:
         except Exception as e:
             logger.error(f"[Orchestrator] Failed to initialise dependencies: {e}", exc_info=True)
             raise RuntimeError(f"Orchestrator dependency init failed: {e}") from e
+
+        # Unified service registration: any entry point constructing an
+        # AgentOrchestrator exposes its TaskQueue to orgs/other modules.
+        try:
+            from ..core.service_refs import register_orchestrator
+
+            register_orchestrator(self)
+        except Exception:
+            pass
 
     # ------------------------------------------------------------------
     # Delegation JSONL logging
@@ -478,6 +490,75 @@ class AgentOrchestrator:
                     tasks.remove(task)
                 if not tasks:
                     self._active_tasks.pop(sid, None)
+
+    async def get_session_agent(self, session: Any) -> Any:
+        """Resolve the pool-managed agent bound to the session's agent profile.
+
+        Mirrors the profile resolution of ``_run_with_progress_timeout`` so the
+        IM streaming path routes to exactly the same instance the
+        non-streaming path would use (``/切换`` and bot-bound profiles apply).
+
+        Returns None when no profile (not even ``default``) can be resolved.
+        """
+        self._ensure_deps()
+        profile_id = (
+            getattr(getattr(session, "context", None), "agent_profile_id", None) or "default"
+        )
+        profile = self._profile_store.get(profile_id)
+        if profile is None:
+            profile = self._profile_store.get("default")
+        if profile is None:
+            return None
+
+        agent = await self._pool.get_or_create(session.id, profile)
+
+        # Per-profile max_turns override → propagated to reasoning engine
+        _max_turns_override = getattr(profile, "max_turns", None)
+        if _max_turns_override is not None:
+            re_engine = getattr(agent, "reasoning_engine", None)
+            if re_engine is not None:
+                re_engine._max_iterations_override = _max_turns_override
+
+        if not hasattr(agent, "_execution_lock"):
+            agent._execution_lock = asyncio.Lock()
+        return agent
+
+    async def stream_message(self, session: Any, message: str, *, gateway: Any = None):
+        """Streaming counterpart of :meth:`handle_message` for the IM gateway.
+
+        Yields SSE event dicts from ``agent.chat_with_session_stream`` after
+        routing through the session's bound profile (same pool instance as the
+        non-streaming path). Supersedes the old behaviour where the gateway
+        streamed directly from the main agent, ignoring profile routing.
+
+        Cancellation: the gateway cancels the session task that consumes this
+        generator, which closes the generator chain and releases the
+        per-session semaphore / agent execution lock via ``async with``
+        unwinding.
+        """
+        sid = session.id
+        sem = self._session_semaphores.setdefault(sid, asyncio.Semaphore(1))
+        async with sem:
+            agent = await self.get_session_agent(session)
+            if agent is None:
+                raise RuntimeError(f"无法为会话 {sid} 解析 Agent Profile")
+            async for event in self._consume_stream(agent, session, message, gateway=gateway):
+                yield event
+
+    async def _consume_stream(self, agent: Any, session: Any, message: str, *, gateway: Any = None):
+        """Inner generator: execution lock + mode resolution + event passthrough."""
+        async with agent._execution_lock:
+            agent._is_sub_agent_call = False
+            _mode = self._resolve_execution_mode(agent)
+            async for event in agent.chat_with_session_stream(
+                message=message,
+                session_messages=session.context.get_messages(),
+                session_id=session.id,
+                session=session,
+                gateway=gateway,
+                mode=_mode,
+            ):
+                yield event
 
     # ------------------------------------------------------------------
     # Dispatch with timeout / fallback / error handling
@@ -1042,6 +1123,41 @@ class AgentOrchestrator:
         return (task.iteration, status_str, len(task.tools_executed))
 
     @staticmethod
+    def _resolve_execution_mode(agent: Any) -> str:
+        """Determine 'coordinator' vs 'agent' execution mode for an agent.
+
+        Two activation paths for coordinator mode:
+
+        1. User-managed worker→coordinator profiles (existing path):
+           require both ``profile.role == "coordinator"`` AND the
+           global ``coordinator_mode_enabled`` switch.
+
+        2. Organization coordinator nodes (always-on, decoupled from
+           the global flag): any org node that has direct
+           subordinates is structurally a coordinator — its job is
+           to delegate, not to execute. ``runtime._create_node_agent``
+           sets ``_is_org_coordinator`` based on
+           ``bool(org.get_children(node.id))``. We force the
+           coordinator prompt here so the editor-in-chief / CEO /
+           tech-lead style roots cannot silently bypass delegation
+           (regression that caused root nodes to "do the work
+           themselves" after force_tool was relaxed).
+        """
+        _mode = "agent"
+        try:
+            from openakita.config import settings as _cfg
+
+            _profile = getattr(agent, "_agent_profile", None)
+            _profile_role = getattr(_profile, "role", "worker") if _profile else "worker"
+            _coord_enabled = bool(getattr(_cfg, "coordinator_mode_enabled", False))
+            _is_org_coord = bool(getattr(agent, "_is_org_coordinator", False))
+            if (_profile_role == "coordinator" and _coord_enabled) or _is_org_coord:
+                _mode = "coordinator"
+        except Exception:
+            pass
+        return _mode
+
+    @staticmethod
     async def _call_agent(
         agent: Any,
         session: Any,
@@ -1065,36 +1181,7 @@ class AgentOrchestrator:
         async with agent._execution_lock:
             agent._is_sub_agent_call = is_sub_agent
 
-            _mode = "agent"
-            try:
-                from openakita.config import settings as _cfg
-
-                _profile = getattr(agent, "_agent_profile", None)
-                _profile_role = (
-                    getattr(_profile, "role", "worker") if _profile else "worker"
-                )
-                _coord_enabled = bool(getattr(_cfg, "coordinator_mode_enabled", False))
-                # Two activation paths for coordinator mode:
-                #
-                # 1. User-managed worker→coordinator profiles (existing path):
-                #    require both ``profile.role == "coordinator"`` AND the
-                #    global ``coordinator_mode_enabled`` switch.
-                #
-                # 2. Organization coordinator nodes (always-on, decoupled from
-                #    the global flag): any org node that has direct
-                #    subordinates is structurally a coordinator — its job is
-                #    to delegate, not to execute. ``runtime._create_node_agent``
-                #    sets ``_is_org_coordinator`` based on
-                #    ``bool(org.get_children(node.id))``. We force the
-                #    coordinator prompt here so the editor-in-chief / CEO /
-                #    tech-lead style roots cannot silently bypass delegation
-                #    (regression that caused root nodes to "do the work
-                #    themselves" after force_tool was relaxed).
-                _is_org_coord = bool(getattr(agent, "_is_org_coordinator", False))
-                if (_profile_role == "coordinator" and _coord_enabled) or _is_org_coord:
-                    _mode = "coordinator"
-            except Exception:
-                pass
+            _mode = AgentOrchestrator._resolve_execution_mode(agent)
 
             _start = time.time()
             exit_reason = "completed"
@@ -1389,8 +1476,20 @@ class AgentOrchestrator:
                 self._pending_sessions[task_id] = session
 
             try:
-                result = await self._task_queue.wait_for(task_id)
+                # timeout=None：子代理 ReAct 任务常态超过 2 分钟，固定
+                # 120s 墙钟会误杀长任务。取消/超时治理交给上层：
+                # cancel_request → 本任务 CancelledError → 下方清理队列项；
+                # _run_with_progress_timeout 负责子代理自身的进度监督。
+                result = await self._task_queue.wait_for(task_id, timeout=None)
                 return str(result)
+            except asyncio.CancelledError:
+                # 父任务被取消时，尽力取消仍在排队/执行中的子任务，
+                # 避免孤儿委派继续消耗 LLM 配额。
+                try:
+                    await self._task_queue.cancel(task_id)
+                except Exception as e:
+                    logger.debug(f"[Orchestrator] Queued task cancel failed: {e}")
+                raise
             finally:
                 async with self._pending_sessions_lock:
                     self._pending_sessions.pop(task_id, None)
@@ -1511,18 +1610,25 @@ class AgentOrchestrator:
     # ------------------------------------------------------------------
 
     async def start(self) -> None:
-        """Start background tasks (pool reaper, task queue, cleanup, adaptive concurrency)."""
+        """Start background tasks (pool reaper, task queue, cleanup, adaptive concurrency).
+
+        Idempotent — safe to call multiple times; subsequent calls are no-ops.
+        """
+        if self._started:
+            return
+        self._started = True
+
         self._ensure_deps()
         self._load_sub_states()
 
         from ..config import settings
 
         if getattr(settings, "enable_adaptive_concurrency", False):
-            from ..core.adaptive_concurrency import AdaptiveConcurrencyController
+            # Use the process-wide singleton: Brain feeds latency/429 metrics
+            # into it, so the eval loop must observe the same instance.
+            from ..core.adaptive_concurrency import get_adaptive_controller
 
-            self._adaptive_concurrency = AdaptiveConcurrencyController(
-                initial_concurrency=int(getattr(settings, "llm_max_concurrent", 8) or 8),
-            )
+            self._adaptive_concurrency = get_adaptive_controller()
             await self._adaptive_concurrency.start()
             logger.info("[Orchestrator] Adaptive concurrency controller started")
 

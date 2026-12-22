@@ -225,8 +225,14 @@ async def test_unextracted_turns_pause_before_budget_timeout(store, tmp_path, mo
 
     store.save_turn(session_id="s1", turn_index=0, role="user", content="第一轮可以完成")
     store.save_turn(session_id="s1", turn_index=1, role="user", content="第二轮留到下次")
+    import types
+
     values = iter([0.0, 0.0, 71.0])
-    monkeypatch.setattr(lifecycle_module.time, "monotonic", lambda: next(values, 71.0))
+    monkeypatch.setattr(
+        lifecycle_module,
+        "time",
+        types.SimpleNamespace(monotonic=lambda: next(values, 71.0)),
+    )
     lifecycle = LifecycleManager(store, BudgetAwareExtractor(), tmp_path)
 
     result = await lifecycle.process_unextracted_turns(deadline_monotonic=100.0)

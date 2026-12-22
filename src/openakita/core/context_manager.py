@@ -356,6 +356,7 @@ class ContextManager:
         trigger_tokens = max(
             messages_tokens,
             int(calibrated_total - (system_tokens + tools_tokens) * threshold),
+            int(calibrated_total - (hard_limit - soft_limit)),
         )
         available_message_budget = max(0, soft_limit - messages_tokens)
         return ContextPressure(

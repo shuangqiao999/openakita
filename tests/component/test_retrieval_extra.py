@@ -279,6 +279,7 @@ class TestDecomposeWithLLM:
                 return _Resp(content='{"keywords": ["橘猫", "沙发"], "intent": "search_file"}')
 
         engine = RetrievalEngine(store, brain=_Brain())
+        engine.set_llm_decompose(True)
         result = engine._decompose_query("请问那张橘猫趴在沙发上的照片文件在哪里能找到")
         assert result["keywords"] == ["橘猫", "沙发"]
         assert result["intent"] == "search_file"
@@ -295,6 +296,7 @@ class TestDecomposeWithLLM:
                 return _Resp(content="not json!")
 
         engine = RetrievalEngine(store, brain=_Brain())
+        engine.set_llm_decompose(True)
         result = engine._decompose_query("请问那张橘猫趴在沙发上的照片文件在哪里能找到")
         assert "keywords" in result
         assert result["intent"] == "search_file"
@@ -320,6 +322,7 @@ class TestDecomposeWithLLM:
                 return _Resp(content='{"keywords": ["橘猫", "沙发"], "intent": "search_file"}')
 
         engine = RetrievalEngine(store, brain=_Brain())
+        engine.set_llm_decompose(True)
         result = engine.retrieve("那天我发给你的那张橘猫照片找一下在哪里能下载")
         assert "cat.jpg" in result
 

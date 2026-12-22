@@ -48,9 +48,10 @@ from ..types import (
 
 logger = logging.getLogger(__name__)
 
-# 延迟导入
-httpx = None
-aiohttp = None
+# 延迟导入（可选依赖；占位符标注 Any 以便 mypy 解析 `aiohttp.web.X`
+# 形式的限定引用，运行时行为不变）
+httpx: Any = None
+aiohttp: Any = None
 
 
 def _import_httpx():

@@ -21,7 +21,6 @@ from typing import TYPE_CHECKING
 
 from .extractor import MemoryExtractor
 from .json_utils import coerce_text, extract_json_array, loads_llm_json
-from .retention import apply_retention
 from .storage import _is_db_locked
 
 if TYPE_CHECKING:
@@ -480,110 +479,45 @@ class LifecycleManager:
         logger.info(f"[Lifecycle] Processed {total} memories from unextracted turns")
         return {"processed": total, "partial": False} if deadline_monotonic else total
 
+    def _get_writer(self):
+        """Build a lightweight MemoryManager facade for shared extraction persistence."""
+        import threading
+
+        from .manager import MemoryManager
+
+        mm = MemoryManager.__new__(MemoryManager)
+        mm.store = self.store
+        mm.extractor = self.extractor
+        mm.agent_id = ""
+        mm.profile_manager = None
+        mm._memories = {}
+        mm._memories_lock = threading.RLock()
+        mm._current_session_id = None
+        mm._current_user_id = "legacy"
+        mm._current_workspace_id = "default"
+        mm._session_turns = []
+        mm._recent_messages = []
+        mm._turn_offset = 0
+        mm.recent_new_count = 0
+        mm.recent_updated_count = 0
+        return mm
+
     async def _save_extracted_item(
         self, item: dict, episode_id: str | None = None
     ) -> None:
-        type_map = {
-            "PREFERENCE": MemoryType.PREFERENCE,
-            "FACT": MemoryType.FACT,
-            "SKILL": MemoryType.SKILL,
-            "ERROR": MemoryType.ERROR,
-            "RULE": MemoryType.RULE,
-            "PERSONA_TRAIT": MemoryType.PERSONA_TRAIT,
-            "EXPERIENCE": MemoryType.EXPERIENCE,
-        }
-        mem_type = type_map.get(item.get("type", "FACT"), MemoryType.FACT)
-        importance = item.get("importance", 0.5)
-        content = (item.get("content") or "").strip()
-        subject = item.get("subject", "")
-        predicate = item.get("predicate", "")
-        write_scope = "legacy_quarantine"
-        write_owner = ""
-        write_user = "legacy"
-        write_workspace = "default"
-
-        if importance >= 0.85 or mem_type == MemoryType.RULE:
-            priority = MemoryPriority.PERMANENT
-        elif importance >= 0.6:
-            priority = MemoryPriority.LONG_TERM
-        else:
-            priority = MemoryPriority.SHORT_TERM
-
-        # --- Dedup layer 1: subject+predicate match (always, not only is_update) ---
-        if subject and predicate:
-            existing = self.store.find_similar(
-                subject,
-                predicate,
-                scope=write_scope,
-                scope_owner=write_owner,
-                user_id=write_user,
-                workspace_id=write_workspace,
-            )
-            if existing and not existing.superseded_by:
-                updates: dict = {
-                    "importance_score": max(existing.importance_score, importance),
-                    "confidence": min(1.0, existing.confidence + 0.1),
-                }
-                should_update = bool(content and content != (existing.content or ""))
-                if should_update:
-                    updates["content"] = content
-                self.store.update_semantic(existing.id, updates)
-                logger.debug(f"[Lifecycle] Dedup L1: evolved {existing.id[:8]} (subject+predicate)")
-                return
-
-        # --- Dedup layer 2: content similarity via search backend ---
-        if content and len(content) >= 10:
-            try:
-                similar = self.store.search_semantic(
-                    content,
-                    limit=5,
-                    scope=write_scope,
-                    scope_owner=write_owner,
-                    user_id=write_user,
-                    workspace_id=write_workspace,
-                )
-                for s in similar:
-                    if s.superseded_by or s.type != mem_type:
-                        continue
-                    level = _fast_content_dedup(content, s.content or "")
-                    if level == "exact":
-                        self.store.update_semantic(
-                            s.id,
-                            {
-                                "importance_score": max(s.importance_score, importance),
-                                "confidence": min(1.0, s.confidence + 0.1),
-                            },
-                        )
-                        logger.debug(f"[Lifecycle] Dedup L2: evolved {s.id[:8]} (content match)")
-                        return
-            except Exception as e:
-                logger.debug(f"[Lifecycle] Dedup search failed: {e}")
-
-        # --- No duplicate found — save new memory ---
-        mem = SemanticMemory(
-            type=mem_type,
-            priority=priority,
-            content=content,
+        """共享实现：委托给 MemoryManager._save_extracted_item。"""
+        writer = getattr(self, "_writer", None)
+        if writer is None:
+            writer = self._get_writer()
+            self._writer = writer
+        await writer._save_extracted_item(
+            item,
+            episode_id,
+            force_user_id="default",
+            force_workspace_id="default",
             source="daily_consolidation",
-            subject=subject,
-            predicate=predicate,
-            importance_score=importance,
-            source_episode_id=episode_id,
-            tags=[item.get("type", "fact").lower()],
-        )
-        apply_retention(mem, item.get("duration"))
-        await asyncio.to_thread(
-            self.store.save_semantic,
-            mem,
-            scope=write_scope,
-            scope_owner=write_owner,
-            user_id=write_user,
-            workspace_id=write_workspace,
         )
 
-    # ==================================================================
-    # Deduplication
-    # ==================================================================
 
     async def deduplicate_batch(self) -> int:
         """基于聚类的批量去重"""

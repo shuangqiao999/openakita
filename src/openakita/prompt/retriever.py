@@ -118,28 +118,21 @@ def _search_related_memories(
     max_items: int = 5,
     min_importance: float = 0.5,
 ) -> tuple[str, bool]:
-    """Legacy: search via VectorStore or keyword, used as fallback."""
-    vector_store = getattr(memory_manager, "vector_store", None)
-
-    if vector_store and getattr(vector_store, "enabled", False):
+    """Fallback: search UnifiedStore semantic index or keyword."""
+    store = getattr(memory_manager, "store", None)
+    if store is not None and hasattr(store, "search_semantic"):
         try:
-            results = vector_store.search(
-                query=query,
-                limit=max_items,
-                min_importance=min_importance,
-            )
-            if results:
-                memories = getattr(memory_manager, "_memories", {})
-                lines = []
-                for memory_id, _distance in results:
-                    memory = memories.get(memory_id)
-                    if memory:
-                        content = getattr(memory, "content", str(memory))
-                        lines.append(f"- {content}")
+            hits = store.search_semantic(query, limit=max_items)
+            if hits:
+                lines = [
+                    f"- {getattr(h, 'content', str(h))}"
+                    for h in hits
+                    if getattr(h, "importance_score", 0.0) >= min_importance
+                ]
                 if lines:
                     return "\n".join(lines), True
         except Exception as e:
-            logger.warning(f"Vector memory search failed: {e}")
+            logger.warning(f"Semantic memory search failed: {e}")
 
     keyword_search = getattr(memory_manager, "_keyword_search", None)
     if keyword_search:

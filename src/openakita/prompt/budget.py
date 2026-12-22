@@ -161,23 +161,22 @@ class BudgetConfig:
                 total_budget=min(prompt_budget, 12000),
             )
         elif context_window >= 8000:
-            # 8K-16K: 小模型，保障核心行为规范完整
             return cls(
-                identity_budget=max(3000, MIN_IDENTITY_TOKENS),
-                catalogs_budget=max(5000, MIN_CATALOGS_TOKENS),
-                user_budget=max(500, MIN_USER_TOKENS),
-                memory_budget=max(1200, MIN_MEMORY_TOKENS),
-                total_budget=min(prompt_budget, 9500),
+                identity_budget=max(1200, min(2500, prompt_budget // 4)),
+                catalogs_budget=max(1500, min(5000, prompt_budget // 2)),
+                user_budget=max(300, min(500, prompt_budget // 10)),
+                memory_budget=max(300, min(1200, prompt_budget // 4)),
+                total_budget=min(prompt_budget, 8000),
             )
         elif context_window >= 4096:
-            # 4K-8K: 极小模型，硬性最低保障，不为节省 token 牺牲准确性
             return cls(
-                identity_budget=MIN_IDENTITY_TOKENS,
-                catalogs_budget=MIN_CATALOGS_TOKENS,
+                identity_budget=min(MIN_IDENTITY_TOKENS, max(400, prompt_budget // 2), 800),
+                catalogs_budget=min(MIN_CATALOGS_TOKENS, max(400, prompt_budget // 2), 800),
                 user_budget=MIN_USER_TOKENS,
-                memory_budget=MIN_MEMORY_TOKENS,
-                total_budget=min(prompt_budget, 3500),
+                memory_budget=min(MIN_MEMORY_TOKENS, max(100, prompt_budget // 4)),
+                total_budget=min(prompt_budget, 2000),
             )
+
         else:
             # <4K: 上下文严重不足，使用硬性最低保障
             # 注意：上游会检查 total_budget < MIN_TOTAL_BUDGET 并触发安全模式拒执行

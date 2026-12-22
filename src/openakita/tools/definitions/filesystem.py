@@ -27,7 +27,9 @@ FILESYSTEM_TOOLS = [
             "Long commands: set block_timeout_ms=0 for servers/watchers. Output >200 lines auto-truncated; "
             "full output readable with read_file. Chain dependent commands with &&; run independent commands in parallel.\n\n"
             "Kill hung background processes: run_shell(command='kill {pid}'). "
-            "Monitor background output: read terminal file at data/terminals/{session_id}.txt."
+            "Monitor background output: read terminal file at data/terminals/{session_id}.txt. "
+            "For local web server verification (Flask/FastAPI/Vite), verify with HTTP health/API requests; "
+            "do not treat a client timeout as failure."
         ),
         "detail": """执行 Shell 命令，用于运行系统命令、创建目录、执行脚本等。
 

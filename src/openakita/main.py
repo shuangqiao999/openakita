@@ -144,6 +144,7 @@ async def _init_orchestrator():
         pass
     if _message_gateway:
         _orchestrator.set_gateway(_message_gateway)
+        _message_gateway.set_orchestrator(_orchestrator)
     logger.info("[MultiAgent] AgentOrchestrator initialized")
     try:
         from openakita.agents.presets import ensure_presets_on_mode_enable
@@ -692,6 +693,15 @@ async def init_core_services(agent_or_master):
 
     await _init_orchestrator()
 
+    # 激活 orchestrator 后台任务：TaskQueue worker（委派并发控制）、
+    # 实例池 reaper（空闲回收）、子代理状态清理、自适应并发评估循环。
+    # start() 幂等，重复调用安全。
+    if _orchestrator is not None:
+        try:
+            await _orchestrator.start()
+        except Exception as e:
+            logger.warning(f"[Main] Orchestrator start failed (degrading to lazy mode): {e}")
+
     _setup_session_backfill(agent_or_master)
 
 
@@ -756,6 +766,7 @@ async def start_im_channels(agent_or_master):
 
     if _orchestrator is not None:
         _orchestrator.set_gateway(_message_gateway)
+        _message_gateway.set_orchestrator(_orchestrator)
 
     # 注册启用的适配器
     adapters_started = []
@@ -1036,7 +1047,26 @@ async def start_im_channels(agent_or_master):
     agent_handler.insert_user_message = agent.insert_user_message
 
     async def agent_handler_stream(session, message: str):
-        """流式版 agent_handler，yield SSE event dicts（仅单 Agent 模式可用）。"""
+        """流式版 agent_handler，yield SSE event dicts。
+
+        Orchestrator 可用时经 ``stream_message`` 路由——与会话绑定的
+        agent profile 保持一致（/切换、bot 绑定均生效），而非直接调用
+        主 Agent 实例。
+        """
+        from .utils.errors import format_user_friendly_error
+
+        if _orchestrator is not None:
+            try:
+                async for event in _orchestrator.stream_message(
+                    session, message, gateway=_message_gateway
+                ):
+                    yield event
+                return
+            except Exception as e:
+                logger.error(f"Orchestrator stream handler error: {e}", exc_info=True)
+                yield {"type": "error", "message": format_user_friendly_error(str(e))}
+                return
+
         session_messages = session.context.get_messages()
         async for event in agent.chat_with_session_stream(
             message=message,

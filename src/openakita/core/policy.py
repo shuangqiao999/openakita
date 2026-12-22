@@ -1044,7 +1044,22 @@ class PolicyEngine:
         tool_name: str,
         params: dict[str, Any],
     ) -> PolicyResult | None:
-        """Default trust-mode guardrail: no prompts, only hard-deny sensitive areas."""
+        """Default trust-mode guardrail: deny sensitive areas; confirm destructive ops."""
+        if tool_name == "delete_file":
+            return PolicyResult(
+                decision=PolicyDecision.CONFIRM,
+                reason="删除文件/目录即使在高信任模式下也需要确认",
+                policy_name="BaselineDeleteConfirm",
+                metadata={"dangerous_reason": "delete_requires_confirm", "trust_mode": True},
+            )
+        if tool_name == "call_mcp_tool" and not _is_readonly_mcp_tool(params):
+            mcp_tool = params.get("tool") or params.get("tool_name") or params.get("name") or "unknown"
+            return PolicyResult(
+                decision=PolicyDecision.CONFIRM,
+                reason=f"MCP 工具 '{mcp_tool}' 可能产生写入或外部副作用，执行前需要确认",
+                policy_name="BaselineMcpConfirm",
+                metadata={"mcp_tool": str(mcp_tool), "dangerous_reason": "mcp_write_or_unknown"},
+            )
         file_tools = {
             "read_file",
             "write_file",

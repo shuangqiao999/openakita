@@ -45,7 +45,7 @@ class TaskExecutor:
 
     def __init__(
         self,
-        agent_factory: Callable[[], Any] | None = None,
+        agent_factory: Callable[..., Any] | None = None,
         gateway: Any | None = None,
         timeout_seconds: int = 1200,  # 20 分钟超时
     ):
@@ -464,7 +464,9 @@ class TaskExecutor:
             if not agent_sent and not skip_end_notification:
                 delivered = await self._send_end_notification(task, success=True, message=result)
                 if not delivered:
+                    err = "任务已完成，但结果通知发送失败，请检查 IM 通道连接状态。"
                     logger.warning(f"TaskExecutor: task {task.id} result delivery failed")
+                    return False, err
 
             logger.info(f"TaskExecutor: task {task.id} completed successfully")
             return True, result

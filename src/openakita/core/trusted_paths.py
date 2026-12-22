@@ -60,6 +60,8 @@ def is_trusted_workspace_path(message: str) -> bool:
     """
     if not message:
         return False
+    if ".." in message:
+        return False  # never auto-trust traversal paths
     if _PROTECTED_PATH_RE.search(message):
         return False
     return bool(_TRUSTED_PATH_RE.search(message))
@@ -94,6 +96,13 @@ def grant_session_trust(
     """
     if session is None:
         return
+    if path_pattern is not None:
+        if len(path_pattern) > 200:
+            path_pattern = path_pattern[:200]
+        try:
+            re.compile(path_pattern)
+        except re.error:
+            path_pattern = None
     overrides = get_session_overrides(session)
     rule = {
         "operation": (operation or "").lower() or None,
@@ -101,7 +110,10 @@ def grant_session_trust(
         "expires_at": expires_at,
         "granted_at": time.time(),
     }
-    overrides.setdefault("rules", []).append(rule)
+    rules = overrides.setdefault("rules", [])
+    if len(rules) >= 50:
+        rules[:] = rules[-49:]
+    rules.append(rule)
     try:
         session.set_metadata(SESSION_KEY, overrides)
     except Exception:

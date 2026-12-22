@@ -3,8 +3,11 @@
 支持阿里云短信和腾讯云短信
 """
 
+import base64
 import hashlib
 import hmac
+import json
+import uuid
 from datetime import datetime
 from typing import Any
 
@@ -36,9 +39,6 @@ class AliyunSMSAdapter(BaseAPIAdapter):
         return bool(self.access_key_id and self.access_key_secret)
 
     async def send_sms(self, phone_numbers: str, template_code: str, template_param: dict) -> dict:
-        import base64
-        import uuid
-
         params = {
             "Action": "SendSms",
             "Format": "JSON",

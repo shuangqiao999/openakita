@@ -768,6 +768,7 @@ class OneBotAdapter(ChannelAdapter):
         caption: str | None = None,
         *,
         is_group: bool | None = None,
+        reply_to: str | None = None,
     ) -> str:
         path = Path(file_path)
         if not path.exists():
@@ -808,6 +809,7 @@ class OneBotAdapter(ChannelAdapter):
         caption: str | None = None,
         *,
         is_group: bool | None = None,
+        reply_to: str | None = None,
     ) -> str:
         path = Path(voice_path)
         if not path.exists():

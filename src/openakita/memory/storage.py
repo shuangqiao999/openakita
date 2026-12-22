@@ -1393,9 +1393,8 @@ class MemoryStorage:
         from openakita.core.tokenizer import segment_text
         tokens = segment_text(cleaned).split()
         if not tokens:
-            return ""
-        quoted = [f'"{t}"' for t in tokens]
-        return " OR ".join(quoted)
+            return '""'
+        return " OR ".join(tokens)
 
     def rebuild_fts_index(self) -> None:
         """Rebuild FTS5 index from scratch (after migration)."""

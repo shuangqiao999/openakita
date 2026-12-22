@@ -53,10 +53,10 @@ export const StreamEventType = {
   TASK_CHECKPOINT: "task_checkpoint",
 
   // ── Agent orchestration ──
+  // 子代理实时状态走 WebSocket 通道 (agents:sub_state)，不在 SSE 流中定义。
   AGENT_HANDOFF: "agent_handoff",
   AGENT_SWITCH: "agent_switch",
   USER_INSERT: "user_insert",
-  SUB_AGENT_STATE: "sub_agent_state",
 
   // ── UI enrichment (injected by API layer) ──
   ARTIFACT: "artifact",

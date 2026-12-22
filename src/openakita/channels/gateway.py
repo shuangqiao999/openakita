@@ -22,7 +22,7 @@ import time as _time
 from collections.abc import Awaitable, Callable
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..sessions import Session, SessionManager
 from ..utils.errors import format_user_friendly_error as format_user_friendly_error  # re-export
@@ -157,6 +157,11 @@ class MessageGateway:
         self.agent_handler = agent_handler
         self.agent_handler_stream = None  # set by main.py for streaming IM support
         self.stt_client = stt_client
+
+        # AgentOrchestrator reference — injected via set_orchestrator() once
+        # both objects exist (see main.py). Used to gate multi-agent commands
+        # and to decide the non-streaming dispatch path.
+        self._orchestrator_ref = None
 
         from .bot_config import BotConfigStore
 
@@ -426,7 +431,7 @@ class MessageGateway:
 
         支持: /切换 /switch /状态 /status /重置 /agent_reset
         """
-        if getattr(self, "_orchestrator_ref", None) is None:
+        if self._orchestrator_ref is None:
             return "多Agent系统正在初始化，请稍后再试。"
 
         session = self.session_manager.get_session(
@@ -1317,6 +1322,15 @@ class MessageGateway:
         """
         self._model_cmd_handler.set_brain(brain)
         logger.info("ModelCommandHandler brain set")
+
+    def set_orchestrator(self, orchestrator: Any) -> None:
+        """注入 AgentOrchestrator 引用（多 Agent 命令与路由分派依赖它）。
+
+        此前该引用从未被赋值，导致 /切换 /状态 /重置 命令永远返回
+        "多Agent系统正在初始化"，且流式路径的分派决策失效。
+        """
+        self._orchestrator_ref = orchestrator
+        logger.info("[Gateway] AgentOrchestrator reference bound")
 
     def set_shutdown_event(self, event: asyncio.Event) -> None:
         """注入 shutdown_event（供终极重启指令使用）"""
@@ -2309,12 +2323,15 @@ class MessageGateway:
             response_text, streamed_ok = await self._call_agent(session, message)
 
             # 7. 后处理钩子
-            for hook in self._post_process_hooks:
+            # 注意: 循环变量用 post_hook 而非 hook——同一函数内 2148 行的
+            # _pre_process_hooks 循环已把 hook 绑定为单参签名，复用变量名
+            # 会让 mypy 按首个绑定的类型检查此处调用。
+            for post_hook in self._post_process_hooks:
                 try:
-                    response_text = await hook(message, response_text)
+                    response_text = await post_hook(message, response_text)
                 except Exception as hook_err:
                     logger.warning(
-                        f"[Gateway] Post-process hook {hook.__qualname__} failed: {hook_err}"
+                        f"[Gateway] Post-process hook {post_hook.__qualname__} failed: {hook_err}"
                     )
 
             # 7.5 空回复保护
@@ -3050,11 +3067,13 @@ class MessageGateway:
                 and hasattr(adapter, "is_streaming_enabled")
                 and adapter.is_streaming_enabled(is_group)
                 and self.agent_handler_stream is not None
-                and getattr(self, "_orchestrator_ref", None) is None
             )
 
             streamed_ok = False
-            _has_orchestrator = getattr(self, "_orchestrator_ref", None) is not None
+            # agent_handler_stream 已具备 orchestrator 感知能力（经
+            # orchestrator.stream_message 按会话 profile 路由），因此流式
+            # 路径不再因 orchestrator 存在而禁用。
+            _has_orchestrator = self._orchestrator_ref is not None
             if use_streaming:
                 response, streamed_ok = await self._call_agent_streaming(
                     session,

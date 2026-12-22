@@ -190,8 +190,14 @@ class UserCommandTracker:
 class OrgRuntime:
     """Core runtime engine for organization orchestration."""
 
-    def __init__(self, manager: OrgManager) -> None:
+    def __init__(self, manager: OrgManager, *, task_queue: Any = None) -> None:
         self._manager = manager
+        try:
+            from ..core.service_refs import get_task_queue
+
+            self._task_queue = task_queue or get_task_queue()
+        except Exception:
+            self._task_queue = task_queue
         self._messengers: dict[str, OrgMessenger] = {}
         self._blackboards: dict[str, OrgBlackboard] = {}
         self._event_stores: dict[str, OrgEventStore] = {}
@@ -2733,9 +2739,7 @@ class OrgRuntime:
     def _done_callback(self, org_id: str, task_key: str) -> None:
         """Cleanup callback for completed org tasks."""
         try:
-            from ..core.service_refs import get_task_queue
-
-            tq = get_task_queue()
+            tq = getattr(self, "_task_queue", None)
             if tq is not None:
                 tq.deregister_task(task_key)
         except Exception:
@@ -3277,24 +3281,35 @@ class OrgRuntime:
     # ------------------------------------------------------------------
 
     async def _get_task_queue(self):
-        """Get the global TaskQueue for org/node task tracking."""
+        """Get/inject the TaskQueue for org/node task tracking.
+
+        Resolution: explicit constructor injection -> registered orchestrator
+        queue -> lazily-created task queue owned by this runtime.
+        """
+        tq = getattr(self, "_task_queue", None)
+        if tq is not None:
+            return tq
         try:
             from ..core.service_refs import get_task_queue
 
             tq = get_task_queue()
-            if tq is not None:
-                return tq
         except Exception:
-            pass
-        from openakita.agents.task_queue import TaskQueue
-        return TaskQueue(max_concurrent=5)
+            tq = None
+        if tq is None:
+            from openakita.agents.task_queue import TaskQueue
+
+            tq = TaskQueue(max_concurrent=5)
+            try:
+                await tq.start()
+            except Exception:
+                pass
+        self._task_queue = tq
+        return tq
 
     def _node_active_count(self, org_id: str, node_id: str) -> int:
-        """Count running (not-done) tasks for a node via global TaskQueue."""
+        """Count running (not-done) tasks for a node via its TaskQueue."""
         try:
-            from ..core.service_refs import get_task_queue
-
-            tq = get_task_queue()
+            tq = getattr(self, "_task_queue", None)
             if tq is not None:
                 return tq.get_node_active_count_sync(org_id, node_id)
         except Exception:

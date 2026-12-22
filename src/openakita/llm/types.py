@@ -563,7 +563,7 @@ def normalize_context_window(
     except (TypeError, ValueError):
         ctx = 0
 
-    if is_local and (ctx <= 0 or (ctx == DEFAULT_CONTEXT_WINDOW and not explicit)):
+    if is_local and (ctx <= 0 or ctx == DEFAULT_CONTEXT_WINDOW):
         return LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW
     if ctx <= 0:
         return DEFAULT_CONTEXT_WINDOW

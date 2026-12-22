@@ -61,10 +61,11 @@ class StreamEventType(StrEnum):
     TASK_CHECKPOINT = "task_checkpoint"
 
     # ── Agent orchestration ──
+    # 注意: 子代理实时状态走 WebSocket 通道 (agents:sub_state,
+    # orchestrator._broadcast_sub_state_change), 不在 SSE 流中定义。
     AGENT_HANDOFF = "agent_handoff"
     AGENT_SWITCH = "agent_switch"
     USER_INSERT = "user_insert"
-    SUB_AGENT_STATE = "sub_agent_state"
 
     # ── UI enrichment (injected by API layer) ──
     ARTIFACT = "artifact"
@@ -133,10 +134,6 @@ def normalize_stream_event(event: dict | None) -> dict:
         payload.setdefault("plan_id", data.get("plan_id", ""))
         payload.setdefault("plan_file", data.get("plan_file", ""))
         payload["data"] = data
-
-    if event_type == StreamEventType.SUB_AGENT_STATE.value:
-        payload.setdefault("agent_id", payload.get("agentId", ""))
-        payload.setdefault("session_id", payload.get("sessionId", ""))
 
     if event_type == StreamEventType.TEXT_REPLACE.value:
         payload.setdefault("content", "")

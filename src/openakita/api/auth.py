@@ -265,9 +265,10 @@ def _make_hint(password: str) -> str:
 class RateLimiter:
     """Simple sliding-window rate limiter."""
 
-    def __init__(self, max_requests: int, window_seconds: int) -> None:
+    def __init__(self, max_requests: int, window_seconds: int, max_keys: int = 10_000) -> None:
         self._max = max_requests
         self._window = window_seconds
+        self._max_keys = max_keys
         self._hits: dict[str, list[float]] = {}
 
     def is_allowed(self, key: str) -> bool:
@@ -281,6 +282,8 @@ class RateLimiter:
             return False
         timestamps.append(now)
         self._hits[key] = timestamps
+        while len(self._hits) > self._max_keys:
+            self._hits.pop(next(iter(self._hits)), None)
         return True
 
 
@@ -389,10 +392,14 @@ def create_auth_middleware(config: WebAccessConfig):
             if config.validate_access_token(token):
                 return await call_next(request)
 
-        # Check query parameter token (for <img> / <audio> tags that can't set headers)
-        query_token = request.query_params.get("token", "")
-        if query_token and config.validate_access_token(query_token):
-            return await call_next(request)
+        # Query-parameter token is restricted to read-only media/file GETs
+        # (browser <img>/<audio> tags cannot set Authorization headers).
+        if request.method in ("GET", "HEAD") and path.startswith(
+            ("/api/files", "/api/uploads", "/api/media", "/api/audio", "/api/tts", "/api/attachments")
+        ):
+            query_token = request.query_params.get("token", "")
+            if query_token and config.validate_access_token(query_token):
+                return await call_next(request)
 
         # Check X-API-Key header (for programmatic access)
         api_key = request.headers.get("x-api-key", "")

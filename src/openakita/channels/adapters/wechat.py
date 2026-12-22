@@ -1393,7 +1393,9 @@ class WeChatAdapter(ChannelAdapter):
         )
         return body["msg"]["client_id"]
 
-    async def send_file(self, chat_id: str, file_path: str, caption: str | None = None) -> str:
+    async def send_file(
+        self, chat_id: str, file_path: str, caption: str | None = None, reply_to: str | None = None
+    ) -> str:
         ctx_token = self._resolve_context_token(chat_id)
         mime = _guess_mime(file_path)
         return await self._send_media_by_mime(
@@ -1451,6 +1453,7 @@ class WeChatAdapter(ChannelAdapter):
         chat_id: str,
         voice_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
     ) -> str:
         silk_path, cleanup = self._prepare_voice_file_for_wechat(voice_path)
         try:

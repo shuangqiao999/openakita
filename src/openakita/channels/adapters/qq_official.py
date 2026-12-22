@@ -1610,6 +1610,8 @@ class QQBotAdapter(ChannelAdapter):
         chat_id: str,
         voice_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
+        **kwargs,
     ) -> str:
         """发送语音消息 (file_type=3, base64 上传)。
 

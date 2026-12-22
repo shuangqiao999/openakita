@@ -26,6 +26,14 @@ from openakita.search.engines import (
 logger = logging.getLogger(__name__)
 
 
+def _sync_engine_search_with_retry(**kwargs):
+    return engine_search_with_retry(**kwargs)
+
+
+def _sync_ddg_web_search(**kwargs):
+    return ddg_web_search(**kwargs)
+
+
 class _NoResultError(Exception):
     """标记：执行成功但无结果，用于并行降级链中区分无结果 vs 异常。"""
     pass
@@ -125,7 +133,7 @@ class WebSearchHandler:
         async def _tier1_engines():
             tasks = [
                 _run_search_attempt(
-                    engine_search_with_retry,
+                    _sync_engine_search_with_retry,
                     timeout_seconds=overall_timeout,
                     engine=eng, query=query, max_results=max_results,
                 )
@@ -156,7 +164,7 @@ class WebSearchHandler:
                 from ddgs import DDGS  # noqa: F401
             except ImportError:
                 return None
-            ddg_func = ddg_web_search if kind == "web" else ddg_news_search
+            ddg_func = _sync_ddg_web_search if kind == "web" else ddg_news_search
             ddg_kwargs = {"query": query, "max_results": max_results, "region": region, "safesearch": safesearch}
             if kind == "news":
                 ddg_kwargs["timelimit"] = timelimit
@@ -223,6 +231,30 @@ class WebSearchHandler:
         return all_failed_response(kind)
 
     # ── 格式化 ──
+
+    @staticmethod
+    def _format_web_results(results: list) -> str:
+        """Compatibility wrapper for legacy callers/tests."""
+        safe_results, hidden_count = filter_search_results(results)
+        if not safe_results:
+            return (
+                f"搜索返回了 {len(results)} 条结果，但内容不可靠或可能触发平台安全审核，已隐藏。"
+                "请改用更具体关键词、web_fetch、浏览器或权威来源继续获取证据。不要编造结果。"
+            )
+        output = []
+        if hidden_count:
+            output.append(f"[系统提示] 已隐藏 {hidden_count} 条不适宜的搜索结果。")
+        for i, r in enumerate(safe_results, 1):
+            title = r.get("title", "无标题")
+            url = r.get("href", r.get("link", ""))
+            body = r.get("body", r.get("snippet", ""))
+            output.append(f"**{i}. {title}**\n{url}\n{body}\n")
+        output.append("请结合权威来源继续核对关键信息。")
+        return "\n".join(output)
+
+    async def _web_search(self, params: dict[str, Any]) -> str:
+        """Backward-compatible alias for web search."""
+        return await self._do_search(params, kind="web")
 
     def _format_results(self, results: list, kind: str) -> str:
         if not results:

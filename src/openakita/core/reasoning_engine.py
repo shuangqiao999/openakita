@@ -123,7 +123,7 @@ _PER_TOOL_NAME_TASK_LIMITS: dict[str, int] = {
 
 
 from .token_tracking import TokenTrackingContext, reset_tracking_context, set_tracking_context
-from .tool_executor import ToolExecutor
+from .tool_executor import ToolExecutor, format_tool_skip_message
 
 logger = logging.getLogger(__name__)
 
@@ -1160,6 +1160,57 @@ class ReasoningEngine:
                 "summary": _compact_cached_tool_content(tool_name, result_text),
                 "first_tool_use_id": tool_id,
             }
+
+    def _check_task_rate_limit(
+        self,
+        call_counter: dict[str, int],
+        name_counter: dict[str, int],
+        tool_name: str,
+        tool_args: Any,
+        max_same_tool: int,
+    ) -> str:
+        """任务级工具调用频率限制（run() 与 reason_stream() 共用单一实现）。
+
+        递增两个计数器并检查两级上限：
+        1. 单工具名任务级上限（_PER_TOOL_NAME_TASK_LIMITS）
+        2. 相同 工具+参数 组合的任务级上限（max_same_tool，来自
+           settings.same_tool_call_limit，由调用方按本次运行解析后传入）
+
+        超限返回面向 LLM 的提示消息（作为 tool_result content），
+        未超限返回空字符串。计数由调用方持有（每次 run/reason_stream
+        调用独立的局部 dict）。
+        """
+        _tool_key = _tool_rate_limit_key(tool_name, tool_args)
+        call_counter[_tool_key] = call_counter.get(_tool_key, 0) + 1
+        name_counter[tool_name] = name_counter.get(tool_name, 0) + 1
+
+        _per_name_limit = _PER_TOOL_NAME_TASK_LIMITS.get(tool_name, 0)
+        if _per_name_limit > 0 and name_counter[tool_name] > _per_name_limit:
+            logger.warning(
+                f"[RateLimit] Tool '{tool_name}' called "
+                f"{name_counter[tool_name]} times in this task "
+                f"(per-name limit={_per_name_limit}), skipping execution"
+            )
+            return (
+                f"[系统] 工具 {tool_name} 在本任务已调用 "
+                f"{name_counter[tool_name] - 1} 次，"
+                f"已达单轮上限 {_per_name_limit}。"
+                f"请把剩余信息合并到现有调用，或推迟到下一轮。"
+            )
+
+        if max_same_tool > 0 and call_counter[_tool_key] > max_same_tool:
+            logger.warning(
+                f"[RateLimit] Tool invocation '{_tool_key}' called "
+                f"{call_counter[_tool_key]} times "
+                f"(limit={max_same_tool}), skipping execution"
+            )
+            return (
+                f"[系统] 工具 {tool_name} 已在本任务中调用 "
+                f"{call_counter[_tool_key] - 1} 次，已达上限。"
+                f"请整合操作或继续下一步。"
+            )
+
+        return ""
 
     # ==================== Failure Analysis (Agent Harness) ====================
 
@@ -2665,6 +2716,7 @@ class ReasoningEngine:
                 # Exact invocation frequency limit: repeated identical calls are skipped.
                 # Counting only by tool name incorrectly blocks normal progress updates
                 # such as update_todo_step(step_1), update_todo_step(step_2), ...
+                # 统一限流实现见 _check_task_rate_limit（与 reason_stream 共用）。
                 _all_tool_calls = list(decision.tool_calls or [])
                 _rate_limited_by_id: dict[str, dict] = {}
                 _cached_by_id: dict[str, dict] = {}
@@ -2672,44 +2724,18 @@ class ReasoningEngine:
                 for tc in _all_tool_calls:
                     _tc_name = self._tool_executor.canonicalize_tool_name(tc.get("name", ""))
                     _tc_args = tc.get("input", tc.get("arguments", {}))
-                    _tc_key = _tool_rate_limit_key(_tc_name, _tc_args)
-                    _tool_call_counter[_tc_key] = _tool_call_counter.get(_tc_key, 0) + 1
-                    _tool_name_counter[_tc_name] = _tool_name_counter.get(_tc_name, 0) + 1
-                    _per_name_limit = _PER_TOOL_NAME_TASK_LIMITS.get(_tc_name, 0)
-                    if _per_name_limit > 0 and _tool_name_counter[_tc_name] > _per_name_limit:
-                        logger.warning(
-                            f"[RateLimit] Tool '{_tc_name}' called "
-                            f"{_tool_name_counter[_tc_name]} times in this task "
-                            f"(per-name limit={_per_name_limit}), skipping execution"
-                        )
+                    _rl_msg = self._check_task_rate_limit(
+                        _tool_call_counter,
+                        _tool_name_counter,
+                        _tc_name,
+                        _tc_args,
+                        _MAX_SAME_TOOL_PER_TASK,
+                    )
+                    if _rl_msg:
                         _rate_limited_by_id[tc.get("id", "")] = {
                             "type": "tool_result",
                             "tool_use_id": tc.get("id", ""),
-                            "content": (
-                                f"[系统] 工具 {_tc_name} 在本任务已调用 "
-                                f"{_tool_name_counter[_tc_name] - 1} 次，"
-                                f"已达单轮上限 {_per_name_limit}。"
-                                f"请把剩余信息合并到现有调用，或推迟到下一轮。"
-                            ),
-                        }
-                    elif (
-                        _MAX_SAME_TOOL_PER_TASK > 0
-                        and _tool_call_counter[_tc_key] > _MAX_SAME_TOOL_PER_TASK
-                    ):
-                        logger.warning(
-                            f"[RateLimit] Tool invocation '{_tc_key}' called "
-                            f"{_tool_call_counter[_tc_key]} times "
-                            f"(limit={_MAX_SAME_TOOL_PER_TASK}), "
-                            f"skipping execution"
-                        )
-                        _rate_limited_by_id[tc.get("id", "")] = {
-                            "type": "tool_result",
-                            "tool_use_id": tc.get("id", ""),
-                            "content": (
-                                f"[系统] 工具 {_tc_name} 已在本任务中调用 "
-                                f"{_tool_call_counter[_tc_key] - 1} 次，已达上限。"
-                                f"请整合操作或继续下一步。"
-                            ),
+                            "content": _rl_msg,
                         }
                     else:
                         _cached_result = self._cached_readonly_tool_result(
@@ -4669,37 +4695,14 @@ class ReasoningEngine:
 
                         # Exact invocation frequency limit: same tool with different
                         # arguments is valid progress, especially for todo step updates.
-                        _tool_key = _tool_rate_limit_key(tool_name, tool_args)
-                        _tool_call_counter[_tool_key] = _tool_call_counter.get(_tool_key, 0) + 1
-                        _tool_name_counter[tool_name] = _tool_name_counter.get(tool_name, 0) + 1
-                        _per_name_limit = _PER_TOOL_NAME_TASK_LIMITS.get(tool_name, 0)
-                        _rl_msg = ""
-                        if _per_name_limit > 0 and _tool_name_counter[tool_name] > _per_name_limit:
-                            logger.warning(
-                                f"[RateLimit] Tool '{tool_name}' called "
-                                f"{_tool_name_counter[tool_name]} times in this task "
-                                f"(per-name limit={_per_name_limit}), skipping"
-                            )
-                            _rl_msg = (
-                                f"[系统] 工具 {tool_name} 在本任务已调用 "
-                                f"{_tool_name_counter[tool_name] - 1} 次，"
-                                f"已达单轮上限 {_per_name_limit}。"
-                                f"请把剩余信息合并到现有调用，或推迟到下一轮。"
-                            )
-                        elif (
-                            _MAX_SAME_TOOL_PER_TASK > 0
-                            and _tool_call_counter[_tool_key] > _MAX_SAME_TOOL_PER_TASK
-                        ):
-                            logger.warning(
-                                f"[RateLimit] Tool invocation '{_tool_key}' called "
-                                f"{_tool_call_counter[_tool_key]} times "
-                                f"(limit={_MAX_SAME_TOOL_PER_TASK}), skipping"
-                            )
-                            _rl_msg = (
-                                f"[系统] 工具 {tool_name} 已在本任务中调用 "
-                                f"{_tool_call_counter[_tool_key] - 1} 次，已达上限。"
-                                f"请整合操作或继续下一步。"
-                            )
+                        # 统一限流实现见 _check_task_rate_limit（与 run() 共用）。
+                        _rl_msg = self._check_task_rate_limit(
+                            _tool_call_counter,
+                            _tool_name_counter,
+                            tool_name,
+                            tool_args,
+                            _MAX_SAME_TOOL_PER_TASK,
+                        )
                         if _rl_msg:
                             yield {
                                 "type": "tool_call_start",
@@ -4794,13 +4797,15 @@ class ReasoningEngine:
                             {"status": "tool_execution", "tool_name": tool_name},
                         )
 
-                        # PolicyEngine 检查（与 execute_batch 一致）
+                        # 统一权限闸口（模式规则 + extra_rules + PolicyEngine +
+                        # 每工具回调 + fail-closed + 审计日志）——与 execute_batch
+                        # 使用同一入口，消除流式路径绕过统一检查的分歧。
                         from .policy import PolicyDecision, PolicyResult, get_policy_engine
 
                         _pe = get_policy_engine()
                         _tool_args_dict = tool_args if isinstance(tool_args, dict) else {}
-                        _pr = _pe.assert_tool_allowed(tool_name, _tool_args_dict)
-                        if _pr.decision == PolicyDecision.DENY:
+                        _pr = self._tool_executor.check_permission(tool_name, _tool_args_dict)
+                        if _pr.behavior == "deny":
                             result_text = f"⚠️ 策略拒绝: {_pr.reason}"
                             _deny_summary = self._summarize_tool_result(tool_name, result_text)
                             yield {
@@ -4835,7 +4840,7 @@ class ReasoningEngine:
 
                         _executed_tool_calls_for_budget.append(tc)
 
-                        if _pr.decision == PolicyDecision.CONFIRM:
+                        if _pr.behavior == "confirm":
                             _actual_tool_calls_for_budget.append(tc)
                             if _is_im_conversation(conversation_id):
                                 result_text = (
@@ -5009,7 +5014,7 @@ class ReasoningEngine:
                                 _skip_reason = state.skip_reason if state else "用户请求跳过"
                                 if state:
                                     state.clear_skip()
-                                result_text = f"[用户跳过了此步骤: {_skip_reason}]"
+                                result_text = format_tool_skip_message(_skip_reason)
                                 _stream_skipped = True
                                 logger.info(
                                     f"[SkipStep-Stream] Tool {tool_name} skipped: {_skip_reason}"
@@ -5029,7 +5034,11 @@ class ReasoningEngine:
                         except Exception as exc:
                             result_text = f"Tool error: {exc}"
 
-                        _tool_is_error = result_text.startswith("Tool error:")
+                        # 统一失败检测（共享原语，与 execute_batch 同一套结构化信号；
+                        # 此前流式路径仅识别 "Tool error:" 前缀，漏报 ❌/中断/JSON 错误）
+                        _tool_is_error = self._tool_executor.detect_result_failure(
+                            tool_args, result_text
+                        )
                         # Emit agent_handoff events from session.context.handoff_events (set by orchestrator.delegate)
                         if (
                             session
@@ -5095,34 +5104,15 @@ class ReasoningEngine:
                         if _result_summary:
                             yield {"type": "chain_text", "content": _result_summary}
 
-                        # 交付回执收集（与 run() 一致）：直接交付、子节点提交、
-                        # 父节点验收中继交付，三种 receipts 都算 TaskVerify
-                        # 眼里的有效交付证据。
-                        if (
-                            tool_name
-                            in (
-                                "deliver_artifacts",
-                                "org_submit_deliverable",
-                                "org_accept_deliverable",
-                            )
-                            and result_text
-                        ):
-                            try:
-                                _rt = result_text
-                                _lm = "\n\n[执行日志]"
-                                if _lm in _rt:
-                                    _rt = _rt[: _rt.index(_lm)]
-                                _receipts_data = json.loads(_rt)
-                                if (
-                                    isinstance(_receipts_data, dict)
-                                    and "receipts" in _receipts_data
-                                    and isinstance(_receipts_data["receipts"], list)
-                                    and _receipts_data["receipts"]
-                                ):
-                                    delivery_receipts = _receipts_data["receipts"]
-                                    self._last_delivery_receipts = delivery_receipts
-                            except (json.JSONDecodeError, TypeError):
-                                pass
+                        # 交付回执收集（共享原语 capture_delivery_receipts，与
+                        # run() 路径一致）：直接交付、子节点提交、父节点验收
+                        # 三种 receipts 都算 TaskVerify 眼里的有效交付证据。
+                        _receipts = self._tool_executor.capture_delivery_receipts(
+                            tool_name, result_text
+                        )
+                        if _receipts:
+                            delivery_receipts = _receipts
+                            self._last_delivery_receipts = _receipts
 
                         # Plan 事件
                         if tool_name == "create_todo" and isinstance(tool_args, dict):
@@ -5862,106 +5852,6 @@ class ReasoningEngine:
                         llm_client.restore_default(conversation_id=conversation_id)
                     except Exception:
                         pass
-
-    # ==================== Unified Async Generator Interface ====================
-
-    async def run_stream(
-        self,
-        messages: list[dict],
-        *,
-        tools: list[dict] | None = None,
-        system_prompt: str = "",
-        base_system_prompt: str = "",
-        task_description: str = "",
-        task_monitor: Any = None,
-        session_type: str = "desktop",
-        mode: str = "agent",
-        endpoint_override: str | None = None,
-        endpoint_policy: str = "prefer",
-        conversation_id: str | None = None,
-        thinking_mode: str | None = None,
-        thinking_depth: str | None = None,
-        agent_profile_id: str = "default",
-        session: Any = None,
-        force_tool_retries: int | None = None,
-        is_sub_agent: bool = False,
-    ):
-        """
-        统一流式接口: 将 reason_stream 包装为标准化异步生成器。
-
-        所有流式事件通过 async for 消费，调用方无需关注内部循环细节。
-        与 run() 保持相同的功能集（重试、回滚、取消等），同时支持:
-        - Token 预算警告注入
-        - 可观测性 metrics
-        - 标准化事件格式
-
-        Yields dict events (same format as reason_stream).
-        """
-        try:
-            from .token_budget import TokenBudget
-
-            budget = TokenBudget()
-
-            # Parse budget from last user message
-            for msg in reversed(messages):
-                if msg.get("role") == "user":
-                    content = msg.get("content", "")
-                    if isinstance(content, str):
-                        from .token_budget import parse_token_budget
-
-                        parsed = parse_token_budget(content)
-                        if parsed:
-                            budget.total_limit = parsed
-                    break
-        except ImportError:
-            budget = None
-
-        async for event in self.reason_stream(
-            messages,
-            tools=tools,
-            system_prompt=system_prompt,
-            base_system_prompt=base_system_prompt,
-            task_description=task_description,
-            task_monitor=task_monitor,
-            session_type=session_type,
-            mode=mode,
-            endpoint_override=endpoint_override,
-            endpoint_policy=endpoint_policy,
-            conversation_id=conversation_id,
-            thinking_mode=thinking_mode,
-            thinking_depth=thinking_depth,
-            agent_profile_id=agent_profile_id,
-            session=session,
-            force_tool_retries=force_tool_retries,
-            is_sub_agent=is_sub_agent,
-        ):
-            # Track token usage for budget
-            if budget and event.get("type") == "usage":
-                tokens = event.get("total_tokens", 0)
-                if tokens:
-                    budget.record(tokens)
-                    warning = budget.get_warning_message()
-                    if warning:
-                        yield {
-                            "type": "budget_warning",
-                            "dimension": "tokens",
-                            "level": "warning",
-                            "usage_ratio": budget.used / budget.total_limit
-                            if budget.total_limit
-                            else 0,
-                            "renewed": False,
-                            "message": warning,
-                        }
-                    if budget.is_exceeded:
-                        yield {
-                            "type": "budget_exceeded",
-                            "message": f"Token budget exceeded: "
-                            f"{budget.used:,}/{budget.total_limit:,}",
-                        }
-                        yield {"type": "done", "reason": "budget_exceeded"}
-                        return
-
-            yield event
 
     # ==================== 思维链叙事辅助 ====================
 

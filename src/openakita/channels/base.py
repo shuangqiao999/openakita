@@ -352,6 +352,7 @@ class ChannelAdapter(ABC):
         chat_id: str,
         file_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
     ) -> str:
         """
         发送文件（可选能力，子类覆盖实现）
@@ -360,6 +361,7 @@ class ChannelAdapter(ABC):
             chat_id: 目标聊天 ID
             file_path: 本地文件路径
             caption: 附加文字说明
+            reply_to: 回复目标消息 ID（与 send_text 对齐；不支持的平台可忽略）
 
         Returns:
             发送后的消息 ID
@@ -374,6 +376,7 @@ class ChannelAdapter(ABC):
         chat_id: str,
         voice_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
     ) -> str:
         """
         发送语音（可选能力，子类覆盖实现）
@@ -382,6 +385,7 @@ class ChannelAdapter(ABC):
             chat_id: 目标聊天 ID
             voice_path: 本地语音文件路径
             caption: 附加文字说明
+            reply_to: 回复目标消息 ID（与 send_text 对齐；不支持的平台可忽略）
 
         Returns:
             发送后的消息 ID

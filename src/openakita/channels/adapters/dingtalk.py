@@ -38,9 +38,10 @@ from ..types import (
 
 logger = logging.getLogger(__name__)
 
-# 延迟导入
-httpx = None
-dingtalk_stream = None
+# 延迟导入（可选依赖 dingtalk-stream；占位符标注 Any 以便 mypy 解析
+# `dingtalk_stream.X` 形式的限定引用，运行时行为不变）
+httpx: Any = None
+dingtalk_stream: Any = None
 
 
 def _import_httpx():
@@ -1892,6 +1893,7 @@ class DingTalkAdapter(ChannelAdapter):
         chat_id: str,
         file_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
     ) -> str:
         """
         发送文件
@@ -1984,6 +1986,7 @@ class DingTalkAdapter(ChannelAdapter):
         chat_id: str,
         voice_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
     ) -> str:
         """
         发送语音

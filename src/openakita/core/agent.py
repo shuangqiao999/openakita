@@ -4216,14 +4216,6 @@ class Agent:
             logger.debug(f"[Prewarm] Catalog prewarm skipped: {e}")
 
         try:
-            # Vector store warm-up
-            if self.memory_manager.vector_store is not None:
-                await asyncio.to_thread(lambda: bool(self.memory_manager.vector_store.enabled))
-                logger.debug("[Prewarm] Vector store warmed in background")
-        except Exception as e:
-            logger.debug(f"[Prewarm] Vector store skipped: {e}")
-
-        try:
             # LanceDB embedding warm-up (load embedding model + auto-create table)
             search_backend = self.memory_manager.store.search
             if getattr(search_backend, "warmup", None) is not None:

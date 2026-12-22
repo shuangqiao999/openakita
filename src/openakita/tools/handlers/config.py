@@ -14,8 +14,9 @@ import logging
 import os
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from ...core.agent import Agent
@@ -273,7 +274,10 @@ class ConfigHandler:
             default_val = field_info.default
             if hasattr(field_info, "default_factory") and field_info.default_factory:
                 try:
-                    default_val = field_info.default_factory()
+                    # pydantic 2.13 的 default_factory 联合类型允许"接受已验证
+                    # 数据"的工厂；此处按零参调用，不兼容的工厂会抛 TypeError
+                    # 并由下方 except 兜底为 "(dynamic)"。
+                    default_val = cast("Callable[[], Any]", field_info.default_factory)()
                 except Exception:
                     default_val = "(dynamic)"
 

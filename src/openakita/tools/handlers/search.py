@@ -35,16 +35,21 @@ class SearchHandler:
 
         try:
             memory_manager = getattr(self.agent, "memory_manager", None)
-            if memory_manager and hasattr(memory_manager, "vector_store"):
-                vector_store = memory_manager.vector_store
-                if vector_store and hasattr(vector_store, "search"):
-                    results = await vector_store.search(
-                        query, top_k=max_results, filter_path=search_path or None
-                    )
-                    if results:
-                        return self._format_results(query, results)
+            store = getattr(memory_manager, "store", None) if memory_manager else None
+            if store is not None and hasattr(store, "search_semantic"):
+                hits = store.search_semantic(query, limit=max_results)
+                if hits:
+                    results = [
+                        {
+                            "content": getattr(h, "content", str(h)),
+                            "score": getattr(h, "importance_score", 0.0),
+                            "path": "memory",
+                        }
+                        for h in hits
+                    ]
+                    return self._format_results(query, results)
         except Exception as e:
-            logger.debug(f"Vector search unavailable: {e}")
+            logger.debug(f"Semantic memory search unavailable: {e}")
 
         return await self._fallback_keyword_search(query, search_path, max_results)
 

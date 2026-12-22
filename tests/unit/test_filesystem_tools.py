@@ -312,14 +312,14 @@ class TestDeleteFile:
     async def test_delete_file(self, handler, tmp_path):
         target = tmp_path / "del.txt"
         target.write_text("temp", encoding="utf-8")
-        result = await handler.handle("delete_file", {"path": str(target)})
+        result = await handler.handle("delete_file", {"path": str(target), "confirmed": True})
         assert "已删除" in result
         assert not target.exists()
 
     async def test_delete_empty_dir(self, handler, tmp_path):
         d = tmp_path / "empty"
         d.mkdir()
-        result = await handler.handle("delete_file", {"path": str(d)})
+        result = await handler.handle("delete_file", {"path": str(d), "confirmed": True})
         assert "已删除" in result
         assert not d.exists()
 
@@ -327,13 +327,13 @@ class TestDeleteFile:
         d = tmp_path / "full"
         d.mkdir()
         (d / "child.txt").write_text("x", encoding="utf-8")
-        result = await handler.handle("delete_file", {"path": str(d)})
+        result = await handler.handle("delete_file", {"path": str(d), "confirmed": True})
         assert "❌" in result
         assert "非空" in result
         assert d.exists()
 
     async def test_not_found(self, handler, tmp_path):
-        result = await handler.handle("delete_file", {"path": str(tmp_path / "nope.txt")})
+        result = await handler.handle("delete_file", {"path": str(tmp_path / "nope.txt"), "confirmed": True})
         assert "❌" in result
 
     async def test_missing_path(self, handler):

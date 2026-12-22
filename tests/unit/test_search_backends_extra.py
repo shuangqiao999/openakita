@@ -1,6 +1,5 @@
 """补充搜索后端测试: 已下线旧后端的兼容映射与协议验证。"""
 
-from unittest.mock import MagicMock
 
 import pytest
 
@@ -19,11 +18,7 @@ def tmp_storage(tmp_path):
 
 class TestFactoryFallbacks:
     def test_chromadb_maps_to_lancedb(self, tmp_storage):
-        backend = create_search_backend("chromadb", storage=tmp_storage, vector_store=MagicMock())
-        assert backend.backend_type in ("lancedb", "fts5")
-
-    def test_chromadb_no_store_maps(self, tmp_storage):
-        backend = create_search_backend("chromadb", storage=tmp_storage, vector_store=None)
+        backend = create_search_backend("chromadb", storage=tmp_storage)
         assert backend.backend_type in ("lancedb", "fts5")
 
     def test_api_embedding_maps_to_lancedb(self, tmp_storage):

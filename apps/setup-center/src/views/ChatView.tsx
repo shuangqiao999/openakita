@@ -476,7 +476,7 @@ export function ChatView({
   // agent_handoff / delegate_to_agent / delegate_parallel events.  Used by
   // SubAgentCards to render delegation chains as a tree.  We keep it in a
   // ref (not state) because SubAgentTask.parent_agent_id snapshots the value
-  // at the time we apply the next sub_agent_state / agents:sub_state patch.
+  // at the time we apply the next agents:sub_state WS patch.
   const parentAgentMapRef = useRef<Map<string, string>>(new Map());
 
   // Enrich sub-agent tasks with parent_agent_id inferred from the map.
@@ -3018,24 +3018,6 @@ export function ChatView({
               }
               case "death_switch": {
                 setDeathSwitchActive(event.active);
-                break;
-              }
-              case "sub_agent_state": {
-                const agentId = String(event.agent_id || event.agentId || "");
-                if (!agentId) break;
-                updateSubAgents((prev) => {
-                  const exists = prev.find((s) => s.agentId === agentId);
-                  const nextState = {
-                    agentId,
-                    status: (event.status || "running") as typeof prev[number]["status"],
-                    reason: String(event.reason || ""),
-                    startTime: Date.now(),
-                  };
-                  if (exists) {
-                    return prev.map((s) => s.agentId === agentId ? { ...s, ...nextState } : s);
-                  }
-                  return [...prev, nextState];
-                }, undefined);
                 break;
               }
               case "ask_user": {

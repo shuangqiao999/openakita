@@ -159,6 +159,8 @@ async def _fetch_with_redirects(
 
         current_url = urljoin(current_url, location)
         chain.append(current_url)
+        from ...utils.url_safety import is_safe_url
+
         # 跳转后 URL 也需安全检查，防止从公网重定向到内网
         safe, _ = await is_safe_url(current_url)
         if not safe:

@@ -1830,7 +1830,9 @@ class TelegramAdapter(ChannelAdapter):
         logger.debug(f"Sent photo to {chat_id}: {photo_path}")
         return str(sent.message_id)
 
-    async def send_file(self, chat_id: str, file_path: str, caption: str = "") -> str:
+    async def send_file(
+        self, chat_id: str, file_path: str, caption: str = "", reply_to: str | None = None
+    ) -> str:
         """发送文件"""
         if not self._bot:
             raise RuntimeError("Telegram bot not started")
@@ -1850,7 +1852,9 @@ class TelegramAdapter(ChannelAdapter):
         logger.debug(f"Sent file to {chat_id}: {file_path}")
         return str(sent.message_id)
 
-    async def send_voice(self, chat_id: str, voice_path: str, caption: str = "") -> str:
+    async def send_voice(
+        self, chat_id: str, voice_path: str, caption: str = "", reply_to: str | None = None
+    ) -> str:
         """发送语音"""
         if not self._bot:
             raise RuntimeError("Telegram bot not started")

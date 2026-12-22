@@ -6,12 +6,14 @@ the global concurrency limit up or down to prevent rate-limiting while
 maximising throughput.
 
 Usage:
-    ctrl = AdaptiveConcurrencyController()
+    from openakita.core.adaptive_concurrency import get_adaptive_controller
+
+    ctrl = get_adaptive_controller()   # process-wide singleton
     await ctrl.start()
     # ... during operation, feed metrics ...
     ctrl.record_latency(seconds)
     if rate_limited: ctrl.record_rate_limited()
-    # ...controller auto-adjusts ...
+    # ...controller auto-adjusts GlobalLLMRateLimiter...
     await ctrl.stop()
 """
 
@@ -68,6 +70,8 @@ class AdaptiveConcurrencyController:
     # ── lifecycle ────────────────────────────────────────────────
 
     async def start(self) -> None:
+        if self._running:
+            return
         self._running = True
         self._task = asyncio.create_task(self._eval_loop(), name="adaptive_concurrency")
         logger.info(
@@ -179,3 +183,23 @@ class AdaptiveConcurrencyController:
             "error_rate": round(self._error_count / max(self._total_count, 1), 3),
             "samples": len(self._latencies),
         }
+
+
+# ── process-wide singleton ────────────────────────────────────────
+# Metrics fed from Brain (record_latency / record_rate_limited) must reach
+# the SAME instance whose eval loop adjusts GlobalLLMRateLimiter —
+# constructing throwaway instances silently discards every sample.
+
+_controller: AdaptiveConcurrencyController | None = None
+
+
+def get_adaptive_controller() -> AdaptiveConcurrencyController:
+    """Return the process-wide AdaptiveConcurrencyController singleton."""
+    global _controller
+    if _controller is None:
+        from ..config import settings
+
+        _controller = AdaptiveConcurrencyController(
+            initial_concurrency=int(getattr(settings, "llm_max_concurrent", 8) or 8),
+        )
+    return _controller

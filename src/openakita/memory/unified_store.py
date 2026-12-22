@@ -34,7 +34,6 @@ class UnifiedStore:
         db_path: str | Path,
         search_backend: SearchBackend | None = None,
         *,
-        vector_store: Any = None,
         backend_type: str = "lancedb",
         api_provider: str = "",
         api_key: str = "",
@@ -54,7 +53,6 @@ class UnifiedStore:
             self.search = create_search_backend(
                 backend_type,
                 storage=self.db,
-                vector_store=vector_store,
                 api_provider=api_provider,
                 api_key=api_key,
                 api_model=api_model,

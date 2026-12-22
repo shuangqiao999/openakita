@@ -761,8 +761,9 @@ class Brain:
             )
             _elapsed = asyncio.get_event_loop().time() - _start_time
             try:
-                from .adaptive_concurrency import AdaptiveConcurrencyController
-                AdaptiveConcurrencyController().record_latency(_elapsed)
+                from .adaptive_concurrency import get_adaptive_controller
+
+                get_adaptive_controller().record_latency(_elapsed)
             except Exception:
                 pass
             _choices = getattr(response, "choices", None) or []
@@ -787,8 +788,9 @@ class Brain:
             if "429" in _err_msg or "rate" in _err_msg and "limit" in _err_msg:
                 limiter.report_rate_limited()
                 try:
-                    from .adaptive_concurrency import AdaptiveConcurrencyController
-                    AdaptiveConcurrencyController().record_rate_limited()
+                    from .adaptive_concurrency import get_adaptive_controller
+
+                    get_adaptive_controller().record_rate_limited()
                 except Exception:
                     pass
             logger.error(f"[Brain] messages_create_async FAILED: {type(e).__name__}: {e}")
@@ -863,8 +865,9 @@ class Brain:
                 yield event
             _elapsed = asyncio.get_event_loop().time() - _start_time
             try:
-                from .adaptive_concurrency import AdaptiveConcurrencyController
-                AdaptiveConcurrencyController().record_latency(_elapsed)
+                from .adaptive_concurrency import get_adaptive_controller
+
+                get_adaptive_controller().record_latency(_elapsed)
             except Exception:
                 pass
         except Exception as e:
@@ -872,8 +875,9 @@ class Brain:
             if "429" in _err_msg or "rate" in _err_msg and "limit" in _err_msg:
                 limiter.report_rate_limited()
                 try:
-                    from .adaptive_concurrency import AdaptiveConcurrencyController
-                    AdaptiveConcurrencyController().record_rate_limited()
+                    from .adaptive_concurrency import get_adaptive_controller
+
+                    get_adaptive_controller().record_rate_limited()
                 except Exception:
                     pass
             raise

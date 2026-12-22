@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import logging
 import re
 import threading
@@ -85,13 +84,11 @@ class MemoryManager:
         if search_backend == "chromadb":
             logger.warning("[Memory] 'chromadb' backend is retired; using 'lancedb'")
             search_backend = "lancedb"
-        self.vector_store = None  # 兼容旧属性，生产路径不再使用 VectorStore
 
         # v2: Unified Store + Search Backend
         db_path = self.data_dir / "openakita.db"
         self.store = UnifiedStore(
             db_path,
-            vector_store=self.vector_store,
             backend_type=search_backend,
             api_provider=embedding_api_provider,
             api_key=embedding_api_key,
@@ -108,8 +105,7 @@ class MemoryManager:
         self.relational_consolidator = None
         self._relational_pending_nodes = []
 
-        # v1 compat: in-memory cache
-        self.memories_file = self.data_dir / "memories.json"
+        # in-memory cache (SQLite/UnifiedStore is the single source of truth)
         self._memories: dict[str, Memory] = {}
         self._memories_lock = threading.RLock()
 
@@ -174,16 +170,9 @@ class MemoryManager:
         logger.info(f"Created default MEMORY.md at {self.memory_md_path}")
 
     def _load_memories(self) -> None:
-        """Load memories from SQLite (authoritative source) into in-memory cache.
-
-        memories.json is kept as a secondary copy for backward compat,
-        and legacy JSON will be backfilled into SQLite when needed.
-        """
+        """Load memories from SQLite (single source of truth) into in-memory cache."""
         try:
             all_mems = self.store.load_all_memories()
-            migrated = self._backfill_legacy_json_memories(all_mems)
-            if migrated > 0:
-                all_mems = self.store.load_all_memories()
             with self._memories_lock:
                 for mem in all_mems:
                     self._memories[mem.id] = mem
@@ -192,106 +181,6 @@ class MemoryManager:
         except Exception as e:
             logger.warning(f"[Manager] Failed to load from SQLite: {e}")
 
-        # SQLite/UnifiedStore is the single source of truth; no JSON dual-write.
-
-    def _backfill_legacy_json_memories(self, existing_mems: list[Memory]) -> int:
-        """Backfill old memories.json into SQLite when SQLite is incomplete.
-
-        This protects users upgrading from old versions where memories were
-        primarily persisted in JSON.
-        """
-        if not self.memories_file.exists():
-            return 0
-
-        try:
-            raw = json.loads(self.memories_file.read_text(encoding="utf-8"))
-        except Exception as e:
-            logger.warning(f"[Manager] Failed to read legacy memories.json: {e}")
-            return 0
-
-        if not isinstance(raw, list) or not raw:
-            return 0
-
-        existing_ids = {m.id for m in existing_mems if getattr(m, "id", "")}
-        if len(existing_ids) >= len(raw):
-            return 0
-
-        existing_fingerprints = {
-            (
-                (getattr(m, "subject", "") or "").strip().lower(),
-                (getattr(m, "predicate", "") or "").strip().lower(),
-                (getattr(m, "content", "") or "").strip(),
-            )
-            for m in existing_mems
-            if (getattr(m, "content", "") or "").strip()
-        }
-
-        migrated = 0
-        skipped = 0
-        for item in raw:
-            if not isinstance(item, dict):
-                skipped += 1
-                continue
-
-            try:
-                mem = Memory.from_dict(item)
-            except Exception:
-                content = str(item.get("content", "")).strip()
-                if not content:
-                    skipped += 1
-                    continue
-                mem = Memory(
-                    content=content,
-                    type=MemoryType.FACT,
-                    priority=MemoryPriority.SHORT_TERM,
-                    source=str(item.get("source", "legacy_json")),
-                    subject=str(item.get("subject", "")).strip(),
-                    predicate=str(item.get("predicate", "")).strip(),
-                    importance_score=float(item.get("importance_score", 0.5) or 0.5),
-                )
-
-            if not (mem.content or "").strip():
-                skipped += 1
-                continue
-
-            fingerprint = (
-                (mem.subject or "").strip().lower(),
-                (mem.predicate or "").strip().lower(),
-                (mem.content or "").strip(),
-            )
-            if mem.id in existing_ids or fingerprint in existing_fingerprints:
-                skipped += 1
-                continue
-
-            self.store.save_semantic(
-                self._stamp_agent_id(mem),
-                scope="legacy_quarantine",
-                scope_owner="",
-                user_id="legacy",
-                workspace_id=self._current_workspace_id,
-            )
-            existing_ids.add(mem.id)
-            existing_fingerprints.add(fingerprint)
-            migrated += 1
-
-        if migrated:
-            logger.info(
-                f"[Manager] Backfilled {migrated} memories from legacy JSON "
-                f"(skipped={skipped}, sqlite_before={len(existing_mems)}, json_total={len(raw)})"
-            )
-        return migrated
-
-    def _save_memories(self) -> None:
-        """Legacy no-op: UnifiedStore(SQLite) 是唯一持久化真相。
-
-        保留方法名以兼容旧调用方；不再写 memories.json 第二份副本。
-        """
-        return None
-
-    async def _save_memories_async(self) -> None:
-        await asyncio.to_thread(self._save_memories)
-
-    # ==================== Session Management ====================
 
     def start_session(
         self,
@@ -497,7 +386,6 @@ class MemoryManager:
                     cached.superseded_by = memory.id
         with self._memories_lock:
             self._memories[memory.id] = memory
-            self._save_memories()
         return memory.id
 
     def _normalize_scope_for_owner(self, scope: str, source: str = "") -> tuple[str, str, str, str]:
@@ -564,7 +452,6 @@ class MemoryManager:
         if saved_id == memory.id:
             with self._memories_lock:
                 self._memories[memory.id] = memory
-                self._save_memories()
         return saved_id
 
     # 任务流水账识别：包含这些动词或客观操作描述的提取项几乎一定是
@@ -809,6 +696,7 @@ class MemoryManager:
         force_workspace_id: str | None = None,
         force_scope: str | None = None,
         force_scope_owner: str | None = None,
+        source: str = "session_extraction",
     ) -> str | None:
         """Save a v2 extracted item as SemanticMemory, with multi-layer dedup.
 
@@ -923,7 +811,7 @@ class MemoryManager:
             type=mem_type,
             priority=priority,
             content=content,
-            source="session_extraction",
+            source=source,
             subject=subject,
             predicate=predicate,
             importance_score=importance,
@@ -1542,34 +1430,7 @@ class MemoryManager:
             memory.scope = scope
             memory.scope_owner = scope_owner
 
-            if (
-                self.vector_store is not None
-                and self.vector_store.enabled
-                and len(self._memories) > 0
-            ):
-                core_content = self._strip_common_prefix(memory.content)
-                similar = self.vector_store.search(core_content, limit=3)
-                for mid, distance in similar:
-                    if distance < self.DUPLICATE_DISTANCE_THRESHOLD:
-                        existing_mem = self._memories.get(mid)
-                        if existing_mem:
-                            if (
-                                (getattr(existing_mem, "scope", "global") or "global") != scope
-                                or (getattr(existing_mem, "scope_owner", "") or "") != scope_owner
-                                    or (getattr(existing_mem, "user_id", "default") or "default")
-                                    != user_id
-                                    or (
-                                        getattr(existing_mem, "workspace_id", "default")
-                                        or "default"
-                                    )
-                                    != workspace_id
-                            ):
-                                continue
-                            existing_core = self._strip_common_prefix(existing_mem.content)
-                            if core_content != existing_core:
-                                continue
-                            return ""
-            elif len(self._memories) > 0:
+            if len(self._memories) > 0:
                 try:
                     core_content = self._strip_common_prefix(memory.content)
                     fts_hits = self.store.search_semantic(
@@ -1588,17 +1449,6 @@ class MemoryManager:
                     pass
 
             self._memories[memory.id] = memory
-            self._save_memories()
-
-            if self.vector_store is not None:
-                self.vector_store.add_memory(
-                    memory_id=memory.id,
-                    content=memory.content,
-                    memory_type=memory.type.value,
-                    priority=memory.priority.value,
-                    importance=memory.importance_score,
-                    tags=memory.tags,
-                )
 
         # v2: set TTL then save to SQLite + FTS
         _apply_retention(memory)
@@ -1730,9 +1580,6 @@ class MemoryManager:
         with self._memories_lock:
             if memory_id in self._memories:
                 del self._memories[memory_id]
-                self._save_memories()
-                if self.vector_store is not None:
-                    self.vector_store.delete_memory(memory_id)
                 self.store.delete_semantic(memory_id)
                 return True
             return False
@@ -1892,7 +1739,6 @@ class MemoryManager:
                 self._memories.clear()
                 for m in all_mems:
                     self._memories[m.id] = m
-            self._save_memories()
             logger.debug(f"[Manager] Synced {len(all_mems)} memories: SQLite → cache → JSON")
         except Exception as e:
             logger.warning(f"[Manager] SQLite→JSON sync failed: {e}")
@@ -1912,11 +1758,8 @@ class MemoryManager:
                 with contextlib.suppress(KeyError):
                     del self._memories[memory_id]
         if expired:
-            self._save_memories()
             for memory_id in expired:
                 with contextlib.suppress(Exception):
-                    if self.vector_store is not None:
-                        self.vector_store.delete_memory(memory_id)
                     self.store.delete_semantic(memory_id)
             logger.info(f"Cleaned up {len(expired)} expired memories")
         return len(expired)

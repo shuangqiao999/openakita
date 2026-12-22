@@ -315,12 +315,56 @@ warn_return_any = false
 warn_unused_ignores = true
 no_implicit_optional = true
 ignore_errors = false
-disable_error_code = [
-    "attr-defined",
-    "call-arg",
-    "no-any-return",
-    "union-attr",
+# 收紧记录 (2026-12):
+# - call-arg / no-any-return / name-defined 已清零，不再全局禁用。
+#   期间修复: 4 个文件的缺失导入 (shell/sms/payment/mail 的真实 NameError)、
+#   gateway hook 循环变量名遮蔽、9 处适配器 send_file/send_voice 缺少
+#   reply_to 参数导致的媒体发送 TypeError 降级。
+# - attr-defined / union-attr 采用【反向棘轮】: 全局启用，仅对下方存量
+#   脏包按模块禁用 (mypy 语义: 模块级无法重新启用全局禁用的错误码，
+#   因此把禁用列表放在脏包一侧)。新模块/新文件默认受严格检查。
+
+# 反向棘轮脏包登记表 (attr-defined ≈202 / union-attr ≈529 处存量，
+# 集中在 memory/channels/core/tools)。某包清零后应将其从本列表移除，
+# 转为严格检查。
+[[tool.mypy.overrides]]
+module = [
+    "openakita.agents",
+    "openakita.agents.*",
+    "openakita.api",
+    "openakita.api.*",
+    "openakita.channels",
+    "openakita.channels.*",
+    "openakita.core",
+    "openakita.core.*",
+    "openakita.evolution",
+    "openakita.evolution.*",
+    "openakita.integrations",
+    "openakita.integrations.*",
+    "openakita.knowledge",
+    "openakita.knowledge.*",
+    "openakita.llm",
+    "openakita.llm.*",
+    "openakita.memory",
+    "openakita.memory.*",
+    "openakita.orgs",
+    "openakita.orgs.*",
+    "openakita.plugins",
+    "openakita.plugins.*",
+    "openakita.prompt",
+    "openakita.prompt.*",
+    "openakita.scheduler",
+    "openakita.scheduler.*",
+    "openakita.sessions",
+    "openakita.sessions.*",
+    "openakita.skills",
+    "openakita.skills.*",
+    "openakita.storage",
+    "openakita.storage.*",
+    "openakita.tools",
+    "openakita.tools.*",
 ]
+disable_error_code = ["attr-defined", "union-attr"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -118,6 +118,16 @@ class ToolSkipped(Exception):
         super().__init__(reason)
 
 
+def format_tool_skip_message(reason: str) -> str:
+    """Canonical user-facing skip result text.
+
+    Single source of truth shared by execute_batch (run path) and the
+    reason_stream ACT phase (stream path) so both surfaces emit the
+    identical marker.
+    """
+    return f"[用户跳过了此步骤: {reason}]"
+
+
 # ========== 通用截断守卫常量 ==========
 DEFAULT_TOOL_RESULT_MAX_CHARS = 32000
 MAX_TOOL_RESULT_CHARS = DEFAULT_TOOL_RESULT_MAX_CHARS  # backward-compatible export
@@ -484,7 +494,7 @@ class ToolExecutor:
         except (TypeError, ValueError):
             user_val = 0
 
-        return user_val if user_val > 0 else default
+        return user_val if user_val > 0 else 0
 
     async def _execute_with_cancel(
         self,
@@ -918,6 +928,78 @@ class ToolExecutor:
             self._tool_result_cache[_cache_key] = (time.monotonic(), result)
         return result
 
+    # ==================== 共享 ACT 原语 ====================
+    # 以下三个原语被 run() 路径 (execute_batch) 与 reason_stream() 内联
+    # ACT 循环共同使用，避免两套实现各自漂移（ACT 统一重构 P2-6）。
+
+    _DELIVERY_RECEIPT_TOOLS: frozenset[str] = frozenset(
+        {
+            "deliver_artifacts",
+            "org_submit_deliverable",
+            "org_accept_deliverable",
+        }
+    )
+
+    @classmethod
+    def capture_delivery_receipts(cls, tool_name: str, result_text: str) -> list | None:
+        """从交付类工具的返回结果中解析 receipts 列表。
+
+        deliver_artifacts 直接交付；org_submit_deliverable 是子节点向上级
+        提交附件；org_accept_deliverable 是父节点验收下级已带文件的交付物。
+        三者都算 TaskVerify 眼里的有效交付证据。
+
+        handler 可能在 JSON 后追加 "[执行日志]" 警告文本，需先剥离再解析。
+        解析失败或非交付工具时返回 None。
+        """
+        if tool_name not in cls._DELIVERY_RECEIPT_TOOLS or not result_text:
+            return None
+        try:
+            json_str = result_text
+            log_marker = "\n\n[执行日志]"
+            if log_marker in json_str:
+                json_str = json_str[: json_str.index(log_marker)]
+            parsed = json.loads(json_str)
+            receipts = parsed.get("receipts") if isinstance(parsed, dict) else None
+            if isinstance(receipts, list) and receipts:
+                return receipts
+        except Exception:
+            pass
+        return None
+
+    @staticmethod
+    def detect_result_failure(tool_input: Any, result_text: str) -> bool:
+        """统一的工具结果失败检测（结构化信号，run/stream 两路径共用）。
+
+        判定为失败的信号（与历史 execute_batch 内联逻辑一致，另补
+        "Tool error:" 前缀以覆盖流式路径的异常捕获格式）：
+        - tool_input 含 PARSE_ERROR_KEY（参数被 API 截断）
+        - 结果以 "Tool error:" 开头（流式路径异常捕获）
+        - 结果以 "⚠️ 工具执行被中断:" 开头（取消/超时竞速）
+        - 结果（lstrip 后）以 "❌" 开头（handler 错误字符串）
+        - 结果（lstrip 后）为 JSON 且 error == True（ToolError 序列化）
+        """
+        if not isinstance(result_text, str) or not result_text:
+            return False
+
+        from ..llm.converters.tools import PARSE_ERROR_KEY
+
+        if isinstance(tool_input, dict) and PARSE_ERROR_KEY in tool_input:
+            return True
+        if result_text.startswith("Tool error:"):
+            return True
+        if result_text.startswith("⚠️ 工具执行被中断:"):
+            return True
+        if result_text.lstrip().startswith("❌"):
+            return True
+        if result_text.lstrip().startswith("{"):
+            try:
+                payload, _ = json.JSONDecoder().raw_decode(result_text.lstrip())
+                if isinstance(payload, dict) and payload.get("error") is True:
+                    return True
+            except Exception:
+                pass
+        return False
+
     async def execute_batch(
         self,
         tool_calls: list[dict],
@@ -1143,26 +1225,9 @@ class ToolExecutor:
                 result_content = result if result is not None else "操作已完成"
                 result_str = str(result_content)
 
-                # execute_tool 内部捕获所有异常并返回字符串，不会抛到这里。
-                # 对于 PARSE_ERROR_KEY（参数截断）路径，需要在此修正 success
-                # 标志，使 tool_result 的 is_error 正确传播到 reasoning_engine。
-                from ..llm.converters.tools import PARSE_ERROR_KEY
-
-                if isinstance(tool_input, dict) and PARSE_ERROR_KEY in tool_input:
-                    success = False
-
-                if isinstance(result_str, str) and result_str.startswith("⚠️ 工具执行被中断:"):
-                    success = False
-                if isinstance(result_str, str) and result_str.lstrip().startswith("❌"):
-                    success = False
-
-                if success and isinstance(result_str, str) and result_str.lstrip().startswith("{"):
-                    try:
-                        payload, _ = json.JSONDecoder().raw_decode(result_str.lstrip())
-                        if isinstance(payload, dict) and payload.get("error") is True:
-                            success = False
-                    except Exception:
-                        pass
+                # 统一失败检测（共享原语 detect_result_failure，与流式
+                # ACT 阶段使用同一套结构化信号）
+                success = not self.detect_result_failure(tool_input, result_str)
 
                 # 终端输出工具返回结果（便于调试与观察）
                 _preview = (
@@ -1173,39 +1238,15 @@ class ToolExecutor:
                 except (UnicodeEncodeError, OSError):
                     logger.info(f"[Tool] {tool_name} → (result logged, {len(result_str)} chars)")
 
-                # 捕获交付回执：deliver_artifacts 直接交付；
-                # org_submit_deliverable 是子节点向上级提交附件；
-                # org_accept_deliverable 是父节点验收下级已带文件的交付物。
-                # 三者都算 TaskVerify 眼里的有效交付证据。
-                if (
-                    capture_delivery_receipts
-                    and tool_name in (
-                        "deliver_artifacts",
-                        "org_submit_deliverable",
-                        "org_accept_deliverable",
-                    )
-                    and result_str
-                ):
-                    try:
-                        import json as _json
-
-                        # execute_one 可能在 JSON 后追加 "[执行日志]" 警告文本，
-                        # 需要先剥离才能正确解析 JSON
-                        json_str = result_str
-                        log_marker = "\n\n[执行日志]"
-                        if log_marker in json_str:
-                            json_str = json_str[: json_str.index(log_marker)]
-
-                        parsed = _json.loads(json_str)
-                        rs = parsed.get("receipts") if isinstance(parsed, dict) else None
-                        if isinstance(rs, list) and rs:
-                            receipts = rs
-                    except Exception:
-                        pass
+                # 捕获交付回执（共享原语 capture_delivery_receipts）
+                if capture_delivery_receipts:
+                    _receipts = self.capture_delivery_receipts(tool_name, result_str)
+                    if _receipts:
+                        receipts = _receipts
 
             except ToolSkipped as e:
                 skip_reason = e.reason or "用户请求跳过"
-                result_str = f"[用户跳过了此步骤: {skip_reason}]"
+                result_str = format_tool_skip_message(skip_reason)
                 logger.info(f"[SkipStep] Tool {tool_name} skipped: {skip_reason}")
                 if use_parallel_safe_monitor and task_monitor:
                     task_monitor.record_tool_call(

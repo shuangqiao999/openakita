@@ -1629,7 +1629,7 @@ class LLMClient:
         - AuthenticationError
         - 非瞬时性错误（结构性、内容级等）
         """
-        from .retry import should_retry as _legacy_should_retry
+        from .retry import is_retryable_error
 
         _413_retried = False
         _token_range_retried = False
@@ -1678,12 +1678,8 @@ class LLMClient:
                     )
                     continue
 
-                # 判定是否可重试（优先 status_code，回退字符串匹配）
-                if sc is not None:
-                    is_retryable = sc in (429, 529, 503)
-                else:
-                    is_retryable = _legacy_should_retry(e, attempt, max_attempts)
-
+                # 统一重试判定（结构化 status_code 优先，字符串匹配兜底）
+                is_retryable = is_retryable_error(e, attempt, max_attempts)
                 if is_retryable and attempt < max_attempts:
                     delay = self._get_retry_delay(attempt, e)
                     logger.info(

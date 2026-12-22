@@ -597,7 +597,7 @@ def all_failed_response(kind: str) -> str:
         {
             "success": False,
             "message": (
-                f"所有{label}搜索引擎暂时无法返回结果。"
+                f"所有{label}搜索引擎均无法返回结果。"
                 "请不要再发起搜索，改用你已有的知识直接回答用户问题。"
             ),
             "results": [],

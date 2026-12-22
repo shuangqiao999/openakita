@@ -54,14 +54,16 @@ Test paths: `tests/` (configured in `pyproject.toml`).
 
 - **Linter**: Ruff (line-length=100, target py311)
 - **Rules**: E, F, I, N, W, UP, B, C4, SIM (see `pyproject.toml [tool.ruff.lint]` for ignores)
-- **Type checking**: mypy (lenient mode — `ignore_errors = true` for now)
+- **Type checking**: mypy — 反向棘轮模式:`attr-defined`/`union-attr` 全局启用,仅对 `pyproject.toml [[tool.mypy.overrides]]` 登记的存量脏包按模块禁用;新模块/新文件默认严格。其余错误码(含 `call-arg`/`no-any-return`/`name-defined`)全局启用
 - **Formatting**: Ruff formatter
 
 ```bash
 ruff check src/             # lint
 ruff format src/            # format
-mypy src/openakita/         # type check (best-effort)
+mypy src/openakita/         # type check (脏包基线 ~548 errors;新代码必须零错误)
 ```
+
+mypy 棘轮维护规则:某个脏包错误清零后,应将其从 overrides 的 module 列表移除,转为严格检查。
 
 ## Project Structure
 

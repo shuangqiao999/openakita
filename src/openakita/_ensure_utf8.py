@@ -60,7 +60,9 @@ if sys.platform == "win32":
 
     try:
         _wv = sys.getwindowsversion()
-        _platform._uname_cache = _platform.uname_result(
+        # platform._uname_cache 是 CPython 运行时真实存在的私有缓存，
+        # typeshed 未导出，故定向忽略 attr-defined。
+        _platform._uname_cache = _platform.uname_result(  # type: ignore[attr-defined]
             "Windows",
             os.environ.get("COMPUTERNAME", ""),
             str(_wv.major),
