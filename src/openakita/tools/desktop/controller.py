@@ -335,7 +335,7 @@ class DesktopController:
     async def _resolve_click_target(
         self,
         target: str | tuple[int, int] | UIElement,
-        method: FindMethod,
+        method: str | FindMethod,
     ) -> tuple[int | None, int | None]:
         """解析点击目标为坐标"""
         if isinstance(target, tuple) and len(target) == 2:

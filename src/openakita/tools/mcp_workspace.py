@@ -13,6 +13,7 @@ import logging
 import re
 import shutil
 from pathlib import Path
+from typing import Any
 
 from .mcp import MCPClient, MCPServerConfig
 from .mcp_catalog import MCPCatalog
@@ -199,7 +200,7 @@ async def add_server_to_workspace(
         )
     )
 
-    connect_result = None
+    connect_result: dict[str, Any] | None = None
     result = await client.connect(name)
     if result.success:
         synced = sync_tools_after_connect(name, client, catalog)

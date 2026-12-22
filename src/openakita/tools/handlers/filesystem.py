@@ -672,10 +672,10 @@ class FilesystemHandler:
 
         content = await self.agent.file_tool.read(path)
 
-        cache_key = (resolved_path, offset, limit)
-        cached = self._read_file_cache.get(cache_key)
-        if cached is not None:
-            return "♻️ 复用本轮 read_file 缓存结果：\n" + cached
+        content_key = (resolved_path, offset, limit)
+        cached_content = self._read_file_cache.get(content_key)
+        if cached_content is not None:
+            return "♻️ 复用本轮 read_file 缓存结果：\n" + cached_content
 
         lines = content.split("\n")
         total_lines = len(lines)
@@ -683,7 +683,7 @@ class FilesystemHandler:
         # 如果文件在 limit 范围内且从头读取，直接返回全部
         if total_lines <= limit and offset <= 1:
             result = f"文件内容 ({total_lines} 行):\n{content}"
-            self._remember_read_file_cache(cache_key, result)
+            self._remember_read_file_cache(content_key, result)
             self._set_ttl_cache(cache_key, result)
             return result
 
@@ -711,7 +711,7 @@ class FilesystemHandler:
                 f"查看后续内容。"
             )
 
-        self._remember_read_file_cache(cache_key, result)
+        self._remember_read_file_cache(content_key, result)
         self._set_ttl_cache(cache_key, result)
         return result
 

@@ -1070,14 +1070,14 @@ class ConfigHandler:
                         if found > 0:
                             return found
                 for item in value.values():
-                    found = walk(item)
-                    if found:
-                        return found
+                    sub_found = walk(item)
+                    if sub_found:
+                        return sub_found
             elif isinstance(value, list):
                 for item in value:
-                    found = walk(item)
-                    if found:
-                        return found
+                    sub_found = walk(item)
+                    if sub_found:
+                        return sub_found
             return None
 
         for item in ordered:
@@ -1375,7 +1375,7 @@ class ConfigHandler:
     # extensions: 外部扩展模块管理
     # ------------------------------------------------------------------
 
-    _EXTENSIONS = [
+    _EXTENSIONS: list[dict[str, Any]] = [
         {
             "id": "opencli",
             "name": "OpenCLI",

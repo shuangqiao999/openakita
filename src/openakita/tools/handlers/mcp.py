@@ -163,8 +163,8 @@ class MCPHandler:
             else:
                 catalog_tools = self.agent.mcp_catalog.list_tools(server_id)
                 if catalog_tools:
-                    for t in catalog_tools:
-                        output += f"- **{t.name}**: {t.description}\n"
+                    for ct in catalog_tools:
+                        output += f"- **{ct.name}**: {ct.description}\n"
                 else:
                     output += "- *(未连接，使用 `connect_mcp_server` 连接后发现工具)*\n"
             output += "\n"

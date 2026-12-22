@@ -345,7 +345,7 @@ but with full schema you'll fill arguments more reliably.
         if not tools:
             return None
 
-        deferred = getattr(self, "_deferred_tools", set())
+        deferred: set[str] = getattr(self, "_deferred_tools", set())
         promoted: list[tuple[str, dict]] = []
         deferred_tools: list[tuple[str, dict]] = []
 
@@ -574,7 +574,7 @@ but with full schema you'll fill arguments more reliably.
         if not tool:
             return self._format_tool_not_found(tool_name)
 
-        deferred = getattr(self, "_deferred_tools", set())
+        deferred: set[str] = getattr(self, "_deferred_tools", set())
         is_deferred = tool_name in deferred
 
         output = f"# Tool: {tool['name']}\n\n"

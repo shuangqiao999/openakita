@@ -195,6 +195,7 @@ class LSPHandler:
             return "lsp requires 'operation' parameter."
 
         # workspaceSymbol doesn't need a file
+        fp: Path | None
         if operation != "workspaceSymbol":
             if not file_path:
                 return "lsp requires 'filePath' parameter for this operation."

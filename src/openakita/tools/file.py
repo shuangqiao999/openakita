@@ -338,7 +338,7 @@ class FileTool:
             from ..core.feature_flags import is_enabled as _ff_enabled
         except Exception:
 
-            def _ff_enabled(_name: str) -> bool:
+            def _ff_enabled(name: str) -> bool:
                 return True
 
         if _ff_enabled("grep_safety_v1"):

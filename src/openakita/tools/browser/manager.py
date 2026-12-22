@@ -381,12 +381,12 @@ class BrowserManager:
                 )
                 return '"chrome.exe"' in result.stdout.lower()
             else:
-                result = subprocess.run(
+                proc = subprocess.run(
                     ["pgrep", "-x", "chrome"],
                     capture_output=True,
                     timeout=5,
                 )
-                return result.returncode == 0
+                return proc.returncode == 0
         except Exception:
             return False
 
@@ -589,7 +589,7 @@ class BrowserManager:
             logger.error(f"Failed to get browser status: {e}")
             return {"is_open": True, "state": self.state.value, "error": str(e)}
 
-    async def create_isolated_context(self) -> BrowserManager:
+    async def create_isolated_context(self) -> BrowserManager | _IsolatedBrowserContext:
         """Create a lightweight isolated browser context for parallel sub-agents.
 
         Returns a new BrowserManager-like wrapper that has its own BrowserContext

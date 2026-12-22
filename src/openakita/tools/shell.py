@@ -587,7 +587,10 @@ class ShellTool:
                 from openakita.runtime_envs import ensure_execution_env
 
                 ensured = ensure_execution_env(spec)
-                cmd = [str(ensured.python_path), *get_pip_install_args(packages)]
+                cmd: list[str] | None = [
+                    str(ensured.python_path),
+                    *get_pip_install_args(packages),
+                ]
             except Exception as exc:
                 return CommandResult(returncode=-1, stdout="", stderr=str(exc))
         else:

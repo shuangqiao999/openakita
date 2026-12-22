@@ -87,7 +87,7 @@ def _normalize_plan_steps(steps: Any) -> Any:
     normalized_steps: list[dict[str, Any]] = []
     for idx, step in enumerate(steps, start=1):
         if isinstance(step, str):
-            content = step.strip()
+            content: str | None = step.strip()
             if content:
                 normalized_steps.append({"id": f"step_{idx}", "content": content})
             continue

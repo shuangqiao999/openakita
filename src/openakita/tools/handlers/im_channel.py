@@ -76,7 +76,7 @@ class IMChannelHandler:
     @staticmethod
     def _normalize_artifact_item(item: Any) -> dict | None:
         if isinstance(item, str):
-            path = item.strip()
+            path: str | None = item.strip()
             return {"type": "file", "path": path} if path else None
         if not isinstance(item, dict):
             return None
@@ -658,6 +658,17 @@ class IMChannelHandler:
                 ensure_ascii=False,
             )
 
+        if not chat_id or not channel:
+            return json.dumps(
+                {
+                    "ok": False,
+                    "error": "missing_chat_context",
+                    "error_code": "missing_context",
+                    "receipts": [],
+                },
+                ensure_ascii=False,
+            )
+
         artifacts = self._normalize_artifacts(params.get("artifacts"))
         receipts = []
 
@@ -1091,6 +1102,8 @@ class IMChannelHandler:
         adapter, chat_id, channel, _, _ = self._get_adapter_and_chat_id()
         if not adapter:
             return "❌ 当前不在 IM 会话中"
+        if not chat_id:
+            return "❌ 当前不在 IM 会话中"
 
         from ...channels.base import ChannelAdapter
 
@@ -1098,7 +1111,7 @@ class IMChannelHandler:
             if tool_name == "get_chat_info":
                 if type(adapter).get_chat_info is ChannelAdapter.get_chat_info:
                     return f"⚠️ 当前平台 ({channel}) 暂不支持获取聊天信息"
-                result = await adapter.get_chat_info(chat_id)
+                result: dict | list[dict] | None = await adapter.get_chat_info(chat_id)
                 if not result:
                     return "未能获取聊天信息（可能缺少相应权限）"
                 return json.dumps(result, ensure_ascii=False, indent=2)

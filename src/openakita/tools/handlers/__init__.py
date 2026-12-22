@@ -176,7 +176,7 @@ class SystemHandlerRegistry:
         # 执行处理器（支持同步和异步）
         import asyncio
 
-        result = handler(tool_name, params)
+        result: Any = handler(tool_name, params)
 
         if asyncio.iscoroutine(result):
             result = await result

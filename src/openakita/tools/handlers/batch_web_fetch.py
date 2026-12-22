@@ -312,7 +312,7 @@ class BatchWebFetchHandler:
 
         sem = asyncio.Semaphore(max_concurrent)
 
-        async def fetch_one(url: str) -> str:
+        async def fetch_one(url: str) -> dict:
             async with sem:
                 return await self._fetch_single(
                     url, timeout, max_retries, retry_delay, cb_threshold

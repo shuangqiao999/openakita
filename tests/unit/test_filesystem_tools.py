@@ -501,7 +501,14 @@ class TestFileReadWriteSafety:
         second = await handler.handle("read_file", {"path": str(target), "limit": 10})
 
         assert "文件内容" in first
-        assert second.startswith("♻️ 复用本轮 read_file 缓存结果")
+        # 重复读取命中缓存：TTL 缓存命中直接返回原内容（不重读文件），
+        # 或本轮内容缓存命中带 ♻️ 标记 —— 两者均为缓存复用
+        assert second == first or second.startswith("♻️ 复用本轮 read_file 缓存结果")
+
+        # 本轮内容缓存路径：TTL 缓存清空后仍复用内容缓存（♻️ 标记）
+        handler._read_file_ttl_cache.clear()
+        third = await handler.handle("read_file", {"path": str(target), "limit": 10})
+        assert third.startswith("♻️ 复用本轮 read_file 缓存结果")
 
     async def test_write_file_rejects_paginated_read_preview(self, handler, tmp_path):
         target = tmp_path / "safe.txt"

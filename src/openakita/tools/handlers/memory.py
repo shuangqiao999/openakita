@@ -1337,7 +1337,7 @@ class MemoryHandler:
             parts.append(f"- 通道: {getattr(session, 'channel', 'unknown')}")
             msg_count = len(ctx.messages) if ctx and hasattr(ctx, "messages") else 0
             parts.append(f"- 消息数: {msg_count}")
-            effective_model = {}
+            effective_model: dict[str, Any] = {}
             try:
                 effective_model = session.get_metadata("effective_model") or {}
             except Exception:

@@ -638,7 +638,7 @@ class UIAClient:
             应用程序主窗口
         """
         try:
-            connect_args = {}
+            connect_args: dict[str, int | str] = {}
             if process:
                 connect_args["process"] = process
             if handle:

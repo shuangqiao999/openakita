@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from ...core.agent import Agent
+    from ...utils.worktree import WorktreeInfo
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +22,7 @@ class WorktreeHandler:
 
     def __init__(self, agent: "Agent"):
         self.agent = agent
-        self._active_worktree = None
+        self._active_worktree: WorktreeInfo | None = None
         self._original_cwd: str | None = None
 
     async def handle(self, tool_name: str, params: dict[str, Any]) -> str:

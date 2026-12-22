@@ -78,7 +78,7 @@ class UIAInspector:
             元素及其子元素的树结构
         """
         # 基本信息
-        node = {
+        node: dict[str, Any] = {
             "name": element.name,
             "control_type": element.control_type,
             "automation_id": element.automation_id,
@@ -137,7 +137,7 @@ class UIAInspector:
             if root is None:
                 return "No active window found"
 
-        lines = []
+        lines: list[str] = []
         self._print_tree_recursive(root, depth, include_invisible, indent, lines, 0)
         return "\n".join(lines)
 
@@ -209,7 +209,7 @@ class UIAInspector:
             if root is None:
                 return []
 
-        results = []
+        results: list[UIAElementWrapper] = []
         self._search_by_text(root, text, exact_match, results)
         return results
 
@@ -276,7 +276,7 @@ class UIAInspector:
             if root is None:
                 return []
 
-        results = []
+        results: list[UIAElementWrapper] = []
         self._find_by_types(root, clickable_types, results)
         return results
 
@@ -300,7 +300,7 @@ class UIAInspector:
             if root is None:
                 return []
 
-        results = []
+        results: list[UIAElementWrapper] = []
         self._find_by_types(root, input_types, results)
         return results
 

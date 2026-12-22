@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-DYNAMIC_AGENT_POLICIES = {
+DYNAMIC_AGENT_POLICIES: dict[str, Any] = {
     "max_agents_per_session": 5,
     "max_delegation_depth": 5,
     "forbidden_tools": {"create_agent"},

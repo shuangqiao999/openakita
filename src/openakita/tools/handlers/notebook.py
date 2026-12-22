@@ -92,7 +92,7 @@ class NotebookHandler:
 
         source_lines = self._text_to_notebook_source(content)
 
-        new_cell = {
+        new_cell: dict[str, Any] = {
             "cell_type": cell_type,
             "metadata": {},
             "source": source_lines,

@@ -448,10 +448,10 @@ class SkillsHandler:
                 python_executable = str(spec.python_path)
                 base_env = script_env if script_env is not None else os.environ.copy()
                 script_env = apply_execution_environment(base_env, spec)
-            elif getattr(self.agent, "_execution_env_spec", None) is not None:
+            elif (agent_spec := getattr(self.agent, "_execution_env_spec", None)) is not None:
                 from ...runtime_envs import apply_execution_environment, ensure_execution_env
 
-                spec = ensure_execution_env(self.agent._execution_env_spec)
+                spec = ensure_execution_env(agent_spec)
                 env_scope = "agent"
                 deps_hash = spec.deps_hash
                 python_executable = str(spec.python_path)

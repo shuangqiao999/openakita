@@ -336,8 +336,8 @@ def infer_category(tool_name: str) -> str | None:
 def build_description(
     what: str,
     triggers: list[str],
-    warnings: list[str] = None,
-    prerequisites: list[str] = None,
+    warnings: list[str] | None = None,
+    prerequisites: list[str] | None = None,
 ) -> str:
     """
     构建标准格式的工具描述
@@ -373,10 +373,10 @@ def build_description(
 
 def build_detail(
     summary: str,
-    scenarios: list[str] = None,
-    params_desc: dict[str, str] = None,
-    notes: list[str] = None,
-    workflow_steps: list[str] = None,
+    scenarios: list[str] | None = None,
+    params_desc: dict[str, str] | None = None,
+    notes: list[str] | None = None,
+    workflow_steps: list[str] | None = None,
 ) -> str:
     """
     构建标准格式的详细说明
@@ -487,10 +487,10 @@ class ToolBuilder:
         description: str,
         required: bool = False,
         default: Any = None,
-        enum: list = None,
+        enum: list | None = None,
     ) -> "ToolBuilder":
         """添加参数定义"""
-        param_def = {
+        param_def: dict[str, Any] = {
             "type": type_,
             "description": description,
         }
@@ -508,7 +508,7 @@ class ToolBuilder:
         self,
         scenario: str,
         params: dict,
-        expected: str = None,
+        expected: str | None = None,
     ) -> "ToolBuilder":
         """添加使用示例"""
         example = {"scenario": scenario, "params": params}
@@ -532,7 +532,7 @@ class ToolBuilder:
             prerequisites=self._prerequisites,
         )
 
-        tool = {
+        tool: dict[str, Any] = {
             "name": self.name,
             "description": description,
             "input_schema": {
