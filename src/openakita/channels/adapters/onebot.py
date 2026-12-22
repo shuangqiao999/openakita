@@ -31,7 +31,7 @@ from ..types import (
 
 logger = logging.getLogger(__name__)
 
-websockets = None
+websockets: Any = None
 
 
 def _import_websockets():
@@ -115,7 +115,7 @@ class OneBotAdapter(ChannelAdapter):
         self.media_dir = Path(media_dir) if media_dir else Path("data/media/onebot")
         self.media_dir.mkdir(parents=True, exist_ok=True)
 
-        self._ws: Any | None = None
+        self._ws: Any = None
         self._api_callbacks: dict[str, asyncio.Future] = {}
         self._receive_task: asyncio.Task | None = None
         self._server: Any | None = None  # reverse 模式的 websockets Server

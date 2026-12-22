@@ -34,8 +34,8 @@ from ..types import (
 logger = logging.getLogger(__name__)
 
 # 延迟导入 telegram 库
-telegram = None
-Application = None
+telegram: Any = None
+Application: Any = None
 Update = None
 ContextTypes = None
 
@@ -326,8 +326,8 @@ class TelegramAdapter(ChannelAdapter):
         # 代理设置（仅从配置或环境变量获取，不自动检测系统代理）
         self.proxy = _get_proxy(proxy)
 
-        self._app: Any | None = None
-        self._bot: Any | None = None
+        self._app: Any = None
+        self._bot: Any = None
         self._watchdog_task: asyncio.Task | None = None
 
         # 配对管理

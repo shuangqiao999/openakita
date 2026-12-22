@@ -192,6 +192,9 @@ class ModelCommandHandler:
 
     def _format_model_status(self) -> str:
         """格式化模型状态信息"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         models = self._brain.list_available_models()
         override = self._brain.get_override_status()
 
@@ -214,6 +217,9 @@ class ModelCommandHandler:
 
     def _start_switch_session(self, session_key: str, model_name: str = "") -> str:
         """开始切换会话"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         models = self._brain.list_available_models()
 
         # 如果指定了模型名，跳到确认步骤
@@ -274,6 +280,9 @@ class ModelCommandHandler:
 
     def _start_priority_session(self, session_key: str) -> str:
         """开始优先级调整会话"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         models = self._brain.list_available_models()
 
         self._switch_sessions[session_key] = ModelSwitchSession(
@@ -294,6 +303,9 @@ class ModelCommandHandler:
 
     def _start_restore_session(self, session_key: str) -> str:
         """开始恢复默认会话"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         override = self._brain.get_override_status()
 
         if not override:
@@ -321,6 +333,9 @@ class ModelCommandHandler:
 
     def _handle_switch_input(self, session_key: str, session: ModelSwitchSession, text: str) -> str:
         """处理切换会话的输入"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         text = text.strip()
 
         if session.step == "select":
@@ -374,6 +389,9 @@ class ModelCommandHandler:
         self, session_key: str, session: ModelSwitchSession, text: str
     ) -> str:
         """处理优先级调整的输入"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         text = text.strip()
 
         if session.step == "select":
@@ -425,6 +443,9 @@ class ModelCommandHandler:
         self, session_key: str, session: ModelSwitchSession, text: str
     ) -> str:
         """处理恢复默认的输入"""
+        if not self._brain:
+            return "❌ 模型管理功能未初始化"
+
         if text.lower() == "yes":
             success, msg = self._brain.restore_default_model(conversation_id=session_key)
             del self._switch_sessions[session_key]

@@ -1576,7 +1576,7 @@ class WeWorkWsAdapter(ChannelAdapter):
                 ratio = MSG_ITEM_IMAGE_MAX_WIDTH / img.width
                 img = img.resize(
                     (MSG_ITEM_IMAGE_MAX_WIDTH, int(img.height * ratio)),
-                    Image.LANCZOS,
+                    Image.Resampling.LANCZOS,
                 )
             quality = 85
             for _ in range(5):

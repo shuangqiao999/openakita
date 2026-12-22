@@ -430,7 +430,7 @@ class WeWorkBotAdapter(ChannelAdapter):
         self.media_dir = Path(media_dir) if media_dir else Path("data/media/wework")
         self.media_dir.mkdir(parents=True, exist_ok=True)
 
-        self._http_client: Any | None = None
+        self._http_client: Any = None
         self._crypt: BotMsgCrypt | None = None
 
         # HTTP 回调服务器
@@ -612,6 +612,9 @@ class WeWorkBotAdapter(ChannelAdapter):
         - Agent 已完成 → finish=true, content=最终文本, msg_item=图片列表
         - 未知 stream_id → finish=true 终止（防止残留 stream 卡住）
         """
+        if not self._crypt:
+            return aiohttp.web.Response(text="Encryption not configured", status=500)
+
         stream_data = msg_data.get("stream", {})
         stream_id = stream_data.get("id", "")
 
@@ -741,6 +744,9 @@ class WeWorkBotAdapter(ChannelAdapter):
         5. Agent 回复时通过 stream session 传递内容
         6. 企业微信的 stream 刷新回调会读取 session 内容
         """
+        if not self._crypt:
+            return aiohttp.web.Response(text="Encryption not configured", status=500)
+
         msg_type = msg_data.get("msgtype", "")
         msgid = msg_data.get("msgid", "")
         chatid = msg_data.get("chatid", "")  # 群聊才有

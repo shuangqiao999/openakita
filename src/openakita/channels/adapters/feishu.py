@@ -69,7 +69,7 @@ def _feishu_ws_loop_exception_handler(loop: asyncio.AbstractEventLoop, context: 
 
 
 # 延迟导入
-lark_oapi = None
+lark_oapi: Any = None
 
 
 def _import_lark():
@@ -217,7 +217,7 @@ class FeishuAdapter(ChannelAdapter):
         self.media_dir = Path(media_dir) if media_dir else Path("data/media/feishu")
         self.media_dir.mkdir(parents=True, exist_ok=True)
 
-        self._client: Any | None = None
+        self._client: Any = None
         self._ws_client: Any | None = None
         self._event_dispatcher: Any | None = None
         self._main_loop: asyncio.AbstractEventLoop | None = None
@@ -709,6 +709,8 @@ class FeishuAdapter(ChannelAdapter):
 
             try:
                 spec = importlib.util.find_spec("lark_oapi.ws.client")
+                if spec is None or spec.loader is None:
+                    raise ImportError("lark_oapi.ws.client 模块不可用")
                 ws_mod = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(ws_mod)
 

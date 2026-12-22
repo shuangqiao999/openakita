@@ -200,7 +200,7 @@ class DingTalkAdapter(ChannelAdapter):
         self._token_expires_at: float = 0
         self._token_lock: asyncio.Lock = asyncio.Lock()
         self._old_token_lock: asyncio.Lock = asyncio.Lock()
-        self._http_client: Any | None = None
+        self._http_client: Any = None
 
         # Stream 模式
         self._stream_client: Any | None = None

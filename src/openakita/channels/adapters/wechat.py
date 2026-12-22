@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 # 延迟导入
 # ---------------------------------------------------------------------------
 
-httpx = None
+httpx: Any = None
 
 
 def _import_httpx():

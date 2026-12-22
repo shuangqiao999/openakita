@@ -108,7 +108,7 @@ def _compress_with_pil(
     if w * h > max_pixels:
         ratio = (max_pixels / (w * h)) ** 0.5
         w, h = int(w * ratio), int(h * ratio)
-        img = img.resize((w, h), Image.LANCZOS)
+        img = img.resize((w, h), Image.Resampling.LANCZOS)
 
     if img.mode in ("RGBA", "P", "LA"):
         img = img.convert("RGB")
@@ -128,7 +128,7 @@ def _compress_with_pil(
         sw, sh = int(w * shrink), int(h * shrink)
         if sw < 100 or sh < 100:
             break
-        small = img.resize((sw, sh), Image.LANCZOS)
+        small = img.resize((sw, sh), Image.Resampling.LANCZOS)
         buf = io.BytesIO()
         small.save(buf, format="JPEG", quality=JPEG_MIN_QUALITY)
         b64 = base64.b64encode(buf.getvalue()).decode("ascii")

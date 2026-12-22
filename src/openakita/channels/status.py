@@ -121,9 +121,8 @@ def collect_effective_im_status(settings: Any, gateway: Any | None = None) -> di
             continue
         bot_id = str(bot_cfg.get("id") or "")
         channel_name = f"{bot_type}:{bot_id}" if bot_id else bot_type
-        credentials = (
-            bot_cfg.get("credentials") if isinstance(bot_cfg.get("credentials"), dict) else {}
-        )
+        raw_credentials = bot_cfg.get("credentials")
+        credentials = raw_credentials if isinstance(raw_credentials, dict) else {}
         required = _BOT_REQUIRED_CREDENTIALS.get(bot_type, [])
         missing = [key for key in required if not _present(credentials.get(key))]
         enabled = bot_cfg.get("enabled", True) is not False

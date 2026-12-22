@@ -27,7 +27,7 @@ class MediaHandler:
 
     def __init__(
         self,
-        brain: Any | None = None,
+        brain: Any = None,
         enable_ocr: bool = True,
     ):
         """

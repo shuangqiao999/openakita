@@ -78,6 +78,10 @@ class ChannelAdapter(ABC):
         "markdown": False,
     }
 
+    # 群聊响应策略（Per-Bot 动态注入：gateway / api.im 写入，getattr 读取）
+    _group_response_mode: str | None = None
+    _group_allowlist: set[str] | None = None
+
     def __init__(
         self,
         *,
@@ -394,6 +398,14 @@ class ChannelAdapter(ABC):
             NotImplementedError: 当前平台不支持发送语音
         """
         raise NotImplementedError(f"{self.channel_name} does not support send_voice")
+
+    async def add_reaction(self, message_id: str, emoji_type: str = "Get") -> None:
+        """给消息添加表情回复（可选能力，子类覆盖实现）。
+
+        Raises:
+            NotImplementedError: 当前平台不支持表情回复
+        """
+        raise NotImplementedError(f"{self.channel_name} does not support add_reaction")
 
     async def send_typing(self, chat_id: str, thread_id: str | None = None) -> None:
         """发送正在输入状态"""

@@ -156,7 +156,7 @@ class MessageGateway:
             stt_client: 在线 STT 客户端（可选）
         """
         self.session_manager = session_manager
-        self.agent_handler = agent_handler
+        self.agent_handler: Any = agent_handler
         self.agent_handler_stream = None  # set by main.py for streaming IM support
         self.stt_client = stt_client
 
@@ -664,6 +664,9 @@ class MessageGateway:
             display_name=label,
             chat_name=label,
         )
+        if mirror is None:
+            return
+
         mirror.context.agent_profile_id = session.context.agent_profile_id
         mirror.set_metadata("source_channel", session.channel)
         mirror.set_metadata("source_chat_id", session.chat_id)
@@ -2179,6 +2182,11 @@ class MessageGateway:
                 display_name=_msg_sender_name,
                 chat_name=_msg_chat_name,
             )
+            if session is None:
+                logger.error(
+                    f"[Gateway] Failed to create session for {message.channel}:{message.chat_id}"
+                )
+                return
 
             # 4.0.1 惰性更新 chat_type / display_name / chat_name（已有 session 可能缺失）
             if message.chat_type and session.chat_type != message.chat_type:
