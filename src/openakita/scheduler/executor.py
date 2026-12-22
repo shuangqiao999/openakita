@@ -47,7 +47,7 @@ class TaskExecutor:
     def __init__(
         self,
         agent_factory: Callable[..., Any] | None = None,
-        gateway: Any | None = None,
+        gateway: Any = None,
         timeout_seconds: int = 1200,  # 20 分钟超时
     ):
         """

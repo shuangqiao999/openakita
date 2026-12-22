@@ -527,7 +527,12 @@ class TaskScheduler:
         注意：_running_tasks 已经在调度循环中添加了，这里只需要执行和清理
         """
         try:
-            async with self._semaphore:
+            # start() 之后 _semaphore 必已创建；None 兜底与 trigger_now 写法一致
+            semaphore = self._semaphore
+            if semaphore is not None:
+                async with semaphore:
+                    await self._execute_task(task)
+            else:
                 await self._execute_task(task)
         finally:
             self._running_tasks.discard(task.id)
