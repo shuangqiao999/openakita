@@ -301,7 +301,11 @@ class KnowledgeBaseManager:
         self._check_lancedb_health()
         if self._lance_table is None and self.is_ready():
             try:
-                self._proactive_task = asyncio.create_task(self._proactive_create_table())
+                # 显式 Optional 注解: 无事件循环时 create_task 抛 RuntimeError
+                # 回落 None; 不注解则属性类型被首赋值固定为 Task[None]
+                self._proactive_task: asyncio.Task[None] | None = asyncio.create_task(
+                    self._proactive_create_table()
+                )
             except RuntimeError:
                 self._proactive_task = None
         logger.info("[KB] LanceDB initialized at %s, table=%s", lance_path, "knowledge_base")
@@ -671,7 +675,10 @@ class KnowledgeBaseManager:
             conn.commit()
 
         try:
-            self._process_task = asyncio.create_task(self._process_document(doc_id, path))
+            # 同 _proactive_task: Optional 注解容纳无事件循环分支的 None 回落
+            self._process_task: asyncio.Task[None] | None = asyncio.create_task(
+                self._process_document(doc_id, path)
+            )
         except RuntimeError:
             self._process_task = None
             logger.warning("[KB] No event loop, document %s stays in processing", doc_id)

@@ -245,7 +245,9 @@ class ExperimentLoop:
         max_experiments = self._get_config("experiments_per_cycle", _DEFAULT_MAX_EXPERIMENTS)
         quality_weight = self._load_quality_weight()
         quality_delta = 0.0
-        avg_quality = 0.0
+        # load_weekly_average 可返回 None (样本不足); 不注解则变量类型被首赋值
+        # 固定为 float
+        avg_quality: float | None = 0.0
         if self._quality_eval is not None:
             try:
                 avg_quality = self._quality_eval.load_weekly_average(min_samples=1)
@@ -386,9 +388,11 @@ class ExperimentLoop:
             p = self._project_root / target
             if p.exists():
                 try:
-                    targets_content[target] = await asyncio.to_thread(
-                        lambda fp=p: fp.read_text(encoding="utf-8")[:2000]
-                    )
+                    # 直接传绑定方法给 to_thread: 原 lambda 默认参形式 mypy 无法
+                    # 推断 (can't infer type), 零参形式又触发 ruff B023; p.read_text
+                    # 调用时钉住当前迭代值, 截断移出线程后结果恒同
+                    content = await asyncio.to_thread(p.read_text, encoding="utf-8")
+                    targets_content[target] = content[:2000]
                 except Exception as exc:
                     logger.debug("[ExperimentLoop] 读取目标文件失败 %s: %s", target, exc)
 

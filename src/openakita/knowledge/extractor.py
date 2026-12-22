@@ -132,8 +132,10 @@ def _extract_pdf(path: Path) -> str:
 
         reader = PdfReader(path)
         texts = []
-        for page in reader.pages:
-            page_text = page.extract_text()
+        # 变量名区隔: 同函数 pdfplumber 分支已占用 page (Page 类型), pypdf 分支
+        # 复用同名会触发类型统一冲突 (PageObject)
+        for pdf_page in reader.pages:
+            page_text = pdf_page.extract_text()
             if page_text:
                 texts.append(page_text)
         return "\n\n".join(texts).strip()
@@ -150,7 +152,9 @@ def _extract_docx(path: Path) -> str:
     try:
         from docx import Document
 
-        doc = Document(path)
+        # python-docx 声明参数为 str | IO[bytes] | None; Path 不在声明契约内,
+        # str() 对文件系统路径无损往返, 运行时行为不变
+        doc = Document(str(path))
         paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
         return "\n\n".join(paragraphs)
     except ImportError:

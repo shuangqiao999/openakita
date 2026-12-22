@@ -139,7 +139,7 @@ class RuntimeMetricsCollector:
             traces_dir = settings.data_dir / "react_traces"
             if not traces_dir.is_dir():
                 return []
-            files = []
+            files: list[Path] = []
             for d in traces_dir.iterdir():
                 if d.is_dir():
                     files.extend(d.glob("*.json"))

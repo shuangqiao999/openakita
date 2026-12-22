@@ -216,12 +216,12 @@ class DynamicBenchmarkGenerator:
     def _load_successful_traces(self, limit: int = 30) -> list[dict]:
         from openakita.config import settings
 
-        traces = []
+        traces: list[dict] = []
         traces_dir = settings.data_dir / "react_traces"
         if not traces_dir.is_dir():
             return traces
 
-        files = []
+        files: list[Path] = []
         for d in traces_dir.iterdir():
             if d.is_dir():
                 files.extend(d.glob("*.json"))

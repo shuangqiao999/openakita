@@ -39,7 +39,9 @@ class AliyunSMSAdapter(BaseAPIAdapter):
         return bool(self.access_key_id and self.access_key_secret)
 
     async def send_sms(self, phone_numbers: str, template_code: str, template_param: dict) -> dict:
-        params = {
+        # 显式注解: config.get() 载体值类型 Any | None, 异构字面量推断为
+        # str | Any | None 与 aiohttp params 值类型冲突; dict[str, Any] 与实际一致
+        params: dict[str, Any] = {
             "Action": "SendSms",
             "Format": "JSON",
             "Version": "2017-05-25",
@@ -60,6 +62,13 @@ class AliyunSMSAdapter(BaseAPIAdapter):
                 if result.get("Code") != "OK":
                     raise APIError(f"发送失败：{result.get('Message')}")
                 return result
+
+    async def call(self, endpoint: str, method: str = "GET", **kwargs) -> dict[str, Any]:
+        # BaseAPIAdapter.call 为抽象契约 (其余 14 个适配器均实现); 本适配器
+        # 此前缺失 → 工厂实例化必 TypeError (潜在缺陷, 集成测试因无配置被跳过
+        # 而未暴露)。send_sms 内置固定 endpoint, 通用 call 的 endpoint/method
+        # 参数不适用且无合理 kwargs 映射 — 显式报错, 不发明未验证契约
+        raise NotImplementedError("AliyunSMSAdapter 不支持通用 call, 请使用 send_sms()")
 
 
 class TencentSMSAdapter(BaseAPIAdapter):
@@ -115,9 +124,17 @@ class TencentSMSAdapter(BaseAPIAdapter):
                     raise APIError(f"发送失败：{result}")
                 return result
 
+    async def call(self, endpoint: str, method: str = "GET", **kwargs) -> dict[str, Any]:
+        # 同 AliyunSMSAdapter: 补全抽象契约, 见该方法注释
+        raise NotImplementedError("TencentSMSAdapter 不支持通用 call, 请使用 send_sms()")
+
 
 def create_sms_adapter(provider: str, config: dict[str, Any]) -> BaseAPIAdapter:
-    providers = {"aliyun": AliyunSMSAdapter, "tencent": TencentSMSAdapter}
-    if provider not in providers:
-        raise ValueError(f"不支持的短信提供商：{provider}")
-    return providers[provider](config)
+    # 显式分支替代 dict+join: mypy 将异构类对象 dict 值加宽为 type[BaseAPIAdapter]
+    # (抽象基类), 实例化处报 "cannot instantiate abstract class"; 分支让 mypy 直接
+    # 校验各具体类, 运行时分派语义相同
+    if provider == "aliyun":
+        return AliyunSMSAdapter(config)
+    if provider == "tencent":
+        return TencentSMSAdapter(config)
+    raise ValueError(f"不支持的短信提供商：{provider}")

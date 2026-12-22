@@ -18,7 +18,10 @@ class DingTalkAdapter(BaseAPIAdapter):
 
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
-        self.webhook = config.get("webhook")
+        # 显式 Any: config 载体值类型未知 (Any | None); 不注解则属性类型固定为
+        # Any | None, 与局部 str 变量 (send_message 双分支) 及 aiohttp post 的
+        # str | URL 参数冲突
+        self.webhook: Any = config.get("webhook")
         self.secret = config.get("secret")
 
     async def authenticate(self) -> bool:
@@ -58,7 +61,7 @@ class WeComAdapter(BaseAPIAdapter):
 
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
-        self.webhook = config.get("webhook")
+        self.webhook: Any = config.get("webhook")  # 见 DingTalkAdapter 注释
 
     async def authenticate(self) -> bool:
         return bool(self.webhook)
@@ -84,7 +87,7 @@ class FeishuAdapter(BaseAPIAdapter):
 
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
-        self.webhook = config.get("webhook")
+        self.webhook: Any = config.get("webhook")  # 见 DingTalkAdapter 注释
 
     async def authenticate(self) -> bool:
         return bool(self.webhook)
@@ -102,7 +105,14 @@ class FeishuAdapter(BaseAPIAdapter):
 
 
 def create_im_adapter(provider: str, config: dict[str, Any]) -> BaseAPIAdapter:
-    providers = {"dingtalk": DingTalkAdapter, "wecom": WeComAdapter, "feishu": FeishuAdapter}
-    if provider not in providers:
-        raise ValueError(f"不支持的 IM 提供商：{provider}")
-    return providers[provider](config)
+    # 显式分支替代 dict+join: 三个子类均已实现完整抽象契约, 但 mypy 将异构类
+    # 对象 dict 值加宽为 type[BaseAPIAdapter] (抽象基类), 实例化处报 "cannot
+    # instantiate abstract class" 的误报; 分支让 mypy 直接校验各具体类,
+    # 运行时分派语义相同
+    if provider == "dingtalk":
+        return DingTalkAdapter(config)
+    if provider == "wecom":
+        return WeComAdapter(config)
+    if provider == "feishu":
+        return FeishuAdapter(config)
+    raise ValueError(f"不支持的 IM 提供商：{provider}")

@@ -61,7 +61,9 @@ class AutoEvolver:
         need_analyzer: Any | None = None,
     ) -> None:
         self._agent = agent
-        self._brain = getattr(agent, "brain", None)
+        # getattr 载体提取 (agent 已是 Any 鸭typed 载体): 显式宽化为 Any,
+        # 否则固定为 Any | None 与 NeedAnalyzer 的 brain: Brain 参数冲突
+        self._brain: Any = getattr(agent, "brain", None)
         self._skill_registry = getattr(agent, "skill_registry", None)
         self._installer = installer
         self._skill_gen = skill_gen or getattr(agent, "skill_generator", None)
@@ -112,7 +114,9 @@ class AutoEvolver:
             for k in stale:
                 del self._recently_processed[k]
             if len(self._recently_processed) > 500:
-                oldest = sorted(self._recently_processed, key=self._recently_processed.get)
+                # dict.get 为重载函数, mypy 不能直接作排序 key; 键取自 dict 自身
+                # 且整块持有 _state_lock, 下标访问与 .get 值等价
+                oldest = sorted(self._recently_processed, key=lambda k: self._recently_processed[k])
                 for k in oldest[:100]:
                     del self._recently_processed[k]
 

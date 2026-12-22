@@ -54,7 +54,11 @@ class SkillInstallError(RuntimeError):
 
 def _to_dict(obj: Any) -> Any:
     if is_dataclass(obj):
-        return asdict(obj)
+        # is_dataclass 的 TypeGuard 收窄为 DataclassInstance |
+        # type[DataclassInstance] (含类本身), asdict 仅接受实例 — 重宽化回本
+        # 函数自身声明的 Any 载体; 运行时行为不变 (类输入仍在 asdict 内 TypeError)
+        instance: Any = obj
+        return asdict(instance)
     if isinstance(obj, dict):
         return {k: _to_dict(v) for k, v in obj.items()}
     if isinstance(obj, list):
@@ -151,7 +155,10 @@ async def _list_models_openai(api_key: str, base_url: str, provider_slug: str | 
             "MiniMax-M2.1-highspeed",
             "MiniMax-M2",
         ]
-        out = [
+        # 显式元素类型: 异构 dict 字面量 (str/str/list) 被 mypy 推断为
+        # dict[str, Collection[Any]], x["id"] 失去 SupportsDunderLT; 实际值
+        # 恒为 id/name: str 的异构载体
+        out: list[dict[str, Any]] = [
             {
                 "id": mid,
                 "name": mid,
@@ -203,7 +210,7 @@ async def _list_models_openai(api_key: str, base_url: str, provider_slug: str | 
             "LongCat-Flash-Thinking-2601",
             "LongCat-Flash-Lite",
         ]
-        out = [
+        out: list[dict[str, Any]] = [
             {
                 "id": mid,
                 "name": mid,
@@ -225,7 +232,7 @@ async def _list_models_openai(api_key: str, base_url: str, provider_slug: str | 
             "qwen3-coder-plus",
             "glm-4.7",
         ]
-        out = [
+        out: list[dict[str, Any]] = [
             {
                 "id": mid,
                 "name": mid,
@@ -601,7 +608,10 @@ async def health_check_im(workspace_dir: str, channel: str | None) -> None:
 
         env = parse_env_content(env_path.read_bytes().decode("utf-8", errors="replace"))
 
-    channels_def = [
+    # 显式元素类型: 异构 dict 字面量 (str + required_keys 列表) 被 mypy 推断为
+    # dict[str, Sequence[str]], ch["enabled_key"] 与 env.get 的 str 键冲突;
+    # 运行时实际值恒为 str
+    channels_def: list[dict[str, Any]] = [
         {
             "id": "telegram",
             "name": "Telegram",

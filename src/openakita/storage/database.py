@@ -265,7 +265,10 @@ class Database:
 
     # ===== 对话相关 =====
 
-    async def create_conversation(self, title: str = "") -> int:
+    # 以下 insert* 方法返回 cursor.lastrowid: typeshed 声明 int | None
+    # (rowid 表 INSERT 成功后恒为整数 rowid, 但类型系统无法证明); src 内
+    # 零调用方依赖 int 返回值 — 诚实宽化返回类型, 零运行时变化
+    async def create_conversation(self, title: str = "") -> int | None:
         """创建对话"""
         cursor = await self._conn.execute(
             "INSERT INTO conversations (title) VALUES (?)",
@@ -323,7 +326,7 @@ class Database:
         role: str,
         content: str,
         metadata: dict | None = None,
-    ) -> int:
+    ) -> int | None:
         """添加消息"""
         cursor = await self._conn.execute(
             """INSERT INTO messages (conversation_id, role, content, metadata)
@@ -348,7 +351,7 @@ class Database:
         version: str,
         source: str,
         metadata: dict | None = None,
-    ) -> int:
+    ) -> int | None:
         """记录技能安装"""
         cursor = await self._conn.execute(
             """INSERT OR REPLACE INTO skills (name, version, source, metadata)
@@ -418,7 +421,7 @@ class Database:
         importance: int = 0,
         tags: list[str] | None = None,
         metadata: dict | None = None,
-    ) -> int:
+    ) -> int | None:
         """添加记忆"""
         cursor = await self._conn.execute(
             """INSERT INTO memories (category, content, importance, tags, metadata)
@@ -498,7 +501,7 @@ class Database:
         task_id: str,
         description: str,
         status: str = "pending",
-    ) -> int:
+    ) -> int | None:
         """记录任务"""
         cursor = await self._conn.execute(
             """INSERT OR REPLACE INTO tasks (task_id, description, status)
@@ -518,7 +521,9 @@ class Database:
     ) -> None:
         """更新任务"""
         updates = []
-        params = []
+        # SQL 绑定参数为异构列表 (str/int 混合), 与 get_memories 同款 list[Any]
+        # 声明; 不注解则被首个 append 固定为 list[str], append(attempts) 报错
+        params: list[Any] = []
 
         if status:
             updates.append("status = ?")

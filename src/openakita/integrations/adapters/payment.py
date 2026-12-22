@@ -86,6 +86,13 @@ class AlipayAdapter(BaseAPIAdapter):
         except:
             return False
 
+    async def call(self, endpoint: str, method: str = "GET", **kwargs) -> dict[str, Any]:
+        # BaseAPIAdapter.call 为抽象契约 (其余 14 个适配器均实现); 本适配器此前
+        # 缺失 → 工厂实例化必 TypeError (潜在缺陷, 集成测试因无配置被跳过而未
+        # 暴露)。create_order 内置固定 gateway, 无合理 kwargs 映射 — 显式报错,
+        # 不发明未验证契约
+        raise NotImplementedError("AlipayAdapter 不支持通用 call, 请使用 create_order()")
+
 
 class WeChatPayAdapter(BaseAPIAdapter):
     """微信支付适配器"""
@@ -143,9 +150,17 @@ class WeChatPayAdapter(BaseAPIAdapter):
         """验证支付结果通知"""
         return True  # 简化实现，实际需要验证签名
 
+    async def call(self, endpoint: str, method: str = "GET", **kwargs) -> dict[str, Any]:
+        # 同 AlipayAdapter: 补全抽象契约, 见该方法注释
+        raise NotImplementedError("WeChatPayAdapter 不支持通用 call, 请使用 create_order()")
+
 
 def create_payment_adapter(provider: str, config: dict[str, Any]) -> BaseAPIAdapter:
-    providers = {"alipay": AlipayAdapter, "wechat": WeChatPayAdapter}
-    if provider not in providers:
-        raise ValueError(f"不支持的支付提供商：{provider}")
-    return providers[provider](config)
+    # 显式分支替代 dict+join: mypy 将异构类对象 dict 值加宽为 type[BaseAPIAdapter]
+    # (抽象基类), 实例化处报 "cannot instantiate abstract class"; 分支让 mypy 直接
+    # 校验各具体类, 运行时分派语义相同 (见 create_sms_adapter 注释)
+    if provider == "alipay":
+        return AlipayAdapter(config)
+    if provider == "wechat":
+        return WeChatPayAdapter(config)
+    raise ValueError(f"不支持的支付提供商：{provider}")
