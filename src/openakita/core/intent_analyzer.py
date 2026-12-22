@@ -196,7 +196,7 @@ recall_time_hint 从消息中提取时间线索原文（如"最近7天"或"上�
 
 <｜｜DSML｜｜tool_calls>
 <｜｜DSML｜｜invoke name="read">
-<｜｜DSML｜｜parameter name="filePath" string="true">E:\gongxiang\openakita\src\openakita\core\intent_analyzer.py
+<｜｜DSML｜｜parameter name="filePath" string="true">E:\\gongxiang\\openakita\\src\\openakita\\core\\intent_analyzer.py
 
 示例：
 用户: "帮我查看项目里有哪些Python文件" → intent: task, task_type: action, goal: 列出项目中的Python文件, tool_hints: [File System], destructive: false, scope: narrow, suggest_plan: false

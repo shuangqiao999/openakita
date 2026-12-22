@@ -9,8 +9,9 @@ import hashlib
 import json
 import logging
 import time
+from collections.abc import Callable, Iterable
 from enum import Enum, auto
-from typing import Any, Callable, Iterable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -67,10 +68,7 @@ class CircuitBreaker:
         async with self._lock:
             self.failures += 1
             self.last_fail = time.monotonic()
-            if self.state == CircuitState.HALF_OPEN:
-                self.state = CircuitState.OPEN
-                self._probing = False
-            elif self.failures >= self.threshold:
+            if self.state == CircuitState.HALF_OPEN or self.failures >= self.threshold:
                 self.state = CircuitState.OPEN
                 self._probing = False
 
@@ -140,7 +138,7 @@ async def run_with_retry(
     for attempt in range(max_retries + 1):
         try:
             return await asyncio.wait_for(coro_factory(), timeout=timeout)
-        except asyncio.TimeoutError as e:
+        except TimeoutError as e:
             last_exc = e
             logger.warning(
                 "[Accel] attempt %d/%d timeout after %.1fs",

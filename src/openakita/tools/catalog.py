@@ -375,7 +375,7 @@ but with full schema you'll fill arguments more reliably.
         if deferred_tools:
             deferred_names = sorted(name for name, _ in deferred_tools)
             entries.append(
-                f"_deferred, use tool_search for details_: "
+                "_deferred, use tool_search for details_: "
                 + ", ".join(deferred_names)
             )
 

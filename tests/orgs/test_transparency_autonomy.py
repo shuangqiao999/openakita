@@ -89,6 +89,12 @@ class TestWSBroadcastOnToolExecution:
         assert len(calls) >= 1
 
     async def test_accept_deliverable_broadcasts(self, handler, persisted_org, mock_runtime):
+        # 预置 chain_001 的任务链（生产上由 delegate/submit 经 _link_project_task
+        # 建立），使 _resolve_acceptance_chain_id 能解析到该 chain，accept 才会广播。
+        handler._link_project_task(
+            persisted_org.id, "chain_001",
+            title="测试任务链", assignee="node_cto", delegated_by="node_ceo",
+        )
         await handler.handle(
             "org_accept_deliverable",
             {"from_node": "node_cto", "task_chain_id": "chain_001", "feedback": "很好"},
@@ -293,10 +299,12 @@ class TestFullFlowWSCoverage:
     async def test_full_delegation_cycle_events(self, handler, persisted_org, mock_runtime):
         ws = mock_runtime._broadcast_ws
 
-        # Step 1: CEO delegates to CTO
+        # Step 1: CEO delegates to CTO（固定 task_chain_id，使 Step 3 的 accept
+        # 能通过 _resolve_acceptance_chain_id 解析到同一条链并广播 task_accepted）
         await handler.handle(
             "org_delegate_task",
-            {"to_node": "node_cto", "task": "实现登录功能"},
+            {"to_node": "node_cto", "task": "实现登录功能",
+             "task_chain_id": "test_chain"},
             persisted_org.id, "node_ceo",
         )
 

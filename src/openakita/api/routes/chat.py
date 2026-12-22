@@ -1817,7 +1817,8 @@ async def dismiss_plan_approval(request: Request):
 @router.post("/api/chat/feedback")
 async def chat_feedback(body: ChatFeedbackRequest) -> JSONResponse:
     """记录用户对话反馈 (好/坏)"""
-    import json, logging
+    import json
+    import logging
     from datetime import datetime
 
     from openakita.config import settings

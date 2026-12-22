@@ -48,7 +48,7 @@ class SystemHandlerRegistry:
         self._handlers: dict[str, HandlerFunc] = {}
         self._tool_to_handler: dict[str, str] = {}  # tool_name -> handler_name
         self._permission_checks: dict[str, ToolPermissionCheck] = {}  # tool_name -> check fn
-        self._concurrency_checks: dict[str, "SystemHandlerRegistry.ConcurrencyCheck"] = {}
+        self._concurrency_checks: dict[str, SystemHandlerRegistry.ConcurrencyCheck] = {}
 
     def register(
         self,

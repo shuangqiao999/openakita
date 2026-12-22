@@ -93,7 +93,7 @@ tests/                  # Test suite
 - **Prompt pipeline**: `prompt/compiler.py` compiles identity files → `prompt/builder.py` assembles system prompt in layers: Identity → Persona → Runtime → Session Rules → AGENTS.md → Catalogs → Memory → User.
 - **Multi-agent**: `agents/orchestrator.py` routes messages, `agents/factory.py` creates instances from `AgentProfile`. Sub-agents share the same `PromptAssembler` and session. Max delegation depth = 5.
 - **Reasoning engine**: `core/reasoning_engine.py` owns the ReAct execution loop; `Agent.execute_task()` delegates to it. `core/ralph.py` only keeps the `Task` / `TaskResult` DTOs for compatibility.
-- **Tool system**: Each tool has a handler in `tools/handlers/` and a definition in `tools/definitions/`. Skills are SKILL.md-based (declarative), loaded by `skills/loader.py`.
+- **Tool system**: Each tool has a handler in `tools/handlers/` (class with `TOOLS` attribute + `create_handler()` factory, wired in `core/agent.py`) and a Python dict definition in `tools/definitions/` (grouped by category, merged into `BASE_TOOLS` — not JSON files). Skills are SKILL.md-based (declarative), loaded by `skills/loader.py`.
 - **AGENTS.md injection**: `prompt/builder.py` auto-reads `AGENTS.md` from CWD into the system prompt (developer section). All agents (including sub-agents) get project context automatically.
 
 ## License & Project Identity

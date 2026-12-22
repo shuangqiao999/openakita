@@ -211,7 +211,9 @@ def test_4_fts5_search():
 
     from openakita.core.tokenizer import segment_text
 
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     db_path = OUT_DIR / "fts5_test.db"
+    db_path.unlink(missing_ok=True)  # 幂等: 清掉上次运行的残留库
     conn = sqlite3.connect(str(db_path))
     conn.execute("CREATE VIRTUAL TABLE IF NOT EXISTS docs USING fts5(content)")
 

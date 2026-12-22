@@ -146,7 +146,9 @@ def test_03_fts5():
     section(3, "FTS5 索引兼容性")
     from openakita.core.tokenizer import segment_text
 
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     db_path = OUT_DIR / "fts5_compat.db"
+    db_path.unlink(missing_ok=True)  # 幂等: 清掉上次运行的残留库
     conn = sqlite3.connect(str(db_path))
     conn.execute("CREATE VIRTUAL TABLE docs USING fts5(content)")
 
@@ -193,7 +195,9 @@ def test_04_memory_chain():
     section(4, "记忆存储→检索 (FTS5 + LIKE)")
     from openakita.core.tokenizer import segment_text, tokenize_words
 
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
     db_path = OUT_DIR / "memory_chain.db"
+    db_path.unlink(missing_ok=True)  # 幂等: 清掉上次运行的残留库
     conn = sqlite3.connect(str(db_path))
     conn.execute("CREATE TABLE memories (id TEXT PRIMARY KEY, content TEXT, content_fts TEXT)")
     conn.execute("CREATE VIRTUAL TABLE memories_fts USING fts5(content)")

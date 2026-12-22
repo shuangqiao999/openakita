@@ -123,7 +123,9 @@ class TestOrganizationOperationMode:
 
     def test_watchdog_fields(self):
         org = Organization()
-        assert org.watchdog_enabled is True
+        # watchdog 默认关闭（models.py: 无人值守场景才在 UI 开启），见
+        # test_org_setup_tool.test_organization_watchdog_disabled_by_default。
+        assert org.watchdog_enabled is False
         assert org.watchdog_interval_s == 30
         assert org.watchdog_stuck_threshold_s == 1800
         assert org.watchdog_silence_threshold_s == 1800

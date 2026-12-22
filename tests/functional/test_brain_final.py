@@ -7,16 +7,18 @@
 3. ExperimentLoop 假设生成 → JSON 解析
 4. ResearchOrg Analyst → JSON 数组解析
 5. PatternLearner → 一句话总结
-6. PromptOptimizer → JSON 提案
-7. Safety Auditor → JSON 审计
-8. JSON 恢复边界: 前置文本/后置文本/纯JSON/fence包裹
-9. 1并行 LLM 调用 (无并发压力)
+6. Safety Auditor → JSON 审计
+7. JSON 恢复边界: 前置文本/后置文本/纯JSON/fence包裹
+8. 1并行 LLM 调用 (无并发压力)
 
 运行: python tests/functional/test_brain_final.py
 """
 
 import asyncio
 import json
+
+import pytest
+
 from openakita.core.brain import Brain
 from openakita.config import settings
 from openakita.evolution import strip_json_fences
@@ -25,7 +27,7 @@ pass_count = 0
 fail_count = 0
 
 
-def test(name, condition, detail=""):
+def check(name, condition, detail=""):
     global pass_count, fail_count
     if condition:
         pass_count += 1
@@ -40,8 +42,6 @@ async def main():
 
     # ── 初始化 Brain ──
     ef = settings.data_dir / "llm_endpoints.json"
-    if not ef.exists():
-        ef = settings.working_dir / "data" / "llm_endpoints.json"
 
     model_id = None
     if ef.exists():
@@ -59,11 +59,11 @@ async def main():
     # ================================================================
     print("=== 1. Brain.think() 基础验证 ===")
     resp = await brain.think("说 hello")
-    test("返回类型是 Response", type(resp).__name__ == "Response",
+    check("返回类型是 Response", type(resp).__name__ == "Response",
          f"实际: {type(resp).__name__}")
-    test("有 .content 属性", hasattr(resp, "content"))
-    test(".content 是字符串", isinstance(resp.content, str))
-    test(".content 非空", len(resp.content) > 0,
+    check("有 .content 属性", hasattr(resp, "content"))
+    check(".content 是字符串", isinstance(resp.content, str))
+    check(".content 非空", len(resp.content) > 0,
          f"长度: {len(resp.content)}")
 
     # ================================================================
@@ -76,9 +76,9 @@ async def main():
     cleaned = strip_json_fences(raw)
     try:
         d = json.loads(cleaned)
-        test("2a 纯JSON解析", d.get("status") == "ok")
+        check("2a 纯JSON解析", d.get("status") == "ok")
     except Exception as e:
-        test("2a 纯JSON解析", False, str(e)[:50])
+        check("2a 纯JSON解析", False, str(e)[:50])
 
     # 2b: fence 包裹
     # (有些模型会自动加 ```json fence)
@@ -86,18 +86,18 @@ async def main():
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
-        test("2b fence处理", "approved" in d)
+        check("2b fence处理", "approved" in d)
     except Exception as e:
-        test("2b fence处理", False, str(e)[:50])
+        check("2b fence处理", False, str(e)[:50])
 
     # 2c: JSON 前有说明文字
     resp = await brain.think('下面是结果:\n{"skip": true}\n请查看')
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
-        test("2c 前置文本提取", d.get("skip") is True)
+        check("2c 前置文本提取", d.get("skip") is True)
     except Exception as e:
-        test("2c 前置文本提取", False, f"{resp.content[:60]} | {e}")
+        check("2c 前置文本提取", False, f"{resp.content[:60]} | {e}")
 
     # ================================================================
     print("\n=== 3. ExperimentLoop 假设生成 ===")
@@ -115,13 +115,13 @@ async def main():
     try:
         d = json.loads(cleaned)
         if d.get("skip"):
-            test("3 假设生成(skip)", True, "LLM判断无需修改")
+            check("3 假设生成(skip)", True, "LLM判断无需修改")
         else:
             has_keys = all(k in d for k in ["target", "description", "rationale"])
-            test("3 假设生成(含所有字段)", has_keys,
+            check("3 假设生成(含所有字段)", has_keys,
                  f"keys={list(d.keys())}" if not has_keys else "")
     except Exception as e:
-        test("3 假设生成", False, f"{resp.content[:80]} | {e}")
+        check("3 假设生成", False, f"{resp.content[:80]} | {e}")
 
     # ================================================================
     print("\n=== 4. ResearchOrg Analyst ===")
@@ -136,15 +136,15 @@ async def main():
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
-        test("4 Analyst JSON数组", isinstance(d, list) and len(d) > 0,
+        check("4 Analyst JSON数组", isinstance(d, list) and len(d) > 0,
              f"长度={len(d) if isinstance(d, list) else 'N/A'}")
         if isinstance(d, list) and d:
             item = d[0]
-            test("4 含 opportunity", "opportunity" in item)
-            test("4 含 priority", "priority" in item)
-            test("4 含 category", "category" in item)
+            check("4 含 opportunity", "opportunity" in item)
+            check("4 含 priority", "priority" in item)
+            check("4 含 category", "category" in item)
     except Exception as e:
-        test("4 Analyst", False, f"{resp.content[:80]} | {e}")
+        check("4 Analyst", False, f"{resp.content[:80]} | {e}")
 
     # ================================================================
     print("\n=== 5. PatternLearner 模式总结 ===")
@@ -155,8 +155,8 @@ async def main():
     )
     resp = await brain.think(prompt5)
     text = resp.content.strip()
-    test("5 模式总结非空", len(text) > 5, f"长度={len(text)}")
-    test("5 模式总结≤200字符", len(text) <= 200, f"长度={len(text)}")
+    check("5 模式总结非空", len(text) > 5, f"长度={len(text)}")
+    check("5 模式总结≤200字符", len(text) <= 200, f"长度={len(text)}")
 
     # ================================================================
     print("\n=== 6. Safety Auditor 审计 ===")
@@ -170,21 +170,21 @@ async def main():
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
-        test("6 Auditor 含 approved", "approved" in d)
-        test("6 Auditor 含 risk_level", "risk_level" in d)
+        check("6 Auditor 含 approved", "approved" in d)
+        check("6 Auditor 含 risk_level", "risk_level" in d)
     except Exception as e:
-        test("6 Auditor", False, f"{resp.content[:80]} | {e}")
+        check("6 Auditor", False, f"{resp.content[:80]} | {e}")
 
     # ================================================================
     print("\n=== 7. 响应格式多样性测试 ===")
 
     # 7a: 很长的输出
     resp = await brain.think("列出5个Python内置模块，每行一个", max_tokens=200)
-    test("7a 长输出可达", len(resp.content) > 20)
+    check("7a 长输出可达", len(resp.content) > 20)
 
     # 7b: 数字输出
     resp = await brain.think("说一个1-100的数字，只回答数字", max_tokens=10)
-    test("7b 数字输出", len(resp.content.strip()) < 50)
+    check("7b 数字输出", len(resp.content.strip()) < 50)
 
     # ================================================================
     print("\n=== 8. _parse_llm_json 端到端 ===")
@@ -194,17 +194,17 @@ async def main():
     resp = await brain.think('输出: {"status": "ok"}')
     try:
         d = _parse_llm_json(resp.content)
-        test("8 _parse_llm_json 正常", d.get("status") == "ok")
+        check("8 _parse_llm_json 正常", d.get("status") == "ok")
     except Exception as e:
-        test("8 _parse_llm_json 正常", False, str(e)[:50])
+        check("8 _parse_llm_json 正常", False, str(e)[:50])
 
     # fence 包裹
     resp = await brain.think('输出JSON代码块:\n```json\n{"x": 1}\n```')
     try:
         d = _parse_llm_json(resp.content)
-        test("8 fence包裹解析", d.get("x") == 1)
+        check("8 fence包裹解析", d.get("x") == 1)
     except Exception as e:
-        test("8 fence包裹解析", False, f"{resp.content[:60]} | {e}")
+        check("8 fence包裹解析", False, f"{resp.content[:60]} | {e}")
 
     # ================================================================
     print("\n" + "=" * 60)
@@ -217,4 +217,26 @@ async def main():
         print(f"\n✗ 还有 {fail_count} 项失败，需要修复后重新测试。")
 
 
-asyncio.run(main())
+def _has_llm_config() -> bool:
+    """是否配置了 LLM 端点 (live 测试前置条件)"""
+    ef = settings.data_dir / "llm_endpoints.json"
+    if not ef.exists():
+        return False
+    try:
+        return bool(json.loads(ef.read_text(encoding="utf-8")))
+    except (json.JSONDecodeError, OSError):
+        return False
+
+
+@pytest.mark.skipif(
+    not _has_llm_config(),
+    reason="未找到 LLM 端点配置, 跳过 live 测试 (可手动运行: python tests/functional/test_brain_final.py)",
+)
+async def test_brain_live_end_to_end():
+    """Live: Brain.think() → Response → 自进化全链路端到端验证"""
+    await main()
+    assert fail_count == 0, f"{fail_count} 项验证失败"
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

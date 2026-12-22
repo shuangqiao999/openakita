@@ -11,15 +11,12 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
-    from ..core.capabilities import (
-        CapabilityDescriptor,
-        CapabilityKind,
-        CapabilityOrigin,
-        CapabilityVisibility,
-    )
-
     from pathlib import Path
 
+    from ..core.capabilities import (
+        CapabilityDescriptor,
+        CapabilityOrigin,
+    )
     from .parser import ParsedSkill
 
 logger = logging.getLogger(__name__)
@@ -251,10 +248,7 @@ class SkillEntry:
         # Infer exposure_level from metadata or trust level
         _exposure = getattr(meta, "exposure_level", "") or ""
         if not _exposure:
-            if meta.system or trust_level == "builtin":
-                _exposure = "core"
-            else:
-                _exposure = "recommended"
+            _exposure = "core" if meta.system or trust_level == "builtin" else "recommended"
 
         return cls(
             exposure_level=_exposure,

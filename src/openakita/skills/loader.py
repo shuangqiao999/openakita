@@ -13,7 +13,6 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-
 from .categories import (
     RESERVED_NAMESPACE_DIRS,
     CategoryRegistry,

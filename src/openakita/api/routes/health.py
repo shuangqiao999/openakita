@@ -293,7 +293,7 @@ async def _check_with_timeout(name: str, provider, timeout: float = 30) -> Healt
             _check_endpoint_readonly(name, provider),
             timeout=timeout,
         )
-    except (asyncio.TimeoutError, TimeoutError):
+    except TimeoutError:
         return HealthResult(
             name=name,
             status="unhealthy",

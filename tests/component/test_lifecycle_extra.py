@@ -1,6 +1,5 @@
 """补充生命周期测试: 附件清理, consolidate_daily 完整流程."""
 
-import asyncio
 from datetime import datetime, timedelta
 
 import pytest
@@ -96,19 +95,19 @@ class TestAttachmentCleanup:
 
 
 class TestConsolidateDaily:
-    def test_consolidate_returns_report(self, lifecycle, store):
+    async def test_consolidate_returns_report(self, lifecycle, store):
         store.save_semantic(SemanticMemory(
             content="test fact", type=MemoryType.FACT, importance_score=0.9,
         ))
-        report = asyncio.get_event_loop().run_until_complete(lifecycle.consolidate_daily())
+        report = await lifecycle.consolidate_daily()
         assert "started_at" in report
         assert "finished_at" in report
         assert "duplicates_removed" in report
         assert "memories_decayed" in report
         assert "stale_attachments_cleaned" in report
 
-    def test_consolidate_empty_store(self, lifecycle):
-        report = asyncio.get_event_loop().run_until_complete(lifecycle.consolidate_daily())
+    async def test_consolidate_empty_store(self, lifecycle):
+        report = await lifecycle.consolidate_daily()
         assert report["unextracted_processed"] == 0
         assert report["duplicates_removed"] == 0
 
@@ -140,7 +139,7 @@ class TestDecayEdgeCases:
 
 
 class TestRefreshUserMd:
-    def test_refresh_creates_user_md(self, lifecycle, store, tmp_path):
+    async def test_refresh_creates_user_md(self, lifecycle, store, tmp_path):
         store.save_semantic(SemanticMemory(
             content="用户的名字叫小明",
             type=MemoryType.FACT,
@@ -157,16 +156,16 @@ class TestRefreshUserMd:
         ))
         identity_dir = tmp_path / "identity"
         identity_dir.mkdir(exist_ok=True)
-        asyncio.get_event_loop().run_until_complete(lifecycle.refresh_user_md(identity_dir))
+        await lifecycle.refresh_user_md(identity_dir)
         user_md = identity_dir / "USER.md"
         if user_md.exists():
             content = user_md.read_text(encoding="utf-8")
             assert "用户" in content
 
-    def test_refresh_no_user_facts(self, lifecycle, tmp_path):
+    async def test_refresh_no_user_facts(self, lifecycle, tmp_path):
         identity_dir = tmp_path / "identity"
         identity_dir.mkdir(exist_ok=True)
-        asyncio.get_event_loop().run_until_complete(lifecycle.refresh_user_md(identity_dir))
+        await lifecycle.refresh_user_md(identity_dir)
         user_md = identity_dir / "USER.md"
         # Should not create file with no data
 

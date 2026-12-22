@@ -765,7 +765,9 @@ class TestMemoryRetrievalFallback:
 
         mem1 = _make_mock_memory("m1", "用户偏好深色主题界面")
         manager = self._make_manager(vector_enabled=True, memories=[mem1])
-        manager.vector_store.search.return_value = [("m1", 0.03)]
+        # 语义检索走 UnifiedStore.search_semantic（非 vector_store）：命中
+        # importance≥min_importance 的条目时返回 used_vector=True。
+        manager.store.search_semantic.return_value = [mem1]
 
         result, used_vector = _search_related_memories(
             query="主题",

@@ -226,6 +226,8 @@ class TestHandleCancelFarewell:
         agent._context.messages = []
         agent._handle_cancel_farewell = Agent._handle_cancel_farewell.__get__(agent, Agent)
         agent._background_cancel_farewell = AsyncMock()
+        agent._bg_tasks = MagicMock()
+        agent._bg_tasks.create_task.side_effect = lambda coro: coro.close()
 
         result = await agent._handle_cancel_farewell([], "system_prompt", "gpt-4")
         assert "已停止" in result
@@ -242,6 +244,8 @@ class TestHandleCancelFarewell:
         agent._context.messages = []
         agent._handle_cancel_farewell = Agent._handle_cancel_farewell.__get__(agent, Agent)
         agent._background_cancel_farewell = AsyncMock()
+        agent._bg_tasks = MagicMock()
+        agent._bg_tasks.create_task.side_effect = lambda coro: coro.close()
 
         result = await agent._handle_cancel_farewell([], "system_prompt", "gpt-4")
         assert result == "✅ 好的，已停止当前任务。"

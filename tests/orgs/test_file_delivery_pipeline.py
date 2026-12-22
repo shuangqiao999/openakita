@@ -281,6 +281,23 @@ class TestAcceptReturnsReceipts:
     async def test_accept_returns_empty_receipts_when_no_child_files(
         self, persisted_org, org_dir, mock_runtime,
     ):
+        # 预置 chain-empty 的任务（无 file_attachments），使链解析通过；
+        # 本测试关注点是"子任务无文件 → receipts 为空"，而非链门禁。
+        from openakita.orgs.models import OrgProject, ProjectTask, TaskStatus
+        from openakita.orgs.project_store import ProjectStore
+
+        store = ProjectStore(org_dir)
+        project = store.create_project(OrgProject(
+            id="proj_empty", org_id=persisted_org.id,
+            name="p", description="",
+        ))
+        store.add_task(project.id, ProjectTask(
+            id="task_empty", project_id=project.id,
+            title="child-no-files", description="",
+            assignee_node_id="node_dev", status=TaskStatus.DELIVERED,
+            chain_id="chain-empty",
+        ))
+
         handler = OrgToolHandler(mock_runtime)
         raw = await handler.handle(
             "org_accept_deliverable",

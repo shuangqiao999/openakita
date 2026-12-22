@@ -1,6 +1,5 @@
 """补充 manager 测试: record_turn+attachments, record_attachment, on_context_compressing."""
 
-import asyncio
 from pathlib import Path
 
 import pytest
@@ -126,27 +125,21 @@ class TestRecordTurnWithAttachments:
 
 
 class TestOnContextCompressing:
-    def test_extracts_quick_facts(self, manager):
+    async def test_extracts_quick_facts(self, manager):
         messages = [
             {"role": "user", "content": "我喜欢使用 Python 开发"},
             {"role": "assistant", "content": "好的，我记住了"},
         ]
-        asyncio.get_event_loop().run_until_complete(
-            manager.on_context_compressing(messages)
-        )
+        await manager.on_context_compressing(messages)
 
-    def test_handles_empty_messages(self, manager):
-        asyncio.get_event_loop().run_until_complete(
-            manager.on_context_compressing([])
-        )
+    async def test_handles_empty_messages(self, manager):
+        await manager.on_context_compressing([])
 
-    def test_handles_rules(self, manager):
+    async def test_handles_rules(self, manager):
         messages = [
             {"role": "user", "content": "不要使用 var，必须用 const 或 let"},
         ]
-        asyncio.get_event_loop().run_until_complete(
-            manager.on_context_compressing(messages)
-        )
+        await manager.on_context_compressing(messages)
 
 
 class TestEndSession:

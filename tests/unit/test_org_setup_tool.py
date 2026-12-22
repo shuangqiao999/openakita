@@ -661,6 +661,18 @@ class TestUpdateOrg:
 class TestDeleteOrg:
     """Test action=delete_org."""
 
+    @pytest.fixture(autouse=True)
+    def _isolate_global_runtime(self, monkeypatch):
+        """隔离其他测试模块泄漏的 OrgRuntime 全局单例。
+
+        OrgRuntime.__init__ 会设置全局 _runtime_instance；一旦泄漏（例如
+        test_org_orchestration_fix 里 manager=MagicMock() 的 runtime），
+        _delete_org 会走 runtime 路径并跳过 manager 回退的存在性校验，
+        导致删不存在的组织误报 ✅。强制 get_runtime()→None，确保这些测试
+        确定性地走 manager 回退路径。
+        """
+        monkeypatch.setattr("openakita.orgs.runtime.get_runtime", lambda: None)
+
     @pytest.mark.asyncio
     async def test_delete_missing_org_id(self, handler):
         result = await handler._delete_org({})

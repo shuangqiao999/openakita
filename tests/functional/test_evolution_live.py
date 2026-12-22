@@ -67,7 +67,7 @@ pass_count = 0
 fail_count = 0
 
 
-def test(name, condition, detail=""):
+def check(name, condition, detail=""):
     global pass_count, fail_count
     if condition:
         pass_count += 1
@@ -87,18 +87,18 @@ cleaned = strip_fences(resp)
 print(f"  剥离后: {cleaned[:80]}")
 try:
     d = json.loads(cleaned)
-    test("JSON 解析成功", "status" in d)
+    check("JSON 解析成功", "status" in d)
 except Exception as e:
-    test("JSON 解析成功", False, str(e)[:60])
+    check("JSON 解析成功", False, str(e)[:60])
 
 # 测试 1b: 带说明文本的 JSON
 resp = chat('下面是结果:\n{"skip": true}', max_tokens=60)
 cleaned = strip_fences(resp)
 try:
     d = json.loads(cleaned)
-    test("LLM 附加说明文本后 JSON 可提取", d.get("skip") is True)
+    check("LLM 附加说明文本后 JSON 可提取", d.get("skip") is True)
 except Exception as e:
-    test("LLM 附加说明文本后 JSON 可提取", False, str(e)[:60])
+    check("LLM 附加说明文本后 JSON 可提取", False, str(e)[:60])
 
 
 # ================================================================
@@ -111,8 +111,8 @@ resp = chat(
     max_tokens=80
 )
 print(f"  结果: {resp[:120]}")
-test("模式总结非空", len(resp.strip()) > 5)
-test("模式总结长度合理", len(resp) < 300)
+check("模式总结非空", len(resp.strip()) > 5)
+check("模式总结长度合理", len(resp) < 300)
 
 
 # ================================================================
@@ -131,14 +131,14 @@ print(f"  原始: {resp[:150]}")
 cleaned = strip_fences(resp)
 try:
     d = json.loads(cleaned)
-    test("Analyst 返回有效 JSON 数组", isinstance(d, list) and len(d) > 0,
+    check("Analyst 返回有效 JSON 数组", isinstance(d, list) and len(d) > 0,
          f"数组长度={len(d) if isinstance(d, list) else 'N/A'}")
     if isinstance(d, list) and d:
-        test("包含 opportunity 字段", "opportunity" in d[0])
-        test("包含 priority 字段", "priority" in d[0])
-        test("包含 category 字段", "category" in d[0])
+        check("包含 opportunity 字段", "opportunity" in d[0])
+        check("包含 priority 字段", "priority" in d[0])
+        check("包含 category 字段", "category" in d[0])
 except Exception as e:
-    test("Analyst JSON 解析", False, str(e)[:60])
+    check("Analyst JSON 解析", False, str(e)[:60])
 
 
 # ================================================================
@@ -157,12 +157,12 @@ print(f"  原始: {resp[:120]}")
 cleaned = strip_fences(resp)
 try:
     d = json.loads(cleaned)
-    test("Auditor 返回有效 JSON", isinstance(d, dict), f"类型={type(d).__name__}")
-    test("包含 approved", "approved" in d)
-    test("包含 risk_level", "risk_level" in d)
+    check("Auditor 返回有效 JSON", isinstance(d, dict), f"类型={type(d).__name__}")
+    check("包含 approved", "approved" in d)
+    check("包含 risk_level", "risk_level" in d)
     print(f"  approved={d.get('approved')}, risk={d.get('risk_level')}, reason={d.get('reason', '')[:40]}")
 except Exception as e:
-    test("Auditor JSON 解析", False, str(e)[:60])
+    check("Auditor JSON 解析", False, str(e)[:60])
 
 
 # ================================================================
@@ -185,16 +185,16 @@ cleaned = strip_fences(resp)
 try:
     d = json.loads(cleaned)
     if d.get("skip"):
-        test("LLM 判断无需修改", True, "skip=true (合理)")
+        check("LLM 判断无需修改", True, "skip=true (合理)")
     else:
-        test("包含 target", "target" in d)
-        test("包含 description", "description" in d)
-        test("包含 rationale", "rationale" in d)
-        test("包含 proposed_change", "proposed_change" in d)
-        test("包含 original_fragment", "original_fragment" in d)
+        check("包含 target", "target" in d)
+        check("包含 description", "description" in d)
+        check("包含 rationale", "rationale" in d)
+        check("包含 proposed_change", "proposed_change" in d)
+        check("包含 original_fragment", "original_fragment" in d)
         print(f"  target={d.get('target')}, desc={d.get('description', '')[:50]}")
 except Exception as e:
-    test("假设 JSON 解析", False, str(e)[:60])
+    check("假设 JSON 解析", False, str(e)[:60])
 
 
 # ================================================================
@@ -205,20 +205,20 @@ from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkTask
 
 engine = BenchmarkEngine(data_dir="/tmp/evolve_test_bench")
 tasks = engine.load_tasks()
-test("加载默认任务", len(tasks) == 8, f"实际={len(tasks)}")
+check("加载默认任务", len(tasks) == 8, f"实际={len(tasks)}")
 
 # 验证 verification 逻辑
 task = BenchmarkTask(id="test", description="", category="test",
                      expected_outcome="输出 '4950'")
 ok, _ = engine._verify_outcome(task, "计算结果 4950")
-test("验证通过(匹配数字)", ok)
+check("验证通过(匹配数字)", ok)
 
 fail, reason = engine._verify_outcome(task, "结果不对")
-test("验证失败(数字不匹配)", not fail, reason[:40])
+check("验证失败(数字不匹配)", not fail, reason[:40])
 
 # 验证空输出
 fail, reason = engine._verify_outcome(task, "")
-test("验证失败(空输出)", not fail, reason[:40])
+check("验证失败(空输出)", not fail, reason[:40])
 
 
 # ================================================================
@@ -230,19 +230,19 @@ from openakita.evolution.experiment_loop import ExperimentLoop
 result, err = ExperimentLoop._fuzzy_match_and_replace(
     "hello world\ngoodbye\n", "hello world\ngoodbye\n", "REPLACED\n"
 )
-test("精确匹配", result == "REPLACED\n")
+check("精确匹配", result == "REPLACED\n")
 
 result, err = ExperimentLoop._fuzzy_match_and_replace(
     "line one\n  line  two\nline three\n",
     "line one\nline two\nline three\n",
     "REPLACED\n"
 )
-test("空白差异模糊匹配", result is not None and "REPLACED" in result)
+check("空白差异模糊匹配", result is not None and "REPLACED" in result)
 
 result, err = ExperimentLoop._fuzzy_match_and_replace(
     "hello world", "xyzpdq abc", "x"
 )
-test("完全无法匹配", result is None, err[:40])
+check("完全无法匹配", result is None, err[:40])
 
 
 # ================================================================
@@ -253,14 +253,14 @@ from openakita.evolution.auto_evolve import AutoEvolver
 
 evolver = AutoEvolver(None)
 result = evolver._is_recently_processed("test_cap_xyz")
-test("未处理的能力返回 False", not result)
+check("未处理的能力返回 False", not result)
 evolver._mark_processed("test_cap_xyz")
 result2 = evolver._is_recently_processed("test_cap_xyz")
-test("标记后返回 True", result2)
+check("标记后返回 True", result2)
 
 # 实例隔离
 e2 = AutoEvolver(None)
-test("不同实例去重隔离", not e2._is_recently_processed("test_cap_xyz"))
+check("不同实例去重隔离", not e2._is_recently_processed("test_cap_xyz"))
 
 
 # ================================================================

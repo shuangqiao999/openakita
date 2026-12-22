@@ -229,11 +229,12 @@ class TestIntentAnalyzerLLMCall:
     @pytest.fixture(autouse=True)
     def _disable_fast_paths(self, monkeypatch):
         """禁用 IntentAnalyzer 内部的 ``_try_fast_chat_shortcut`` /
-        ``_try_fast_query_shortcut`` rule-based 抢答。
+        ``_try_fast_query_shortcut`` / ``_try_fast_task_shortcut`` rule-based
+        抢答。
 
-        这些 fast-path 是产线优化（"你好"/"几点了" 这类输入直接返回
-        CHAT/QUERY，不发 LLM），但本组测试要验证**LLM 路径**本身的解析
-        和兜底，所以需要绕开 fast-path。
+        这些 fast-path 是产线优化（"你好"/"几点了" 直接返回 CHAT/QUERY，
+        "帮我创建X" 等显式祈使句直接返回 TASK），不发 LLM，但本组测试要验证
+        **LLM 路径**本身的解析和兜底，所以需要绕开全部 fast-path。
         """
         from openakita.core import intent_analyzer as ia
 
@@ -243,6 +244,7 @@ class TestIntentAnalyzerLLMCall:
             "_try_fast_chat_shortcut",
             lambda message, has_history=False: None,
         )
+        monkeypatch.setattr(ia, "_try_fast_task_shortcut", lambda message: None)
 
     async def test_chat_intent_via_llm(self, mock_brain):
         mock_brain.compiler_think.return_value = FakeResponse(

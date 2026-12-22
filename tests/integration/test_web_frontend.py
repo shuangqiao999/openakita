@@ -42,8 +42,11 @@ def web_dist(tmp_path):
 
 @pytest.fixture
 def app(web_dist):
+    # yield (not return) keeps the _find_web_dist patch active for the whole
+    # test, so the root "/" handler re-evaluates it at request time and sees
+    # the fake dist, returning a redirect instead of the JSON fallback.
     with patch("openakita.api.server._find_web_dist", return_value=web_dist):
-        return create_app()
+        yield create_app()
 
 
 @pytest.fixture
@@ -155,7 +158,7 @@ class TestCORSHeaders:
         resp = await client.options(
             "/api/health",
             headers={
-                "Origin": "http://example.com",
+                "Origin": "http://localhost:5173",
                 "Access-Control-Request-Method": "GET",
             },
         )
@@ -165,7 +168,7 @@ class TestCORSHeaders:
     async def test_normal_request_returns_cors_headers(self, client):
         resp = await client.get(
             "/api/health",
-            headers={"Origin": "http://example.com"},
+            headers={"Origin": "http://localhost:5173"},
         )
         assert "access-control-allow-origin" in resp.headers
 

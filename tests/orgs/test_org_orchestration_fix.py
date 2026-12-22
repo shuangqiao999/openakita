@@ -41,6 +41,7 @@ def mock_runtime_full(mock_runtime):
     mock_runtime._chain_events = OrderedDict()
     mock_runtime._max_chain_events = 256
     mock_runtime._node_inbox_events = {}
+    mock_runtime._MAX_NODE_INBOX_EVENTS = 5000
     mock_runtime._closed_chains = {}
     mock_runtime._touch_trackers_for_org = MagicMock()
     return mock_runtime

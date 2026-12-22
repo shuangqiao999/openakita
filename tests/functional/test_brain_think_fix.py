@@ -45,7 +45,7 @@ def think(prompt, max_tokens=256, timeout=600):
 pass_count = 0
 fail_count = 0
 
-def test(name, condition, detail=""):
+def check(name, condition, detail=""):
     global pass_count, fail_count
     if condition:
         pass_count += 1
@@ -66,13 +66,13 @@ resp = think(
     max_tokens=300
 )
 print(f"  输出长度: {len(resp)} 字符")
-test("Brain.think() 返回非空", len(resp) > 5)
-test("Brain.think() 无报错", "ERROR" not in resp)
+check("Brain.think() 返回非空", len(resp) > 5)
+check("Brain.think() 无报错", "ERROR" not in resp)
 try:
     d = json.loads(resp.strip().strip("```json").strip("```"))
-    test("返回有效 JSON", "target" in d or "skip" in d)
+    check("返回有效 JSON", "target" in d or "skip" in d)
 except Exception:
-    test("返回可解析 JSON", False, str(resp)[:60])
+    check("返回可解析 JSON", False, str(resp)[:60])
 
 # ================================================================
 print("\n=== 验证 2: Brain.think() 在 ResearchOrg 场景中工作 ===")
@@ -86,12 +86,12 @@ resp = think(
     max_tokens=300
 )
 print(f"  输出: {resp[:120]}")
-test("Analyst 返回非空", len(resp) > 5)
+check("Analyst 返回非空", len(resp) > 5)
 try:
     d = json.loads(resp.strip().strip("```json").strip("```"))
-    test("返回 JSON 数组", isinstance(d, list) and len(d) > 0)
+    check("返回 JSON 数组", isinstance(d, list) and len(d) > 0)
 except Exception:
-    test("返回可解析 JSON", False, str(resp)[:60])
+    check("返回可解析 JSON", False, str(resp)[:60])
 
 # ================================================================
 print("\n=== 验证 3: Brain.think() 在 PatternLearner 场景中工作 ===")
@@ -102,8 +102,8 @@ resp = think(
     max_tokens=50
 )
 print(f"  输出: {resp[:100]}")
-test("模式总结非空", len(resp.strip()) > 5)
-test("模式总结 ≤ 200 字符", len(resp) < 200)
+check("模式总结非空", len(resp.strip()) > 5)
+check("模式总结 ≤ 200 字符", len(resp) < 200)
 
 # ================================================================
 print("\n=== 验证 4: Brain.think() 在 PromptOptimizer 场景中工作 ===")
@@ -119,17 +119,17 @@ resp = think(
 print(f"  输出: {resp[:120]}")
 try:
     d = json.loads(resp.strip().strip("```json").strip("```"))
-    test("返回 JSON", "section" in d or "original" in d)
+    check("返回 JSON", "section" in d or "original" in d)
 except Exception:
-    test("返回可解析 JSON", False, str(resp)[:60])
+    check("返回可解析 JSON", False, str(resp)[:60])
 
 # ================================================================
 print("\n=== 验证 5: Fuzzy match + Syntax 验证 ===")
 from openakita.evolution.experiment_loop import ExperimentLoop
 r, e = ExperimentLoop._fuzzy_match_and_replace("hello world\n", "hello world\n", "REPLACED\n")
-test("精确匹配", r == "REPLACED\n")
+check("精确匹配", r == "REPLACED\n")
 r, e = ExperimentLoop._fuzzy_match_and_replace("a b\n", "a  b\n", "x\n")
-test("空白差异模糊匹配", r is not None)
+check("空白差异模糊匹配", r is not None)
 
 # ================================================================
 print("\n" + "=" * 50)

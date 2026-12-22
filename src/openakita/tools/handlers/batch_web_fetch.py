@@ -428,7 +428,6 @@ class BatchWebFetchHandler:
     def _format_results(urls: list[str], results: list[dict]) -> str:
         lines = []
         ok_count = sum(1 for r in results if r["ok"])
-        fail_count = len(results) - ok_count
 
         for i, r in enumerate(results):
             if r["ok"]:

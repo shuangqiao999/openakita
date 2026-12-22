@@ -35,7 +35,9 @@ FAIL = 0
 FAILED: list[str] = []
 
 OUT_DIR = _project_root / "data" / "test_integration"
-WORKSPACE = Path(r"D:\Akita\workspaces\default\data")
+from openakita.config import settings
+
+WORKSPACE = settings.data_dir  # 当前工作区数据目录 (原硬编码 D:\Akita 路径在其他机器无效)
 
 
 def check(name: str, condition: bool, detail: str = "") -> None:
@@ -304,6 +306,10 @@ def test_pattern_learner():
     from openakita.evolution.pattern_learner import PatternLearner
 
     traces_dir = WORKSPACE / "react_traces"
+    if not traces_dir.is_dir():
+        check("react_traces 目录存在", False, str(traces_dir))
+        return
+
     files = []
     for d in traces_dir.iterdir():
         if d.is_dir():

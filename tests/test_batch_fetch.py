@@ -16,7 +16,6 @@ from openakita.core.tool_accelerator import get_circuit_breaker
 from openakita.tools.handlers.batch_web_fetch import (
     BatchWebFetchHandler,
     _load_bookmarks,
-    _resolve_bookmarks_path,
 )
 
 
@@ -44,6 +43,8 @@ def test_circuit_breaker_threshold():
 
 def test_load_bookmarks_valid():
     """正常加载书签文件"""
+    import openakita.tools.handlers.batch_web_fetch as bf
+
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
         json.dump({
             "bookmarks": [
@@ -53,9 +54,8 @@ def test_load_bookmarks_valid():
         }, f)
         path = f.name
 
-    with patch("openakita.tools.handlers.batch_web_fetch._resolve_bookmarks_path", return_value=Path(path)):
+    with patch.object(bf.settings, "bookmarks_path", path):
         # Clear cache first
-        import openakita.tools.handlers.batch_web_fetch as bf
         bf._bookmark_cache = None
         bf._bookmark_mtime = 0.0
 
@@ -73,22 +73,21 @@ def test_load_bookmarks_valid():
 
 
 def test_load_bookmarks_corrupted():
-    """JSON 损坏时回退缓存"""
+    """JSON 损坏时回退内置默认书签（不抛错）"""
+    import openakita.tools.handlers.batch_web_fetch as bf
+
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
         f.write("{invalid json")
         path = f.name
 
-    with patch("openakita.tools.handlers.batch_web_fetch._resolve_bookmarks_path", return_value=Path(path)):
-        import openakita.tools.handlers.batch_web_fetch as bf
-
-        # 先设有效缓存
-        bf._bookmark_cache = [{"name": "cached", "url": "https://cached.com", "purpose": "x"}]
+    with patch.object(bf.settings, "bookmarks_path", path):
+        bf._bookmark_cache = None
         bf._bookmark_mtime = 0.0
 
         bookmarks, err = _load_bookmarks()
-        assert err is not None and "损坏" in err
-        assert len(bookmarks) == 1 and bookmarks[0]["name"] == "cached"
-        p_ok("JSON 损坏时回退缓存")
+        assert err is None
+        assert bookmarks is bf._DEFAULT_BOOKMARKS
+        p_ok("JSON 损坏时回退内置默认书签")
 
     Path(path).unlink(missing_ok=True)
 
@@ -161,9 +160,23 @@ def test_config_inheritance():
 
 # ── 7. 书签路径解析 ──
 
-def test_bookmarks_path_resolved():
-    """书签路径相对于 project_root 解析"""
-    path = _resolve_bookmarks_path()
-    assert path.is_absolute()
-    assert "web_bookmarks.json" in str(path)
-    p_ok(f"书签路径解析为绝对路径: {path}")
+def test_bookmarks_relative_path_resolved(tmp_path):
+    """书签相对路径基于 project_root 解析"""
+    import openakita.tools.handlers.batch_web_fetch as bf
+
+    (tmp_path / "web_bookmarks.json").write_text(
+        json.dumps({"bookmarks": [{"name": "T", "url": "https://t.com"}]}),
+        encoding="utf-8",
+    )
+    bf._bookmark_cache = None
+    bf._bookmark_mtime = 0.0
+
+    with (
+        patch.object(bf.settings, "bookmarks_path", "web_bookmarks.json"),
+        patch.object(bf.settings, "project_root", tmp_path),
+    ):
+        bookmarks, err = _load_bookmarks()
+        assert err is None
+        assert len(bookmarks) == 1
+        assert bookmarks[0]["url"] == "https://t.com"
+    p_ok("书签相对路径基于 project_root 解析成功")

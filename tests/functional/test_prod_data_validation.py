@@ -1,6 +1,7 @@
 """
 生产数据交叉验证脚本
-读取安装版 D:\Akita\workspaces\default\data\ 下的真实文件，验证本次修复是否正确识别数据。
+读取当前工作区 data/ 下的真实文件，验证本次修复是否正确识别数据。
+react_traces 数据量不足 (<50 条) 时整个模块自动跳过。
 """
 
 from __future__ import annotations
@@ -9,9 +10,25 @@ import json
 import os
 import sys
 from collections import Counter
-from pathlib import Path
 
-PROD_DATA = Path(r"D:\Akita\workspaces\default\data")
+import pytest
+
+from openakita.config import settings
+
+PROD_DATA = settings.data_dir
+
+# 本模块断言的是生产 traces 数据特征 (≥50 条等), 数据量不足时跳过整个模块
+_traces_dir = PROD_DATA / "react_traces"
+_trace_file_count = (
+    sum(1 for d in _traces_dir.iterdir() if d.is_dir() for _ in d.glob("*.json"))
+    if _traces_dir.is_dir()
+    else 0
+)
+if _trace_file_count < 50:
+    pytest.skip(
+        f"react_traces 数据不足 ( {_trace_file_count}/50, {_traces_dir}), 跳过生产数据验证",
+        allow_module_level=True,
+    )
 
 PASS = 0
 FAIL = 0
@@ -219,7 +236,7 @@ def test_draft_promotion():
 # ====================================================================
 def main():
     print("=" * 60)
-    print("生产数据交叉验证 (D:\\Akita\\workspaces\\default\\data)")
+    print(f"生产数据交叉验证 ({PROD_DATA})")
     print("=" * 60)
 
     test_result_field_fix()

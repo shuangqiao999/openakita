@@ -4,27 +4,48 @@
 将工具定义从 agent.py 抽离出来，按类别组织。
 每个文件定义一类工具，最后统一导出。
 
-遵循 tool-definition-spec.md 规范。
+遵循 tool-definition-spec.md 规范（定义是 Python dict 列表，不是 JSON 文件）。
 
 结构：
-- base.py         # 基础类型、验证器、构建器
-- browser.py      # Browser 工具（11 个）
-- filesystem.py   # File System 工具（8 个）
-- skills.py       # Skills 工具（7 个）
-- memory.py       # Memory 工具（3 个）
-- scheduled.py    # Scheduled Tasks 工具（5 个）
-- im_channel.py   # IM Channel 工具（4 个）
-- profile.py      # User Profile 工具（3 个）
-- system.py       # System 工具（7 个）
-- mcp.py          # MCP 工具（8 个）
-- plan.py         # Todo & Plan 工具（6 个）
-- web_search.py   # Web Search 工具（2 个）
-- web_fetch.py    # Web Fetch 工具（1 个）
-- code_quality.py # Code Quality 工具（1 个）
-- search.py       # Search 工具（1 个）
-- mode.py         # Mode 工具（1 个）
-- notebook.py     # Notebook 工具（1 个）
-- config.py       # Config 工具（1 个，统一配置管理）
+- base.py             # 基础类型、验证器、ToolBuilder / build_detail 构建器
+- filesystem.py       # File System 工具
+- skills.py           # Skills 工具
+- skill_store.py      # Skill Store 工具（hub_enabled 时加载）
+- memory.py           # Memory 工具
+- knowledge.py        # Knowledge Base 工具
+- browser.py          # Browser 工具（基于 Playwright）
+- scheduled.py        # Scheduled Tasks 工具
+- im_channel.py       # IM Channel 工具
+- system.py           # System 工具
+- powershell.py       # PowerShell 工具
+- profile.py          # User Profile 工具
+- mcp.py              # MCP 工具
+- plan.py             # Todo & Plan 工具
+- web_search.py       # Web Search 工具
+- web_fetch.py        # Web Fetch 工具
+- batch_web_fetch.py  # Batch Web Fetch 工具
+- search.py           # Search 工具
+- code_quality.py     # Code Quality 工具
+- mode.py             # Mode 工具
+- notebook.py         # Notebook 工具
+- config.py           # Config 工具（统一配置管理）
+- persona.py          # Persona 工具
+- sticker.py          # Sticker 工具
+- agent.py            # Agent 委托工具
+- agent_hub.py        # Agent Hub 工具（hub_enabled 时加载）
+- agent_package.py    # Agent Package 工具
+- org_setup.py        # Org Setup 工具
+- plugins.py          # Plugin 管理工具
+- opencli.py          # OpenCLI 工具
+- cli_anything.py     # CLI Anything 工具
+- lsp.py              # LSP 工具
+- sleep.py            # Sleep 工具
+- structured_output.py # Structured Output 工具
+- tool_search.py      # Tool Search（deferred 工具发现）
+- worktree.py         # Git Worktree 工具
+
+导出：BASE_TOOLS（常规定义合集）、HUB_TOOLS / AGENT_TOOLS（按需动态加载）、
+get_tool_definition() / get_tool_input_schema()。
 """
 
 # 基础模块
@@ -46,6 +67,7 @@ from .base import (
     validate_tool_definition,
     validate_tool_name,
 )
+from .batch_web_fetch import BATCH_WEB_FETCH_TOOLS
 from .browser import BROWSER_TOOLS
 from .cli_anything import CLI_ANYTHING_TOOLS
 from .code_quality import CODE_QUALITY_TOOLS
@@ -77,7 +99,6 @@ from .structured_output import STRUCTURED_OUTPUT_TOOLS
 from .system import SYSTEM_TOOLS
 from .tool_search import TOOL_SEARCH_TOOLS
 from .web_fetch import WEB_FETCH_TOOLS
-from .batch_web_fetch import BATCH_WEB_FETCH_TOOLS
 from .web_search import WEB_SEARCH_TOOLS
 from .worktree import WORKTREE_TOOLS
 

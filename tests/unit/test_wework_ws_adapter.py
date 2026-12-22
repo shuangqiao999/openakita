@@ -962,11 +962,9 @@ class TestAdapterProperties:
     def test_supports_streaming(self, adapter):
         assert adapter.supports_streaming is True
 
-    def test_upload_media_requires_connection(self, adapter):
+    async def test_upload_media_requires_connection(self, adapter):
         with pytest.raises(ConnectionError, match="WebSocket not connected"):
-            asyncio.get_event_loop().run_until_complete(
-                adapter.upload_media(Path("test.jpg"), "image/jpeg")
-            )
+            await adapter.upload_media(Path("test.jpg"), "image/jpeg")
 
 
 # ==================== Lifecycle ====================

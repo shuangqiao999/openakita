@@ -548,7 +548,10 @@ def _is_up_to_date(source: Path, output: Path) -> bool:
     if not output.exists():
         return False
     try:
-        return output.stat().st_mtime > source.stat().st_mtime
+        # 用 >= 而非 >: NTFS 时间戳粒度为 100ns, 源文件写入与编译产物写入
+        # 可能落在同一 tick (delta=0)。编译产物必然晚于源文件生成, 同 tick
+        # 时应视为最新, 否则会误报 outdated 并触发无谓重编译 (测试抖动根因)。
+        return output.stat().st_mtime >= source.stat().st_mtime
     except Exception:
         return False
 

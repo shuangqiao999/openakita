@@ -2,7 +2,6 @@
 Web Search MCP 服务器
 委托给 openakita.search.engines 共享模块 — 六引擎并行搜索 + DDG/国际Bing兜底。
 """
-import json
 import logging
 import socket
 import time
@@ -15,14 +14,14 @@ from mcp.server.fastmcp import FastMCP
 from openakita.search.engines import (
     ENGINE_TIMEOUT,
     MERGE_LIMIT,
-    get_web_engines,
-    get_news_engines,
-    engine_search_with_retry,
-    merge_dedup_results,
-    ddg_web_search,
-    ddg_news_search,
-    fallback_engines_search,
     all_failed_response,
+    ddg_news_search,
+    ddg_web_search,
+    engine_search_with_retry,
+    fallback_engines_search,
+    get_news_engines,
+    get_web_engines,
+    merge_dedup_results,
 )
 
 logger = logging.getLogger(__name__)

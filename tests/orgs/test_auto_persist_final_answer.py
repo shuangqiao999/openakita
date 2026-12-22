@@ -97,7 +97,7 @@ def runtime_with_blackboard(persisted_org, mock_runtime, org_dir, tmp_path):
 
 
 class TestRegisterFileOutputCounter:
-    def test_counter_starts_at_zero_and_increments(
+    async def test_counter_starts_at_zero_and_increments(
         self, runtime_with_blackboard, persisted_org, tmp_path
     ):
         rt = runtime_with_blackboard
@@ -152,7 +152,7 @@ class TestRegisterFileOutputCounter:
         assert registered is None
         assert rt._node_files_registered_in_task.get(cache_key, 0) == 0
 
-    def test_different_nodes_independent_counters(
+    async def test_different_nodes_independent_counters(
         self, runtime_with_blackboard, persisted_org, tmp_path
     ):
         rt = runtime_with_blackboard
@@ -213,7 +213,7 @@ class TestAutoPersistNodeFinalAnswer:
         )
         assert out is None
 
-    def test_normal_path_writes_file_and_increments_counter(
+    async def test_normal_path_writes_file_and_increments_counter(
         self, runtime_with_blackboard, persisted_org, tmp_path
     ):
         rt = runtime_with_blackboard
@@ -243,7 +243,7 @@ class TestAutoPersistNodeFinalAnswer:
         cache_key = f"{persisted_org.id}:{node_id}"
         assert rt._node_files_registered_in_task[cache_key] == 1
 
-    def test_path_traversal_in_title_is_neutralized(
+    async def test_path_traversal_in_title_is_neutralized(
         self, runtime_with_blackboard, persisted_org, tmp_path
     ):
         rt = runtime_with_blackboard

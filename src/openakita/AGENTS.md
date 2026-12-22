@@ -16,8 +16,8 @@ Python backend for the OpenAkita multi-agent AI assistant.
 | `agents/orchestrator.py` | Multi-agent message routing, delegation, timeout, health monitoring |
 | `agents/factory.py` | Creates Agent instances from AgentProfile, manages instance pool |
 | `agents/profile.py` | AgentProfile dataclass, ProfileStore persistence |
-| `tools/handlers/` | Tool implementations (one file per tool or tool group) |
-| `tools/definitions/` | Tool JSON schemas for LLM function calling |
+| `tools/handlers/` | Tool implementations — handler class with `TOOLS` attribute + `create_handler(agent)` factory, registered per-Agent in `core/agent.py` |
+| `tools/definitions/` | Tool definitions as Python dicts grouped by category (`*_TOOLS` lists, merged into `BASE_TOOLS` in `__init__.py`); `base.py` provides `ToolBuilder` / `build_detail` / validators |
 | `channels/gateway.py` | MessageGateway — unified IM message routing |
 | `channels/adapters/` | IM platform adapters (telegram, feishu, dingtalk, etc.) |
 | `memory/unified_store.py` | Three-layer memory: core, semantic, conversation traces |
@@ -27,10 +27,11 @@ Python backend for the OpenAkita multi-agent AI assistant.
 
 ## Adding a New Tool
 
-1. Create handler in `tools/handlers/your_tool.py` — implement the async function
-2. Create definition in `tools/definitions/your_tool.json` — JSON schema for LLM
-3. Register in `tools/catalog.py` if not auto-discovered
-4. Create SKILL.md in `skills/system/your-tool/SKILL.md` with description and examples
+1. Create definition in `tools/definitions/your_tool.py` — export a `YOUR_TOOL_TOOLS` list of dicts (`name` / `description` / `input_schema`, optionally `detail` via `build_detail()`); add the list to `BASE_TOOLS` in `definitions/__init__.py`
+2. Create handler in `tools/handlers/your_tool.py` — handler class with a `TOOLS` class attribute (list of tool names) and a `create_handler(agent)` factory function
+3. Wire the handler in `core/agent.py` — import the factory and call `self.handler_registry.register("your_tool", create_your_tool_handler(self))`
+4. Catalog is automatic — `ToolCatalog` builds the system-prompt tool list from the definitions; no manual registration needed. Only add a tool to `CATALOG_EXCLUDED_TOOLS` in `tools/catalog.py` if it should bypass the textual catalog and always get the full schema
+5. Create SKILL.md in `skills/system/your-tool/SKILL.md` with description and examples
 
 ## Adding a New API Route
 

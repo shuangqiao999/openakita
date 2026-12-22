@@ -18,7 +18,7 @@ OpenAkita 自进化系统 全流程端到端测试 (LMStudio Live)
   E. RuntimeMetricsCollector (单次扫描/快照/last_collect增量)
   F. DynamicBenchmarkGenerator (变体生成/验证器/任务池/场景化生成)
   G. EnvTuner (.env 读写/原子写/回滚)
-  H. PromptOptimizer (变体提议/验证/采样级别)
+  H. (已移除 — PromptOptimizer 模块已删除)
   I. ResearchOrg (提案生成)
   J. PatternLearner (模式学习)
   K. AutoEvolver (失败响应/能力补全)
@@ -513,34 +513,8 @@ def test_env_tuner():
 
 
 # ══════════════════════════════════════════════════════════════════
-# H. PromptOptimizer
+# H. (已移除: PromptOptimizer 模块已删除, 模板校验迁移至 evolution/_utils.validate_template_vars)
 # ══════════════════════════════════════════════════════════════════
-async def test_prompt_optimizer():
-    print("\n" + "=" * 64)
-    print("H. PromptOptimizer", flush=True)
-
-    from openakita.evolution.prompt_optimizer import PromptOptimizer
-
-    agent = await make_agent()
-    optimizer = PromptOptimizer(agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "prompt_opt"))
-
-    check("_brain 可用", optimizer._brain is not None)
-
-    # evolve_step
-    try:
-        result = await optimizer.evolve_step(
-            performance_data={"success_rate": 0.5, "avg_tokens": 200}
-        )
-        check("evolve_step 返回 VariantResult 或 None", result is not None)
-    except Exception as e:
-        skip_test("evolve_step", f"{type(e).__name__}: {e}")
-
-    # validate
-    ok, _ = optimizer._validate_template_vars("你好{name}")
-    check("_validate_template_vars 格式", isinstance(ok, bool))
-
-    # _validate_change_ratio requires PromptVariant — skip standalone test
-    check("_validate_change_ratio 方法存在", hasattr(optimizer, "_validate_change_ratio"))
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -860,7 +834,6 @@ async def amain():
     test_runtime_metrics()
     await test_dynamic_benchmark()
     test_env_tuner()
-    await test_prompt_optimizer()
     await test_research_org()
     await test_pattern_learner()
     await test_auto_evolver()
