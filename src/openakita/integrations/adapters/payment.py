@@ -18,8 +18,8 @@ class AlipayAdapter(BaseAPIAdapter):
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.app_id = config.get("app_id")
-        self.private_key = config.get("private_key")
-        self.alipay_public_key = config.get("alipay_public_key")
+        self.private_key: Any = config.get("private_key")
+        self.alipay_public_key: Any = config.get("alipay_public_key")
         self.gateway = "https://openapi.alipay.com/gateway.do"
 
     async def authenticate(self) -> bool:
@@ -95,7 +95,7 @@ class WeChatPayAdapter(BaseAPIAdapter):
         self.appid = config.get("appid")
         self.mch_id = config.get("mch_id")
         self.api_key = config.get("api_key")
-        self.v3_api_key = config.get("v3_api_key")
+        self.v3_api_key: Any = config.get("v3_api_key")
         self.serial_no = config.get("serial_no")
 
     async def authenticate(self) -> bool:

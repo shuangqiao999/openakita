@@ -337,8 +337,6 @@ module = [
     "openakita.channels.*",
     "openakita.core",
     "openakita.core.*",
-    "openakita.integrations",
-    "openakita.integrations.*",
     "openakita.llm",
     "openakita.llm.*",
     "openakita.memory",

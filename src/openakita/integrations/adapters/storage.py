@@ -23,10 +23,10 @@ class AliyunOSSAdapter(BaseAPIAdapter):
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.access_key_id = config.get("access_key_id")
-        self.access_key_secret = config.get("access_key_secret")
+        self.access_key_secret: Any = config.get("access_key_secret")
         self.bucket = config.get("bucket")
         self.endpoint = config.get("endpoint", "oss-cn-hangzhou.aliyuncs.com")
-        self._session = None
+        self._session: aiohttp.ClientSession | None = None
 
     def _sign(self, method: str, resource: str, headers: dict) -> str:
         date = datetime.utcnow().strftime("%a, %d %b %Y %H:%M:%S GMT")
@@ -88,9 +88,9 @@ class QiniuAdapter(BaseAPIAdapter):
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.access_key = config.get("access_key")
-        self.secret_key = config.get("secret_key")
+        self.secret_key: Any = config.get("secret_key")
         self.bucket = config.get("bucket")
-        self._session = None
+        self._session: aiohttp.ClientSession | None = None
 
     async def authenticate(self) -> bool:
         return bool(self.access_key and self.secret_key)

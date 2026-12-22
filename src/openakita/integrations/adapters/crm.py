@@ -25,7 +25,7 @@ class SalesforceAdapter(BaseAPIAdapter):
         self.consumer_secret = config.get("consumer_secret")
         self.instance_url = None
         self.access_token = None
-        self._session = None
+        self._session: aiohttp.ClientSession | None = None
 
     async def authenticate(self) -> bool:
         if not all([self.username, self.password, self.consumer_key, self.consumer_secret]):
@@ -102,7 +102,7 @@ class FXiaokeAdapter(BaseAPIAdapter):
         self.app_key = config.get("app_key")
         self.app_secret = config.get("app_secret")
         self.access_token = None
-        self._session = None
+        self._session: aiohttp.ClientSession | None = None
 
     async def authenticate(self) -> bool:
         if not self.app_key or not self.app_secret:

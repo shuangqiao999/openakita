@@ -68,7 +68,7 @@ class TencentSMSAdapter(BaseAPIAdapter):
     def __init__(self, config: dict[str, Any]):
         super().__init__(config)
         self.secret_id = config.get("secret_id")
-        self.secret_key = config.get("secret_key")
+        self.secret_key: Any = config.get("secret_key")
         self.app_id = config.get("app_id")
         self.sign_name = config.get("sign_name")
         self.endpoint = "https://sms.tencentcloudapi.com"

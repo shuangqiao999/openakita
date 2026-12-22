@@ -15,7 +15,9 @@ logger = logging.getLogger(__name__)
 class APIError(Exception):
     """API 调用异常"""
 
-    def __init__(self, message: str, status_code: int | None = None, response: dict | None = None):
+    def __init__(
+        self, message: str, status_code: int | None = None, response: dict | str | None = None
+    ):
         self.message = message
         self.status_code = status_code
         self.response = response
@@ -89,12 +91,15 @@ class BaseAPIAdapter(ABC):
         """记录响应日志"""
         logger.debug(f"[{self.name}] {endpoint} - Status: {status}, Duration: {duration:.2f}ms")
 
-    def _handle_error(self, status_code: int, response: dict) -> APIError:
+    def _handle_error(self, status_code: int, response: dict | str) -> APIError:
         """处理错误响应"""
         if status_code == 429:
-            retry_after = response.get("retry_after") or response.get("headers", {}).get(
-                "Retry-After"
-            )
+            # response 可能为 str（如 OSS 的 XML 错误体），dict 才提取 retry_after
+            retry_after = None
+            if isinstance(response, dict):
+                retry_after = response.get("retry_after") or response.get("headers", {}).get(
+                    "Retry-After"
+                )
             return RateLimitError(
                 "API 限流", retry_after=retry_after, status_code=status_code, response=response
             )
