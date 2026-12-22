@@ -941,7 +941,7 @@ class WeChatAdapter(ChannelAdapter):
         cdn_full = (media.get("full_url") or "").strip()
         aes_key_raw = sub.get("aeskey")
         if aes_key_raw:
-            key = bytes.fromhex(aes_key_raw)
+            key: bytes | None = bytes.fromhex(aes_key_raw)
         else:
             aes_b64 = media.get("aes_key", "")
             key = _parse_aes_key(aes_b64) if aes_b64 else None
@@ -1232,7 +1232,7 @@ class WeChatAdapter(ChannelAdapter):
 
     async def _send_text(self, to: str, text: str, ctx_token: str = "") -> str:
         client_id = f"openakita-wechat-{uuid.uuid4().hex[:12]}"
-        body = {
+        body: dict[str, Any] = {
             "msg": {
                 "from_user_id": "",
                 "to_user_id": to,
@@ -1345,7 +1345,7 @@ class WeChatAdapter(ChannelAdapter):
                 },
             }
 
-        body = {
+        body: dict[str, Any] = {
             "msg": {
                 "from_user_id": "",
                 "to_user_id": chat_id,
@@ -1624,7 +1624,7 @@ class WeChatAdapter(ChannelAdapter):
         upload_resp = await self._api_post("ilink/bot/getuploadurl", upload_body)
         self._check_send_response(upload_resp, action="getuploadurl")
         upload_full_url = (upload_resp.get("upload_full_url") or "").strip()
-        upload_param = upload_resp.get("upload_param")
+        upload_param = str(upload_resp.get("upload_param") or "")
         if not upload_full_url and not upload_param:
             logger.error(
                 f"{self.channel_name}: getUploadUrl returned no upload URL, "

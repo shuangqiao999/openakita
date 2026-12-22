@@ -1536,6 +1536,7 @@ class QQBotAdapter(ChannelAdapter):
         chat_id: str,
         file_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
         **kwargs,
     ) -> str:
         """发送文件（file_type=4），支持群聊和 C2C。
@@ -1849,7 +1850,11 @@ class QQBotAdapter(ChannelAdapter):
 
         async with hx.AsyncClient(timeout=60.0) as client:
             response = await client.get(download_url, headers=headers)
-            if response.status_code in (401, 403) and download_url != media.url:
+            if (
+                response.status_code in (401, 403)
+                and download_url != media.url
+                and media.url is not None
+            ):
                 logger.debug("QQ: voice_wav_url auth failed, retrying with original url")
                 response = await client.get(media.url, headers=headers)
             if response.status_code in (401, 403):

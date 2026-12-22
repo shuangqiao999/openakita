@@ -222,7 +222,7 @@ class MediaStorage:
         """获取存储统计"""
         total_size = sum(info.get("size", 0) for info in self._index.values())
 
-        by_channel = {}
+        by_channel: dict[str, int] = {}
         for info in self._index.values():
             channel = info.get("channel", "unknown")
             by_channel[channel] = by_channel.get(channel, 0) + 1

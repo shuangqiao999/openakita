@@ -14,6 +14,7 @@
 
 import asyncio
 import collections
+import concurrent.futures
 import contextlib
 import importlib.util
 import json
@@ -359,9 +360,11 @@ class FeishuAdapter(ChannelAdapter):
             for attempt in range(3):
                 try:
                     req = bot_v3.GetBotInfoRequest.builder().build()
-                    resp = await asyncio.get_running_loop().run_in_executor(
-                        None, lambda _r=req: self._client.bot.v3.bot_info.get(_r)
-                    )
+
+                    def _fetch_bot_info(_r: Any = req) -> Any:
+                        return self._client.bot.v3.bot_info.get(_r)
+
+                    resp = await asyncio.get_running_loop().run_in_executor(None, _fetch_bot_info)
                     if resp.success() and resp.data and resp.data.bot:
                         self._bot_open_id = getattr(resp.data.bot, "open_id", None)
                         logger.info(f"Feishu bot open_id: {self._bot_open_id}")
@@ -865,7 +868,7 @@ class FeishuAdapter(ChannelAdapter):
                 )
 
                 # 添加回调以捕获跨线程投递中的异常，避免静默丢失消息
-                def _on_dispatch_done(f: "asyncio.futures.Future") -> None:
+                def _on_dispatch_done(f: "concurrent.futures.Future") -> None:
                     try:
                         f.result()
                     except Exception as e:
@@ -2984,9 +2987,11 @@ class FeishuAdapter(ChannelAdapter):
                     )
                     .build()
                 )
-                response = await asyncio.get_running_loop().run_in_executor(
-                    None, lambda _r=request: self._client.im.v1.image.create(_r)
-                )
+
+                def _create_image(_r: Any = request) -> Any:
+                    return self._client.im.v1.image.create(_r)
+
+                response = await asyncio.get_running_loop().run_in_executor(None, _create_image)
 
             if response.success():
                 return response.data.image_key if response.data else ""
@@ -3252,7 +3257,6 @@ class FeishuAdapter(ChannelAdapter):
         chat_id: str,
         file_path: str,
         caption: str | None = None,
-        *,
         reply_to: str | None = None,
     ) -> str:
         """
@@ -3322,7 +3326,6 @@ class FeishuAdapter(ChannelAdapter):
         chat_id: str,
         voice_path: str,
         caption: str | None = None,
-        *,
         reply_to: str | None = None,
     ) -> str:
         """
@@ -3453,9 +3456,11 @@ class FeishuAdapter(ChannelAdapter):
                     )
                     .build()
                 )
-                response = await asyncio.get_running_loop().run_in_executor(
-                    None, lambda _r=request: self._client.im.v1.file.create(_r)
-                )
+
+                def _create_file(_r: Any = request) -> Any:
+                    return self._client.im.v1.file.create(_r)
+
+                response = await asyncio.get_running_loop().run_in_executor(None, _create_file)
 
             if response.success():
                 return response.data.file_key if response.data else ""
@@ -3493,7 +3498,7 @@ class FeishuAdapter(ChannelAdapter):
         Returns:
             飞书卡片 JSON（1.0 结构）
         """
-        elements = [
+        elements: list[dict[str, Any]] = [
             {
                 "tag": "markdown",
                 "content": content,

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
-from typing import Any
+from typing import Any, overload
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +61,15 @@ def _cred_bool(val: Any) -> bool | None:
     return bool(val)
 
 
-def _safe_int(val: Any, default: int) -> int:
+@overload
+def _safe_int(val: Any, default: int) -> int: ...
+
+
+@overload
+def _safe_int(val: Any, default: None) -> int | None: ...
+
+
+def _safe_int(val: Any, default: int | None) -> int | None:
     try:
         return int(val)
     except (ValueError, TypeError):

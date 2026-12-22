@@ -206,7 +206,7 @@ class TelegramPairingManager:
 
         return True
 
-    def verify_code(self, chat_id: str, code: str, user_info: dict = None) -> bool:
+    def verify_code(self, chat_id: str, code: str, user_info: dict | None = None) -> bool:
         """
         验证配对码
 
@@ -384,7 +384,7 @@ class TelegramAdapter(ChannelAdapter):
 
         # 配置更长的超时时间（默认 5 秒太短）
         # 如果检测到代理，自动使用
-        request_kwargs = {
+        request_kwargs: dict[str, Any] = {
             "connection_pool_size": 8,
             "connect_timeout": 30.0,
             "read_timeout": 30.0,
@@ -392,7 +392,7 @@ class TelegramAdapter(ChannelAdapter):
             "pool_timeout": 30.0,
         }
 
-        get_updates_kwargs = {
+        get_updates_kwargs: dict[str, Any] = {
             "connection_pool_size": 4,
             "connect_timeout": 30.0,
             "read_timeout": 60.0,
@@ -1831,7 +1831,7 @@ class TelegramAdapter(ChannelAdapter):
         return str(sent.message_id)
 
     async def send_file(
-        self, chat_id: str, file_path: str, caption: str = "", reply_to: str | None = None
+        self, chat_id: str, file_path: str, caption: str | None = None, reply_to: str | None = None
     ) -> str:
         """发送文件"""
         if not self._bot:
@@ -1853,7 +1853,7 @@ class TelegramAdapter(ChannelAdapter):
         return str(sent.message_id)
 
     async def send_voice(
-        self, chat_id: str, voice_path: str, caption: str = "", reply_to: str | None = None
+        self, chat_id: str, voice_path: str, caption: str | None = None, reply_to: str | None = None
     ) -> str:
         """发送语音"""
         if not self._bot:

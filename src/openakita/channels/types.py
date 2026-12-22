@@ -85,7 +85,7 @@ class MediaFile:
     width: int | None = None  # 宽度（图片/视频）
     height: int | None = None  # 高度（图片/视频）
     thumbnail_url: str | None = None  # 缩略图 URL
-    extra: dict = None  # 平台特定的额外数据
+    extra: dict = field(default_factory=dict)  # 平台特定的额外数据
 
     def __post_init__(self):
         """初始化后处理"""

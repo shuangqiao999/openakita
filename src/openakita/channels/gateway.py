@@ -1989,9 +1989,9 @@ class MessageGateway:
 
             # 检查是否是模型相关命令
             if self._model_cmd_handler.is_model_command(user_text):
-                response_text = await self._model_cmd_handler.handle_command(session_key, user_text)
-                if response_text:
-                    await self._send_response(message, response_text)
+                _model_resp = await self._model_cmd_handler.handle_command(session_key, user_text)
+                if _model_resp:
+                    await self._send_response(message, _model_resp)
                     return
 
             # 检查是否是思考模式相关命令
@@ -2003,13 +2003,17 @@ class MessageGateway:
                     user_id=message.user_id,
                     thread_id=message.thread_id,
                 )
-                response_text = await self._thinking_cmd_handler.handle_command(
-                    session_key,
-                    user_text,
-                    _thinking_session,
-                )
-                if response_text:
-                    await self._send_response(message, response_text)
+                _thinking_resp: str | None
+                if _thinking_session is None:
+                    _thinking_resp = "❌ 无法获取会话"
+                else:
+                    _thinking_resp = await self._thinking_cmd_handler.handle_command(
+                        session_key,
+                        user_text,
+                        _thinking_session,
+                    )
+                if _thinking_resp:
+                    await self._send_response(message, _thinking_resp)
                     return
 
             # 检查是否是模式查看命令（/模式 始终可用）
@@ -2051,9 +2055,9 @@ class MessageGateway:
 
             # 检查是否是多Agent相关命令（/切换 /switch /状态 /status /重置 /agent_reset）
             if self._is_agent_command(user_text):
-                response_text = await self._handle_agent_command(message, user_text)
-                if response_text is not None:
-                    await self._send_response(message, response_text)
+                _agent_resp = await self._handle_agent_command(message, user_text)
+                if _agent_resp is not None:
+                    await self._send_response(message, _agent_resp)
                     return
 
             # 自然语言切换多Agent模式 / 切换Agent
@@ -2071,7 +2075,10 @@ class MessageGateway:
                         user_id=message.user_id,
                         thread_id=message.thread_id,
                     )
-                    resp = await self._handle_agent_switch(_switch_session, f"/切换 {arg}")
+                    if _switch_session is None:
+                        resp = "❌ 无法获取会话"
+                    else:
+                        resp = await self._handle_agent_switch(_switch_session, f"/切换 {arg}")
                 else:
                     resp = None
                 if resp:
@@ -3221,7 +3228,7 @@ class MessageGateway:
                 await asyncio.wait_for(_consume_stream(), timeout=_stream_timeout)
         except TimeoutError:
             logger.error("[IM] Streaming agent timed out after %ss", _stream_timeout)
-            if not reply_text:
+            if not reply_text and _stream_timeout is not None:
                 reply_text = self._format_agent_timeout_message(_stream_timeout)
         except Exception as e:
             logger.error(f"[IM] Streaming agent error: {e}", exc_info=True)
@@ -4297,7 +4304,7 @@ class MessageGateway:
             )
             return {}
 
-        results = {}
+        results: dict[str, int] = {}
 
         # 获取目标会话
         sessions = self.session_manager.list_sessions()

@@ -557,7 +557,7 @@ class OneBotAdapter(ChannelAdapter):
 
     # ==================== API 调用 ====================
 
-    async def _call_api(self, action: str, params: dict = None) -> Any:
+    async def _call_api(self, action: str, params: dict | None = None) -> Any:
         ws = self._ws
         if not ws or getattr(ws, "closed", True):
             mode_hint = (
@@ -766,9 +766,9 @@ class OneBotAdapter(ChannelAdapter):
         chat_id: str,
         file_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
         *,
         is_group: bool | None = None,
-        reply_to: str | None = None,
     ) -> str:
         path = Path(file_path)
         if not path.exists():
@@ -809,9 +809,9 @@ class OneBotAdapter(ChannelAdapter):
         chat_id: str,
         voice_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
         *,
         is_group: bool | None = None,
-        reply_to: str | None = None,
     ) -> str:
         path = Path(voice_path)
         if not path.exists():

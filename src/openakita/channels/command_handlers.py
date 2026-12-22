@@ -369,6 +369,9 @@ class ModelCommandHandler:
 
         elif session.step == "confirm":
             if text.lower() == "yes":
+                if session.selected_model is None:
+                    del self._switch_sessions[session_key]
+                    return "❌ 切换会话已失效，请重新输入 /switch"
                 # 执行切换
                 success, msg = self._brain.switch_model(
                     session.selected_model, conversation_id=session_key
@@ -425,6 +428,9 @@ class ModelCommandHandler:
 
         elif session.step == "confirm":
             if text.lower() == "yes":
+                if session.selected_priority is None:
+                    del self._switch_sessions[session_key]
+                    return "❌ 优先级会话已失效，请重新输入 /priority"
                 # 执行优先级更新
                 success, msg = self._brain.update_model_priority(session.selected_priority)
                 del self._switch_sessions[session_key]

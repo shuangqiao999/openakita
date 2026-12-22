@@ -1569,7 +1569,7 @@ class WeWorkWsAdapter(ChannelAdapter):
 
             from PIL import Image
 
-            img = Image.open(path)
+            img: Image.Image = Image.open(path)
             if img.mode in ("RGBA", "P", "LA"):
                 img = img.convert("RGB")
             if img.width > MSG_ITEM_IMAGE_MAX_WIDTH:
@@ -1604,6 +1604,7 @@ class WeWorkWsAdapter(ChannelAdapter):
         chat_id: str,
         file_path: str,
         caption: str | None = None,
+        reply_to: str | None = None,
         **kwargs,
     ) -> str:
         """Send a file: prefer WS upload, fallback to webhook, then markdown hint."""
@@ -1874,7 +1875,7 @@ class WeWorkWsAdapter(ChannelAdapter):
                             logger.info(
                                 "[stream_reply] Fallback via response_url succeeded, skipping raise"
                             )
-                            return
+                            return stream_id
                         self._enqueue_pending_reply(req_id, text, message)
                     raise RuntimeError(f"WeWorkWS: stream reply failed at chunk {i}") from e
         finally:

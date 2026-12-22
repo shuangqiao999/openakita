@@ -13,6 +13,7 @@
 """
 
 import asyncio
+import concurrent.futures
 import contextlib
 import json
 import logging
@@ -801,7 +802,7 @@ class DingTalkAdapter(ChannelAdapter):
                     del self._seen_message_ids[k]
             # 容量保护：如果仍超上限，移除最旧的
             if len(self._seen_message_ids) >= self._seen_message_ids_max:
-                oldest = min(self._seen_message_ids, key=self._seen_message_ids.get)
+                oldest = min(self._seen_message_ids, key=lambda k: self._seen_message_ids[k])
                 del self._seen_message_ids[oldest]
             self._seen_message_ids[dedup_key] = now
 
@@ -885,7 +886,7 @@ class DingTalkAdapter(ChannelAdapter):
         if main_loop is not None and self._running and not main_loop.is_closed():
             future = asyncio.run_coroutine_threadsafe(self._emit_message(unified), main_loop)
 
-            def _on_emit_done(f: "asyncio.futures.Future") -> None:
+            def _on_emit_done(f: "concurrent.futures.Future") -> None:
                 try:
                     f.result()
                 except Exception as e:
@@ -1176,7 +1177,7 @@ class DingTalkAdapter(ChannelAdapter):
         headers = {"x-acs-dingtalk-access-token": self._access_token}
 
         if finished:
-            body = {
+            body: dict[str, Any] = {
                 "outTrackId": out_track_id,
                 "cardData": {
                     "cardParamMap": {
@@ -1816,7 +1817,7 @@ class DingTalkAdapter(ChannelAdapter):
 
         if is_group:
             url = f"{self.API_NEW}/robot/groupMessages/send"
-            data = {
+            data: dict[str, Any] = {
                 "robotCode": self.config.app_key,
                 "openConversationId": chat_id,
                 "msgKey": "sampleImageMsg",
@@ -1934,7 +1935,7 @@ class DingTalkAdapter(ChannelAdapter):
 
             if is_group:
                 url = f"{self.API_NEW}/robot/groupMessages/send"
-                data = {
+                data: dict[str, Any] = {
                     "robotCode": self.config.app_key,
                     "openConversationId": chat_id,
                     "msgKey": "sampleFile",

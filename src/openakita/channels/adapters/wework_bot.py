@@ -991,8 +991,8 @@ class WeWorkBotAdapter(ChannelAdapter):
         msg_items = mixed_data.get("msg_item", [])
 
         text_parts = []
-        images = []
-        files = []
+        images: list[MediaFile] = []
+        files: list[MediaFile] = []
 
         for item in msg_items:
             item_type = item.get("msgtype", "")
@@ -1542,7 +1542,7 @@ class WeWorkBotAdapter(ChannelAdapter):
 
             from PIL import Image
 
-            img = Image.open(io.BytesIO(raw_data))
+            img: Image.Image = Image.open(io.BytesIO(raw_data))
             # 转换为 RGB（移除 alpha 通道）
             if img.mode in ("RGBA", "LA", "P"):
                 img = img.convert("RGB")

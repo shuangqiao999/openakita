@@ -98,7 +98,7 @@ def _compress_with_pil(
         return None
 
     try:
-        img = Image.open(io.BytesIO(raw_bytes))
+        img: Image.Image = Image.open(io.BytesIO(raw_bytes))
     except Exception as e:
         logger.warning(f"[ImagePrep] PIL cannot open image: {e}")
         return None
