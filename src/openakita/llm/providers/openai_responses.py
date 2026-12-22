@@ -26,6 +26,7 @@ from ..converters.tools import (
 from ..model_registry import resolve_output_token_budget
 from ..types import (
     AuthenticationError,
+    ContentBlockType,
     EndpointConfig,
     LLMError,
     LLMRequest,
@@ -122,19 +123,22 @@ class OpenAIResponsesProvider(OpenAIProvider):
             )
 
             if response.status_code >= 400:
-                body = (response.text or "")[:500]
+                err_body = (response.text or "")[:500]
                 if response.status_code == 401:
-                    raise AuthenticationError(f"Authentication failed: {body}", status_code=401)
+                    raise AuthenticationError(f"Authentication failed: {err_body}", status_code=401)
                 if response.status_code == 429:
                     retry_after = response.headers.get("retry-after")
-                    raw_body = f"{body}\nretry-after: {retry_after}" if retry_after else body
+                    raw_body = (
+                        f"{err_body}\nretry-after: {retry_after}" if retry_after else err_body
+                    )
                     raise RateLimitError(
-                        f"Rate limit exceeded: {body}",
+                        f"Rate limit exceeded: {err_body}",
                         status_code=429,
                         raw_body=raw_body,
                     )
                 raise LLMError(
-                    f"API error ({response.status_code}): {body}", status_code=response.status_code
+                    f"API error ({response.status_code}): {err_body}",
+                    status_code=response.status_code,
                 )
 
             from json import JSONDecodeError
@@ -269,7 +273,7 @@ class OpenAIResponsesProvider(OpenAIProvider):
 
     def _parse_response(self, data: dict) -> LLMResponse:
         output_items = data.get("output", [])
-        content_blocks = []
+        content_blocks: list[ContentBlockType] = []
         has_tool_calls = False
 
         text_content = ""

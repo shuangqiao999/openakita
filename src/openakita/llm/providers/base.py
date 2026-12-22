@@ -12,6 +12,7 @@ import time
 from abc import ABC, abstractmethod
 from collections import deque
 from collections.abc import AsyncIterator
+from typing import Any
 
 from ..types import EndpointConfig, LLMRequest, LLMResponse, normalize_base_url
 
@@ -602,7 +603,7 @@ async def ensure_provider_http_client(
             if attach_x_api_key:
                 request.headers["x-api-key"] = api_key_for_hook
 
-    client_kwargs = {
+    client_kwargs: dict[str, Any] = {
         "timeout": build_httpx_timeout(timeout_value, default=60.0),
         "follow_redirects": True,
         "trust_env": False,

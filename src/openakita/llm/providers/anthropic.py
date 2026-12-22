@@ -24,6 +24,7 @@ from ..model_registry import get_model_capabilities, get_thinking_budget
 from ..sse import parse_sse_stream
 from ..types import (
     AuthenticationError,
+    ContentBlockType,
     EndpointConfig,
     LLMError,
     LLMRequest,
@@ -110,8 +111,8 @@ class AnthropicProvider(LLMProvider):
             if response.status_code >= 400:
                 from .base import raise_provider_http_error
 
-                body = (response.text or "")[:500]
-                raise_provider_http_error(response.status_code, body, response.headers)
+                err_body = (response.text or "")[:500]
+                raise_provider_http_error(response.status_code, err_body, response.headers)
 
             data = response.json()
             self.mark_healthy()
@@ -202,7 +203,7 @@ class AnthropicProvider(LLMProvider):
             return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
         static_part = system[:idx]
         dynamic_part = system[idx:]
-        blocks = [
+        blocks: list[dict] = [
             {"type": "text", "text": static_part, "cache_control": {"type": "ephemeral"}},
             {"type": "text", "text": dynamic_part},
         ]
@@ -318,7 +319,7 @@ class AnthropicProvider(LLMProvider):
         - 检测并解析 <minimax:tool_call> 格式
         - 转换为标准的 ToolUseBlock
         """
-        content_blocks = []
+        content_blocks: list[ContentBlockType] = []
         has_tool_calls = False
         text_content = ""  # 收集文本内容，用于检测文本格式工具调用
         thinking_content = ""  # 收集 thinking 内容，检测嵌入的工具调用

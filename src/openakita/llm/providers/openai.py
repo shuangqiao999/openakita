@@ -30,6 +30,7 @@ from ..converters.tools import (
 from ..model_registry import get_model_capabilities, resolve_output_token_budget
 from ..types import (
     AuthenticationError,
+    ContentBlockType,
     EndpointConfig,
     LLMError,
     LLMRequest,
@@ -313,15 +314,15 @@ class OpenAIProvider(LLMProvider):
             )
 
             if response.status_code >= 400:
-                body = (response.text or "")[:500]
+                err_body = (response.text or "")[:500]
                 logger.error(
                     "[OpenAIProvider] upstream non-stream error status=%s body=%s",
                     response.status_code,
-                    body[:1000],
+                    err_body[:1000],
                 )
                 raise_provider_http_error(
                     response.status_code,
-                    body,
+                    err_body,
                     response.headers,
                     humanize=_humanize_upstream_error,
                 )
@@ -838,7 +839,7 @@ class OpenAIProvider(LLMProvider):
             if request.enable_thinking or is_always_thinking:
                 depth_map = {"low": "low", "medium": "medium", "high": "high", "max": "high"}
                 depth = _normalize_thinking_depth(request.thinking_depth or "medium")
-                effort = depth_map.get(depth or "medium", "medium")
+                effort: str | None = depth_map.get(depth or "medium", "medium")
                 body["reasoning"] = {"effort": effort}
             else:
                 body.pop("reasoning", None)
@@ -1047,7 +1048,7 @@ class OpenAIProvider(LLMProvider):
     def _parse_responses_api(self, data: dict, output: list) -> LLMResponse:
         """解析 OpenAI Responses API 格式的响应。"""
         text = self._extract_from_responses_output(output)
-        content_blocks = [TextBlock(text=text)] if text else []
+        content_blocks: list[ContentBlockType] = [TextBlock(text=text)] if text else []
 
         usage_data = data.get("usage", {})
         usage = Usage(
@@ -1090,7 +1091,7 @@ class OpenAIProvider(LLMProvider):
 
         choice = choices[0]
         message = choice.get("message", {})
-        content_blocks = []
+        content_blocks: list[ContentBlockType] = []
         has_tool_calls = False
 
         # 文本内容 — 兼容 string 和 array 两种格式

@@ -8,6 +8,7 @@ LLM 统一类型定义
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Any
 from urllib.parse import urlparse
 
 _OPENAI_ENDPOINT_SUFFIXES = (
@@ -282,7 +283,7 @@ class ToolResultBlock(ContentBlock):
         return "\n".join(texts)
 
     def to_dict(self) -> dict:
-        result = {
+        result: dict[str, Any] = {
             "type": "tool_result",
             "tool_use_id": self.tool_use_id,
             "content": self.content,

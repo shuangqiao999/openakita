@@ -5,11 +5,12 @@
 """
 
 import json
+from typing import Any
 
 from ..types import (
     AudioBlock,
     AudioContent,
-    ContentBlock,
+    ContentBlockType,
     DocumentBlock,
     DocumentContent,
     ImageBlock,
@@ -356,7 +357,7 @@ def _convert_single_message_to_openai(
             tool_uses = [b for b in other_blocks if isinstance(b, ToolUseBlock)]
             text_blocks = [b for b in other_blocks if isinstance(b, TextBlock)]
 
-            assistant_msg = {"role": "assistant"}
+            assistant_msg: dict[str, Any] = {"role": "assistant"}
 
             # 文本内容
             text_content = ""
@@ -481,7 +482,7 @@ def convert_messages_from_openai(messages: list[dict]) -> tuple[list[Message], s
             continue
 
         if role == "assistant":
-            content_blocks = []
+            content_blocks: list[ContentBlockType] = []
 
             # 文本内容
             if content:
@@ -520,7 +521,7 @@ def convert_messages_from_openai(messages: list[dict]) -> tuple[list[Message], s
     return result, system
 
 
-def _convert_openai_content_to_blocks(content: list[dict]) -> list[ContentBlock]:
+def _convert_openai_content_to_blocks(content: list[dict]) -> list[ContentBlockType]:
     """将 OpenAI 内容列表转换为内容块
 
     支持的类型:
@@ -532,7 +533,7 @@ def _convert_openai_content_to_blocks(content: list[dict]) -> list[ContentBlock]
     """
     from .multimodal import convert_openai_image_to_internal
 
-    blocks = []
+    blocks: list[ContentBlockType] = []
     for item in content:
         item_type = item.get("type", "")
 

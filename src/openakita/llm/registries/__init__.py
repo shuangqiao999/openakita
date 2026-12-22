@@ -198,7 +198,10 @@ def reload_registries() -> int:
 
         for slug, reg in PLUGIN_REGISTRY_MAP.items():
             if slug not in {r.info.slug for r in ALL_REGISTRIES}:
-                ALL_REGISTRIES.append(reg)
+                # PLUGIN_REGISTRY_MAP 值类型为 object (插件注册边界),
+                # 仅接受合法 ProviderRegistry, 避免后续 r.info 访问失败
+                if isinstance(reg, ProviderRegistry):
+                    ALL_REGISTRIES.append(reg)
     except ImportError:
         pass
 

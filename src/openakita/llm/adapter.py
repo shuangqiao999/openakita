@@ -6,9 +6,11 @@ LLM 适配层
 
 import logging
 from dataclasses import dataclass, field
+from typing import Any
 
 from .client import LLMClient, get_default_client
 from .types import (
+    ContentBlockType,
     ImageBlock,
     ImageContent,
     LLMResponse,
@@ -132,7 +134,7 @@ class LLMAdapter:
                 messages.append(Message(role=role, content=content))
             elif isinstance(content, list):
                 # 处理多模态内容
-                blocks = []
+                blocks: list[ContentBlockType] = []
                 for part in content:
                     if isinstance(part, dict):
                         part_type = part.get("type", "")
@@ -195,7 +197,7 @@ class LLMAdapter:
         # 提取工具调用
         tool_calls = []
         for tc in response.tool_calls:
-            d = {
+            d: dict[str, Any] = {
                 "type": "tool_use",
                 "id": tc.id,
                 "name": tc.name,

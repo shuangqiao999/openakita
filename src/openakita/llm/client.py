@@ -32,6 +32,7 @@ from .types import (
     AudioBlock,
     AuthenticationError,
     ContentBlock,
+    ContentBlockType,
     DocumentBlock,
     EndpointConfig,
     ImageBlock,
@@ -2206,7 +2207,7 @@ class LLMClient:
                 downgraded.append(msg)
                 continue
 
-            rebuilt: list[ContentBlock] = []
+            rebuilt: list[ContentBlockType] = []
             tool_call_names: list[str] = []
             for block in msg.content:
                 if isinstance(block, ToolUseBlock):
@@ -2584,8 +2585,8 @@ class LLMClient:
                     is_healthy=provider.is_healthy,
                     is_current=True,
                     is_override=True,
-                    capabilities=config.capabilities,
-                    note=config.note,
+                    capabilities=config.capabilities or [],
+                    note=config.note or "",
                 )
 
         # 否则返回优先级最高的健康端点
@@ -2600,8 +2601,8 @@ class LLMClient:
                     is_healthy=True,
                     is_current=True,
                     is_override=False,
-                    capabilities=config.capabilities,
-                    note=config.note,
+                    capabilities=config.capabilities or [],
+                    note=config.note or "",
                 )
 
         return None
@@ -2653,7 +2654,7 @@ class LLMClient:
         if self._endpoint_override:
             current_name = self._endpoint_override.endpoint_name
 
-        models = []
+        models: list[ModelInfo] = []
         for provider in sorted(self._providers.values(), key=lambda p: p.config.priority):
             config = provider.config
             is_current = False
@@ -2675,8 +2676,8 @@ class LLMClient:
                     is_healthy=provider.is_healthy,
                     is_current=is_current,
                     is_override=is_override,
-                    capabilities=config.capabilities,
-                    note=config.note,
+                    capabilities=config.capabilities or [],
+                    note=config.note or "",
                 )
             )
 
