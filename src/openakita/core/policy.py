@@ -1551,9 +1551,16 @@ class PolicyEngine:
                 f"累计拒绝={self._total_denials}, Agent 进入只读模式"
             )
             try:
+                from .engine_bridge import fire_in_api
                 from .events_bus import broadcast_event
 
-                task = asyncio.ensure_future(
+                # fire_in_api 是项目规范的 fire-and-forget 桥 (WS 广播链路通用):
+                # 无运行事件循环时显式 coro.close()。_on_deny 可从同步上下文调用,
+                # 原 ensure_future 路径会先创建 broadcast_event(...) 协程再因无循环
+                # 抛 RuntimeError 被 except 吞掉, 协程未 await 即被 GC 而触发
+                # "coroutine was never awaited" RuntimeWarning。双循环激活时广播
+                # 直达 WS 所在 API 循环; 任务由 _pending_fire_tasks 跟踪、shutdown 清理。
+                fire_in_api(
                     broadcast_event(
                         "security:death_switch",
                         {
@@ -1561,13 +1568,6 @@ class PolicyEngine:
                             "consecutive": self._consecutive_denials,
                             "total": self._total_denials,
                         },
-                    )
-                )
-                task.add_done_callback(
-                    lambda t: (
-                        logger.warning("安全策略WS广播任务异常: %s", t.exception())
-                        if not t.cancelled() and t.exception()
-                        else None
                     )
                 )
             except Exception:
