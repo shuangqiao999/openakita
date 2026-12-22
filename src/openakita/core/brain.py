@@ -13,10 +13,12 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+from anthropic.types import ContentBlock as AnthropicContentBlock
 from anthropic.types import Message as AnthropicMessage
 from anthropic.types import MessageParam, ToolParam
+from anthropic.types import StopReason as AnthropicStopReason
 from anthropic.types import TextBlock as AnthropicTextBlock
 from anthropic.types import ToolUseBlock as AnthropicToolUseBlock
 from anthropic.types import Usage as AnthropicUsage
@@ -27,6 +29,7 @@ from ..llm.config import get_default_config_path, load_endpoints_config
 from ..llm.types import (
     AudioBlock,
     AudioContent,
+    ContentBlockType,
     DocumentBlock,
     DocumentContent,
     ImageBlock,
@@ -486,7 +489,9 @@ class Brain:
             )
 
         use_compiler = self._compiler_available()
-        primary_client = self._compiler_client if use_compiler else self._llm_client
+        primary_client = (
+            self._compiler_client if use_compiler and self._compiler_client else self._llm_client
+        )
         primary_label = "compiler" if use_compiler else "main"
 
         any_text_yielded = False
@@ -635,7 +640,7 @@ class Brain:
     # ========================================================================
 
     def messages_create(
-        self, use_thinking: bool = None, thinking_depth: str | None = None, **kwargs
+        self, use_thinking: bool | None = None, thinking_depth: str | None = None, **kwargs
     ) -> AnthropicMessage:
         """
         调用 LLM API（通过 LLMClient）
@@ -710,7 +715,7 @@ class Brain:
 
     async def messages_create_async(
         self,
-        use_thinking: bool = None,
+        use_thinking: bool | None = None,
         thinking_depth: str | None = None,
         cancel_event: asyncio.Event | None = None,
         **kwargs,
@@ -807,7 +812,7 @@ class Brain:
 
     async def messages_create_stream(
         self,
-        use_thinking: bool = None,
+        use_thinking: bool | None = None,
         thinking_depth: str | None = None,
         **kwargs,
     ):
@@ -959,7 +964,9 @@ class Brain:
             role = msg.get("role", "user") if isinstance(msg, dict) else msg["role"]
             content = msg.get("content", "") if isinstance(msg, dict) else msg["content"]
             # 提取 reasoning_content（用于 Kimi 等支持思考的模型）
-            reasoning_content = msg.get("reasoning_content") if isinstance(msg, dict) else None
+            reasoning_content = cast(
+                str | None, msg.get("reasoning_content") if isinstance(msg, dict) else None
+            )
 
             if isinstance(content, str):
                 result.append(
@@ -967,7 +974,7 @@ class Brain:
                 )
             elif isinstance(content, list):
                 # 复杂内容（多模态、工具调用等）
-                blocks = []
+                blocks: list[ContentBlockType] = []
                 for part in content:
                     if isinstance(part, dict):
                         part_type = part.get("type", "")
@@ -1236,8 +1243,8 @@ class Brain:
                 result.append(
                     Tool(
                         name=name,
-                        description=description,
-                        input_schema=schema,
+                        description=cast(str, description),
+                        input_schema=cast(dict, schema),
                     )
                 )
 
@@ -1313,7 +1320,7 @@ class Brain:
         - Agent 层会保留完整内容用于消息历史回传
         """
         # 转换内容块
-        content_blocks = []
+        content_blocks: list[AnthropicContentBlock] = []
         thinking_texts = []
 
         for block in response.content:
@@ -1347,7 +1354,8 @@ class Brain:
             if content_blocks and hasattr(content_blocks[0], "text"):
                 # 合并到第一个文本块
                 content_blocks[0] = AnthropicTextBlock(
-                    type="text", text=thinking_content + "\n" + content_blocks[0].text
+                    type="text",
+                    text=thinking_content + "\n" + cast(AnthropicTextBlock, content_blocks[0]).text,
                 )
             else:
                 # 插入新的文本块
@@ -1358,7 +1366,7 @@ class Brain:
             content_blocks.append(AnthropicTextBlock(type="text", text=""))
 
         # 转换 stop_reason
-        stop_reason_map = {
+        stop_reason_map: dict[StopReason, AnthropicStopReason] = {
             StopReason.END_TURN: "end_turn",
             StopReason.MAX_TOKENS: "max_tokens",
             StopReason.TOOL_USE: "tool_use",
@@ -1491,7 +1499,7 @@ class Brain:
     # ========================================================================
 
     def _dump_llm_request(
-        self, system: str, messages: list, tools: list, caller: str = "unknown"
+        self, system: str, messages: list, tools: list | None, caller: str = "unknown"
     ) -> str:
         """
         保存 LLM 请求到调试文件

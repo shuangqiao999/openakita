@@ -13,7 +13,7 @@ import re
 import time as _time
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 if TYPE_CHECKING:
     from .brain import Brain
@@ -1167,28 +1167,31 @@ def _parse_bool(value: str, default: bool = False) -> bool:
     return parse_bool(value, default=default)
 
 
-def _parse_enum(value: str, enum_cls: type[Enum], default: Enum) -> Enum:
+_E = TypeVar("_E", bound=Enum)
+
+
+def _parse_enum(value: str, enum_cls: type[_E], default: _E | None) -> _E:
     normalized = str(value or "").strip().lower().strip("'\"")
     if not normalized:
-        return default
+        return cast(_E, default)
     for item in enum_cls:
         if normalized in {item.value.lower(), item.name.lower(), str(item).lower()}:
             return item
-    return default
+    return cast(_E, default)
 
 
 def _parse_enum_list(
     value: str,
-    enum_cls: type[Enum],
-    aliases: dict[str, Enum] | None = None,
-) -> list[Enum]:
+    enum_cls: type[_E],
+    aliases: dict[str, _E] | None = None,
+) -> list[_E]:
     aliases = aliases or {}
-    result: list[Enum] = []
+    result: list[_E] = []
     for raw in _parse_list(value):
         normalized = raw.strip().lower().strip("'\"")
         item = aliases.get(normalized)
         if item is None:
-            item = _parse_enum(normalized, enum_cls, None)  # type: ignore[arg-type]
+            item = _parse_enum(normalized, enum_cls, None)
         if item is not None and item not in result:
             result.append(item)
     return result

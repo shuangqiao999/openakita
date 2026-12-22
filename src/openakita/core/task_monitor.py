@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -746,7 +747,7 @@ class RetrospectStorage:
                 if kw in record.retrospect_result:
                     issue_counts[kw] += 1
 
-        common_issues = [
+        common_issues: list[dict[str, Any]] = [
             {"issue": kw, "count": count} for kw, count in issue_counts.items() if count > 0
         ]
         common_issues.sort(key=lambda x: x["count"], reverse=True)

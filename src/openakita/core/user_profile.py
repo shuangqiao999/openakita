@@ -644,7 +644,7 @@ class UserProfileManager:
 
         def get_value(key: str) -> str:
             item = self.items.get(key)
-            if item and item.is_collected:
+            if item and item.is_collected and item.value is not None:
                 return item.value
             return "[待学习]"
 

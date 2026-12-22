@@ -423,15 +423,15 @@ class AgentState:
                 if self._last_task_key == session_id:
                     self._last_task_key = ""
             elif not session_id:
-                task = self.current_task
-                if task:
-                    key = task.session_id or task.task_id
+                cur_task = self.current_task
+                if cur_task:
+                    key = cur_task.session_id or cur_task.task_id
                     self._tasks.pop(key, None)
                     if self._last_task_key == key:
                         self._last_task_key = ""
                     logger.debug(
-                        f"[State] Task {task.task_id[:8]} reset "
-                        f"(was {task.status.value}, key={key})"
+                        f"[State] Task {cur_task.task_id[:8]} reset "
+                        f"(was {cur_task.status.value}, key={key})"
                     )
         self.current_task_monitor = None
 

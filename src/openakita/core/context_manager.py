@@ -323,6 +323,7 @@ class ContextManager:
         # the API request body, so they should not inflate context pressure here.
         # Otherwise long-running tasks with many side tools see a large fixed
         # tools_tokens overhead and trip token-anomaly compaction prematurely.
+        effective_tools: list[Any] | None
         if tools:
             effective_tools = [t for t in tools if not (isinstance(t, dict) and t.get("_deferred"))]
         else:
@@ -878,7 +879,7 @@ class ContextManager:
         result = [dict(msg) for msg in messages]
         for job, compressed in zip(compress_jobs, compressed_results, strict=False):
             msg_idx, item_idx, original_text, ctx_type, _ = job
-            if isinstance(compressed, Exception):
+            if isinstance(compressed, BaseException):
                 logger.warning(f"Tool result compression failed: {compressed}")
                 continue
 
@@ -1157,7 +1158,7 @@ class ContextManager:
 
         chunk_summaries = []
         for i, result in enumerate(results):
-            if isinstance(result, Exception):
+            if isinstance(result, BaseException):
                 logger.warning(f"Chunk {i + 1} summarization raised: {result}")
                 max_chars = chunk_target * CHARS_PER_TOKEN
                 fallback = (

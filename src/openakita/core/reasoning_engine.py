@@ -28,7 +28,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..config import settings
 from ..llm.converters.tools import PARSE_ERROR_KEY
@@ -50,6 +50,9 @@ from .response_handler import (
 )
 from .stream_accumulator import StreamAccumulator, post_process_streamed_decision
 from .supervisor import TOKEN_ANOMALY_THRESHOLD, RuntimeSupervisor
+
+if TYPE_CHECKING:
+    from ..plugins.hooks import HookRegistry
 
 _engine_run_ctx: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "openakita_engine_run", default=False
@@ -1049,7 +1052,7 @@ class ReasoningEngine:
         self._state = agent_state
         self._memory_manager = memory_manager
         self._plan_exit_pending = plan_exit_pending
-        self._plugin_hooks = None
+        self._plugin_hooks: HookRegistry | None = None
 
         # Agent Harness: Runtime Supervisor + Resource Budget
         self._supervisor = RuntimeSupervisor(
@@ -5133,7 +5136,7 @@ class ReasoningEngine:
                             try:
                                 from ..tools.handlers.plan import get_active_plan_id
 
-                                _real_id = get_active_plan_id(conversation_id)
+                                _real_id = get_active_plan_id(conversation_id or "")
                                 if _real_id:
                                     _sse_plan_id = _real_id
                             except Exception:
@@ -5164,7 +5167,7 @@ class ReasoningEngine:
                                 try:
                                     from ..tools.handlers.plan import get_active_plan_id
 
-                                    _pf_plan_id = get_active_plan_id(conversation_id) or ""
+                                    _pf_plan_id = get_active_plan_id(conversation_id or "") or ""
                                 except Exception:
                                     pass
                                 yield {
@@ -7954,7 +7957,7 @@ class ReasoningEngine:
             return "tool_result" not in part_types
         return False
 
-    def _build_org_validation_kwargs(self) -> dict[str, object]:
+    def _build_org_validation_kwargs(self) -> dict[str, Any]:
         """从 agent._org_context 拼装组织视角的 verify 上下文 (B4)。
 
         - 严格分支：runtime.get_accepted_child_count(org_id, chain_id)

@@ -20,10 +20,13 @@ import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from .types import Attachment, Episode
 from .unified_store import UnifiedStore
+
+if TYPE_CHECKING:
+    from ..plugins.hooks import HookRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -77,7 +80,7 @@ class RetrievalEngine:
         self.brain = brain
         self._decompose_cache: dict[str, dict] = {}
         self._external_sources: list = []
-        self._plugin_hooks = None
+        self._plugin_hooks: HookRegistry | None = None
         # 查询拆解默认走规则(零延迟)。LLM 拆解(think_lightweight)是一次串行的
         # 额外 LLM 往返，实测在本地模型上给每个中/长查询的"注入记忆前"阶段加上
         # ~950ms，直接推迟首字(TTFT)——而语义召回用的是查询向量、并不依赖这些

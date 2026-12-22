@@ -353,7 +353,7 @@ class ProactiveEngine:
 
         if msg_type == "morning_greeting":
             options = templates.get("morning") or ["早上好！新的一天开始了~"]
-            content = random.choice(options)
+            content: str | None = random.choice(options)
             sticker_mood = "greeting"
 
         elif msg_type == "goodnight":

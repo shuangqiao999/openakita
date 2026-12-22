@@ -315,12 +315,12 @@ class Identity:
         Args:
             include_active_task: 是否包含活跃任务（IM Session 应设为 False）
         """
-        from datetime import datetime, timedelta, timezone
+        from datetime import datetime, timedelta, timezone, tzinfo
 
         try:
             from zoneinfo import ZoneInfo
 
-            tz = ZoneInfo(self._get_configured_timezone())
+            tz: tzinfo = ZoneInfo(self._get_configured_timezone())
         except Exception:
             tz = timezone(timedelta(hours=8))
         now = datetime.now(tz)

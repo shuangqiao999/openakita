@@ -33,6 +33,7 @@ class GlobalLLMRateLimiter:
 
     _instance: "GlobalLLMRateLimiter | None" = None
     _lock: asyncio.Lock
+    _initialized: bool
 
     def __new__(cls) -> "GlobalLLMRateLimiter":
         if cls._instance is None:

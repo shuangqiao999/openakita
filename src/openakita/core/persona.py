@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 # ── 偏好维度定义 ──────────────────────────────────────────────────
 
-PERSONA_DIMENSIONS = {
+PERSONA_DIMENSIONS: dict[str, dict[str, Any]] = {
     "formality": {
         "range": ["very_formal", "formal", "neutral", "casual", "very_casual"],
         "question": "你喜欢我说话正式一点还是随意一点？",

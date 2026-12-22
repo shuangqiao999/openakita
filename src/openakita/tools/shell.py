@@ -19,6 +19,10 @@ import sys
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from ..runtime_envs import ExecutionEnvSpec
 
 logger = logging.getLogger(__name__)
 
@@ -218,7 +222,7 @@ class ShellTool:
         self._is_windows = sys.platform == "win32"
         self._oem_encoding: str | None = None
         self.runtime_env_mode = "shared"
-        self.execution_env_spec = None
+        self.execution_env_spec: ExecutionEnvSpec | None = None
 
     def _apply_runtime_environment(self, env: dict[str, str]) -> dict[str, str]:
         spec = getattr(self, "execution_env_spec", None)

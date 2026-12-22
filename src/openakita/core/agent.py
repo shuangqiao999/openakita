@@ -27,7 +27,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from ..sessions import Session
@@ -42,6 +42,8 @@ from ..memory.json_utils import coerce_text
 # 技能系统 (SKILL.md 规范) — 惰性导入避免循环依赖 (agent → skills → capabilities → core)
 # 实际导入见 Agent.__init__ 内
 if TYPE_CHECKING:
+    from ..plugins.catalog import PluginCatalog
+    from ..runtime_envs import ExecutionEnvSpec
     from ..scheduler import TaskScheduler
     from ..skills.watcher import SkillWatcher
     from ..tools.browser import BrowserManager, PlaywrightTools
@@ -1477,7 +1479,7 @@ class Agent:
         )
 
         # 当前任务监控器（仅在 IM 任务执行期间设置；供 system 工具动态调整超时策略）
-        self._current_task_monitor = None
+        self._current_task_monitor: TaskMonitor | None = None
 
         # 状态
         self._initialized = False
@@ -1494,7 +1496,7 @@ class Agent:
         self._runtime_env_mode = "shared"
         self._runtime_env_dependencies: list[str] = []
         self._runtime_env_python: str | None = None
-        self._execution_env_spec = None
+        self._execution_env_spec: ExecutionEnvSpec | None = None
         self._custom_prompt_suffix: str = ""
         self._preferred_endpoint: str | None = None
         self._endpoint_policy: str = "prefer"
@@ -1554,7 +1556,7 @@ class Agent:
         )
 
         # 插件目录（在 _load_plugins 中设置）
-        self.plugin_catalog = None
+        self.plugin_catalog: PluginCatalog | None = None
 
         # 提示词组装器（委托自 _build_system_prompt 等）
         self.prompt_assembler = PromptAssembler(
@@ -1743,7 +1745,7 @@ class Agent:
         user_always_cats = frozenset(
             list(settings.always_load_categories) + list(self._ALWAYS_KEEP_CATEGORIES)
         )
-        discovered = getattr(self, "_discovered_tools", set())
+        discovered: set[str] = getattr(self, "_discovered_tools", set())
 
         hint_names: set[str] = set()
         if intent_hints and hasattr(self, "tool_catalog"):
@@ -1879,7 +1881,7 @@ class Agent:
         task_monitor=None,
         allow_interrupt_checks: bool = True,
         capture_delivery_receipts: bool = False,
-    ) -> tuple[list[dict], list[str], list | None]:
+    ) -> tuple[list[dict | str], list[str], list | None]:
         """
         [DEPRECATED] 请使用 self.tool_executor.execute_batch() 代替。
 
@@ -2037,7 +2039,7 @@ class Agent:
 
                 # 支持多模态 tool result：处理器可返回 list（文本+图片）
                 if isinstance(result, list):
-                    result_content = result
+                    result_content: list[Any] | str = result
                     # 提取纯文本用于日志/监控
                     result_str = (
                         "\n".join(
@@ -2108,7 +2110,7 @@ class Agent:
                         task_monitor.end_tool_call(result_str, success=success)
 
         if not parallel_enabled:
-            tool_results: list[dict] = []
+            tool_results: list[dict | str] = []
             for tc in tool_calls:
                 idx = len(tool_results)
                 _, out, executed_name, receipts = await _run_one(tc, idx)
@@ -3602,7 +3604,7 @@ class Agent:
             except Exception:
                 pass
 
-        _effective_mode = mode or getattr(self.tool_executor, "_current_mode", "agent")
+        _effective_mode = mode if mode else getattr(self.tool_executor, "_current_mode", "agent")
         _model_id = model_display or getattr(self.brain, "model", "")
         _has_image_atts = getattr(self, "_has_pending_image_attachments", False)
 
@@ -4044,12 +4046,12 @@ class Agent:
     async def _compress_context(
         self,
         messages: list[dict],
-        max_tokens: int = None,
-        system_prompt: str = None,
+        max_tokens: int | None = None,
+        system_prompt: str | None = None,
         conversation_id: str | None = None,
     ) -> list[dict]:
         """委托给统一的 context_manager.compress_if_needed()。"""
-        _sp = system_prompt or getattr(self._context, "system", "")
+        _sp = system_prompt if system_prompt else getattr(self._context, "system", "")
         _tools = getattr(self, "_tools", None)
         _conv_id = conversation_id or getattr(self, "_current_session_id", None)
         _msg_count_before = len(messages)
@@ -4376,7 +4378,7 @@ class Agent:
                 return (
                     [{"role": "system", "content": _resolved}],
                     "desktop",
-                    None,
+                    cast(TaskMonitor, None),
                     conversation_id,
                     None,
                 )
@@ -5532,13 +5534,12 @@ class Agent:
                     conversation_id=conversation_id,
                 )
             )
-            task.add_done_callback(
-                lambda t, sid=session_id: (
+
+            def _on_compress_done(t: asyncio.Task, sid: str = session_id) -> None:
+                if not t.cancelled() and t.exception():
                     logger.warning("[Session:%s] 后台上下文压缩异常: %s", sid, t.exception())
-                    if not t.cancelled() and t.exception()
-                    else None
-                )
-            )
+
+            task.add_done_callback(_on_compress_done)
 
         # 12. TaskMonitor creation
         task_monitor = TaskMonitor(
@@ -8196,7 +8197,7 @@ class Agent:
         try:
             run_messages = [{"role": "user", "content": task.description}]
             if not hasattr(self, "reasoning_engine"):
-                response = await self._cancellable_llm_call(run_messages)
+                response = await self._cancellable_llm_call(asyncio.Event(), messages=run_messages)
             else:
                 response = await self.reasoning_engine.run(
                     run_messages,
@@ -8383,7 +8384,7 @@ class Agent:
             logger.info("Scheduler gateway configured")
 
     async def shutdown(
-        self, task_description: str = "", success: bool = True, errors: list = None
+        self, task_description: str = "", success: bool = True, errors: list | None = None
     ) -> None:
         """
         关闭 Agent 并保存记忆

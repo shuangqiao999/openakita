@@ -60,7 +60,7 @@ class TaskExecutor:
         self.gateway = gateway
         self.timeout_seconds = timeout_seconds
         # 可选：由 Agent 设置，用于活人感心跳等系统任务
-        self.agent = None  # 完整 Agent 实例，用于 benchmark/evolution 系统任务
+        self.agent: Any = None  # 完整 Agent 实例，用于 benchmark/evolution 系统任务
         self.persona_manager = None
         self.memory_manager = None
         self.kb_manager = None  # KnowledgeBaseManager: 用于定时存储维护
