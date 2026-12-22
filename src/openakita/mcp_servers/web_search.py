@@ -40,7 +40,12 @@ def _parallel_search(query: str, max_results: int, engines) -> list[dict[str, An
         engine_results: list[tuple[str, list[dict[str, Any]]]] = []
         for future in as_completed(futures, timeout=ENGINE_TIMEOUT + 3):
             try:
-                engine_results.append(future.result())
+                # engine_search_with_retry 返回 list[dict]; merge_dedup_results
+                # 期望 (engine_name, results) 元组并逐项解包 — 原实现漏了元组
+                # 包装, 运行时按结果数 !=2 必 ValueError、=2 必 AttributeError;
+                # futures 字典本就跟踪 future→engine 映射, 此处补全 (与
+                # tools/handlers/web_search.py 的 (eng.name, result) 模式一致)
+                engine_results.append((futures[future].name, future.result()))
             except (FutureTimeoutError, Exception) as exc:
                 eng = futures[future]
                 logger.warning(f"[{eng.label}] search timeout/error: {type(exc).__name__}")

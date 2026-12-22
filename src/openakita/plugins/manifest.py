@@ -157,7 +157,9 @@ class PluginManifest(BaseModel):
             return float(v)
         except (ValueError, TypeError):
             defaults = {"load_timeout": 10.0, "hook_timeout": 5.0, "retrieve_timeout": 3.0}
-            return defaults.get(info.field_name, 10.0)
+            # field_name 在 field_validator 中恒非 None (Optional 系 pydantic 保守签名);
+            # or "" 归一化后 .get 行为与原 .get(None) 完全一致 (均落默认值)
+            return defaults.get(info.field_name or "", 10.0)
 
     @field_validator("permissions", mode="before")
     @classmethod

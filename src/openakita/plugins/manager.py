@@ -144,6 +144,13 @@ class _LiveFilteredHostRefs:
         # plugin，所以这里直接落到 external dict，调用方负责自己 keep state。
         return self._external.setdefault(key, default)
 
+    def __setitem__(self, key: str, value: Any) -> None:
+        # 与 setdefault 同语义的宿主侧写入: PluginAPI.register_ui_event_handler
+        # 经 ``_host_refs_shared["_ui_event_handlers"] = ...`` 写记账字段
+        # (内部键, _is_visible 恒真)。原缺失此方法导致该写入 TypeError —
+        # 与本类 docstring "内部键可跨调用读写" 的契约相悖
+        self._external[key] = value
+
     def __len__(self) -> int:
         return sum(1 for _ in self)
 
@@ -1437,19 +1444,22 @@ class PluginManager:
         """Unload then re-load a plugin (e.g. after granting new permissions)."""
         loaded = self._loaded.get(plugin_id)
         if loaded is not None:
-            plugin_dir = loaded.plugin_dir
+            plugin_dir: Path = loaded.plugin_dir
             manifest = loaded.manifest
             await self.unload_plugin(plugin_id)
         else:
-            plugin_dir = self._find_plugin_dir(plugin_id)
-            if plugin_dir is None:
+            # _find_plugin_dir 可能返回 None — 独立变量承接并收窄, 避免
+            # mypy 在 if/else 汇合点丢失收窄; plugin_dir 恒为 Path
+            found_dir = self._find_plugin_dir(plugin_id)
+            if found_dir is None:
                 logger.warning("Cannot reload '%s': plugin dir not found", plugin_id)
                 return
             try:
-                manifest = parse_manifest(plugin_dir)
+                manifest = parse_manifest(found_dir)
             except ManifestError as e:
                 logger.error("Cannot reload '%s': %s", plugin_id, e)
                 return
+            plugin_dir = found_dir
 
         self._failed.pop(plugin_id, None)
         # 用户主动 reload 视作"想再试一次"，清除失败冷却时间戳。

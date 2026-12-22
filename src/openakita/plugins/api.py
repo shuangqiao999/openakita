@@ -7,7 +7,7 @@ import inspect
 import logging
 from abc import ABC, abstractmethod
 from collections import ChainMap
-from collections.abc import Callable, Coroutine
+from collections.abc import Callable, Coroutine, Mapping
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -77,7 +77,9 @@ class PluginAPI:
         granted_permissions: list[str],
         *,
         data_dir: Path,
-        host_refs: dict[str, Any] | None = None,
+        # duck-typed 载体: PluginManager 传入 _LiveFilteredHostRefs (白名单过滤的
+        # dict-like 视图, 故意不继承 dict/Mapping), 无法声明具体 dict 类型
+        host_refs: Any = None,
         hook_registry: HookRegistry | None = None,
     ) -> None:
         self._plugin_id = plugin_id
@@ -92,7 +94,7 @@ class PluginAPI:
         #    不会回写污染 host_refs；
         # 3) ``self._host.get(key)`` 这类调用点不需要任何改动。
         self._host_overrides: dict[str, Any] = {}
-        self._host_refs_shared: dict[str, Any] = host_refs if host_refs is not None else {}
+        self._host_refs_shared: Any = host_refs if host_refs is not None else {}
         self._host: ChainMap[str, Any] = ChainMap(self._host_overrides, self._host_refs_shared)
         self._hook_registry = hook_registry
 
@@ -531,6 +533,10 @@ class PluginAPI:
                 import inspect
 
                 owner = f"plugin:{self._plugin_id}"
+                # signature().parameters 为 MappingProxyType[str, Parameter];
+                # 失败回退空 dict — 以两分支共同的只读接口 Mapping 声明,
+                # 避免 dict[Never, Never] 与 MappingProxyType 冲突
+                params: Mapping[str, inspect.Parameter]
                 try:
                     params = inspect.signature(channel_registry).parameters
                 except (TypeError, ValueError):

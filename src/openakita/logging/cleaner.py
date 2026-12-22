@@ -142,7 +142,7 @@ class LogCleaner:
 
         排除当前正在使用的日志文件（不带日期后缀的）
         """
-        files = []
+        files: list[Path] = []
 
         for pattern in ["*.log.*", "*.log.[0-9]*"]:
             files.extend(self.log_dir.glob(pattern))

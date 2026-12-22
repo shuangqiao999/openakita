@@ -49,6 +49,9 @@ class SessionLogBuffer:
 
     _instance: Optional["SessionLogBuffer"] = None
     _lock = threading.Lock()
+    # 单例初始化标志: __new__ 先写实例属性、__init__ 读取。无类级声明时
+    # mypy 无法确定其类型 (has-type); 纯注解不创建类属性, 零运行时差异
+    _initialized: bool
 
     def __new__(cls, *args, **kwargs):
         """单例模式"""

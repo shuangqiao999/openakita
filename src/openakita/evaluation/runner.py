@@ -136,7 +136,7 @@ class EvalRunner:
         if not traces_path.exists():
             return []
 
-        loaded = []
+        loaded: list[Trace] = []
         for file_path in sorted(traces_path.glob("*.json"), reverse=True):
             if len(loaded) >= max_traces:
                 break

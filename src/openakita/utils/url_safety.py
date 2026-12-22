@@ -70,7 +70,10 @@ def _resolve_and_check(hostname: str) -> tuple[bool, str]:
     try:
         results = socket.getaddrinfo(hostname, None, socket.AF_UNSPEC, socket.SOCK_STREAM)
         for _family, _, _, _, sockaddr in results:
-            ip_str = sockaddr[0]
+            # typeshed 保守联合含 tuple[int, bytes] (exotic family); getaddrinfo
+            # +AF_UNSPEC 实际仅返回 tuple[str, ...]。str() 强制对可达路径零差异
+            # (str 恒等), 不可达分支保持 fail-closed (非法 IP → _is_blocked_ip True)
+            ip_str = str(sockaddr[0])
             if _is_blocked_ip(ip_str):
                 return False, f"DNS resolved to blocked IP: {hostname} → {ip_str}"
     except socket.gaierror:

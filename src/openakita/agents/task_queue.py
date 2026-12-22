@@ -247,7 +247,9 @@ class TaskQueue:
             return True
         return False
 
-    async def wait_for(self, task_id: str, timeout: float = 120.0) -> Any:
+    async def wait_for(self, task_id: str, timeout: float | None = 120.0) -> Any:
+        # timeout=None 表示不设墙钟超时 (asyncio.wait_for 原生支持), 供长时
+        # 子代理任务显式传入; 原 float 注解与 orchestrator 的 None 调用冲突
         fut = self._results.get(task_id)
         if fut is None:
             raise KeyError(f"Unknown task: {task_id}")
@@ -383,7 +385,9 @@ class TaskQueue:
         task = asyncio.create_task(_runner(), name=task_id)
         self.register_task(task_id, org_id, node_id, task)
         self._node_futures[task_id] = future
-        task.add_done_callback(lambda _t, tid=task_id: self._deregister_node_task(tid))
+        # task_id 在本函数内单次赋值、不再重绑 — 闭包捕获与原默认参数值捕获
+        # 等价; 单参数 lambda 可从 add_done_callback 上下文推断 (_t: Task)
+        task.add_done_callback(lambda _t: self._deregister_node_task(task_id))
 
         logger.debug(
             "[TaskQueue] enqueue_task %s node=%s:%s max=%d",

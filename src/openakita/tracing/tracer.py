@@ -85,7 +85,9 @@ class Span:
 
     def to_dict(self) -> dict[str, Any]:
         """序列化为字典"""
-        result = {
+        # 显式注解: 字面量值类型 heterogeneous (str/float/dict), 不注解时
+        # mypy 推断值类型联合, duration_ms (float | None) 赋值会报错
+        result: dict[str, Any] = {
             "span_id": self.span_id,
             "name": self.name,
             "type": self.span_type.value,

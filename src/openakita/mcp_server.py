@@ -78,7 +78,9 @@ class MCPServer:
         await self._agent.initialize(start_scheduler=False)
         self._initialized = True
 
-    async def handle_request(self, request: dict) -> dict:
+    async def handle_request(self, request: dict) -> dict | None:
+        # JSON-RPC 通知 (notifications/initialized) 无响应体, 返回 None;
+        # 调用方 run_stdio 已有 is not None 守卫
         method = request.get("method", "")
         req_id = request.get("id")
         params = request.get("params", {})

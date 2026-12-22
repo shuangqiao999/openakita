@@ -56,7 +56,7 @@ class ColoredConsoleHandler(logging.StreamHandler):
     }
     RESET = "\033[0m"
 
-    def __init__(self, stream: TextIO = None):
+    def __init__(self, stream: TextIO | None = None):
         output_stream = stream or sys.stdout
         if output_stream is None or getattr(output_stream, "closed", False):
             # 注意: handler 需长期持有该流, 不能用 with (会立即关闭导致 handler 失效)

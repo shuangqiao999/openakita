@@ -443,7 +443,8 @@ def _find_agents_md(cwd: str, *, max_depth: int, max_chars: int) -> str | None:
     return None
 
 
-_static_prompt_cache: dict[str, tuple[float, str]] = {}
+# 缓存 compiled: 前缀键 → (时间戳, get_compiled_content 返回值 dict[str, str])
+_static_prompt_cache: dict[str, tuple[float, dict[str, str]]] = {}
 _STATIC_CACHE_TTL = 300  # 5 min
 
 
@@ -1222,8 +1223,11 @@ def _build_identity_section(
 
 def _get_current_time(timezone_name: str = "Asia/Shanghai") -> str:
     """获取指定时区的当前时间，避免依赖服务器本地时区"""
-    from datetime import timedelta, timezone
+    from datetime import timedelta, timezone, tzinfo
 
+    # ZoneInfo 与 timezone 均为 tzinfo 子类; 显式注解消除 try/except 双分支
+    # 类型联合 (否则 mypy 以首分支 ZoneInfo 固定变量类型)
+    tz: tzinfo
     try:
         from zoneinfo import ZoneInfo
 
