@@ -181,7 +181,6 @@ class MemoryManager:
         except Exception as e:
             logger.warning(f"[Manager] Failed to load from SQLite: {e}")
 
-
     def start_session(
         self,
         session_id: str,
@@ -207,12 +206,16 @@ class MemoryManager:
                 "[Memory] start_session(%s) using fallback user_id=%r workspace_id=%r — "
                 "long-term memories will be shared across all 'default' callers; "
                 "upstream channel/API entry should pass a real user_id to enforce tenant isolation.",
-                session_id, _uid, _wid,
+                session_id,
+                _uid,
+                _wid,
             )
         else:
             logger.info(
                 "[Memory] start_session(%s) tenant=(user=%s workspace=%s)",
-                session_id, _uid, _wid,
+                session_id,
+                _uid,
+                _wid,
             )
         self._session_turns = []
         self._recent_messages = []
@@ -678,6 +681,7 @@ class MemoryManager:
             return 0
         except Exception as e:
             from ..core.log_health import record_health_event  # lazy to avoid circular import
+
             if record_health_event(
                 "memory",
                 "topic_change_extraction",
@@ -732,11 +736,7 @@ class MemoryManager:
         _task_marker_re = self._task_marker_re_for_extraction()
         _looks_like_task = bool(_task_marker_re.search(content)) if content else False
 
-        if (
-            importance >= 0.9
-            and mem_type in _persona_types
-            and not _looks_like_task
-        ):
+        if importance >= 0.9 and mem_type in _persona_types and not _looks_like_task:
             priority = MemoryPriority.PERMANENT
         elif importance >= 0.6:
             priority = MemoryPriority.LONG_TERM
@@ -948,8 +948,7 @@ class MemoryManager:
                 return True
             # 连接已被关闭或 store 已标记 closed → 重建
             logger.warning(
-                "[Memory] Relational store connection was closed by another agent, "
-                "re-initializing"
+                "[Memory] Relational store connection was closed by another agent, re-initializing"
             )
             self.relational_store = None
             self.relational_consolidator = None
@@ -968,6 +967,7 @@ class MemoryManager:
 
             try:
                 from openakita.config import settings as _cfg
+
                 ui_lang = getattr(_cfg, "ui_language", "zh")
             except Exception:
                 ui_lang = "zh"
@@ -979,9 +979,7 @@ class MemoryManager:
                 language=ui_lang,
             )
             self.relational_graph = GraphEngine(self.relational_store)
-            resolver = EntityResolver(
-                self.relational_store, brain=self.brain, language=ui_lang
-            )
+            resolver = EntityResolver(self.relational_store, brain=self.brain, language=ui_lang)
             self.relational_consolidator = RelationalConsolidator(
                 self.relational_store, entity_resolver=resolver
             )
@@ -1074,7 +1072,8 @@ class MemoryManager:
                     saved = 0
                     for item in items:
                         mid = await self._save_extracted_item(
-                            item, episode_id=ep_id,
+                            item,
+                            episode_id=ep_id,
                             force_user_id=_captured_user_id,
                             force_workspace_id=_captured_workspace_id,
                             force_scope=_captured_write_scope,
@@ -1111,7 +1110,8 @@ class MemoryManager:
                     exp_saved = 0
                     for item in exp_items:
                         mid = await self._save_extracted_item(
-                            item, episode_id=ep_id,
+                            item,
+                            episode_id=ep_id,
                             force_user_id=_captured_user_id,
                             force_workspace_id=_captured_workspace_id,
                             force_scope=_captured_write_scope,
@@ -1546,9 +1546,17 @@ class MemoryManager:
         now = datetime.now()
         if scope == "global":
             scope = "user"
-        user_id = user_id or (
-            "system" if scope == "system" else "legacy" if scope == "legacy_quarantine" else self._current_user_id
-        ) or "default"
+        user_id = (
+            user_id
+            or (
+                "system"
+                if scope == "system"
+                else "legacy"
+                if scope == "legacy_quarantine"
+                else self._current_user_id
+            )
+            or "default"
+        )
         workspace_id = workspace_id or self._current_workspace_id or "default"
         with self._memories_lock:
             for memory in self._memories.values():
@@ -1670,6 +1678,7 @@ class MemoryManager:
 
     def _keyword_search(self, query: str, limit: int = 5) -> list[Memory]:
         from openakita.core.tokenizer import tokenize_words
+
         keywords = list(tokenize_words(query))
         if not keywords:
             return []

@@ -114,7 +114,7 @@ class SkillsHandler:
             f"{len(discoverable_external)} 可发现, "
             f"{len(disabled_external)} 禁用):\n\n"
             "默认返回紧凑目录，避免把所有技能说明塞进对话上下文。"
-            "需要完整描述时再次调用 `list_skills({\"verbose\": true})`；"
+            '需要完整描述时再次调用 `list_skills({"verbose": true})`；'
             "需要准确路径时优先用 `get_skill_info(skill_name)`，或显式传 `include_paths: true`。\n\n"
         )
 
@@ -243,6 +243,7 @@ class SkillsHandler:
         - > SKILL_MAX_CHARS：截断到 64000 + 溢出文件 + 分段读取指引
         """
         from ...core.tool_executor import MAX_TOOL_RESULT_CHARS, OVERFLOW_MARKER, save_overflow
+
         if not content or len(content) <= MAX_TOOL_RESULT_CHARS:
             return content
 
@@ -425,8 +426,14 @@ class SkillsHandler:
                 script_env = scrub_sensitive_env(os.environ)
                 script_env["OPENAKITA_UNTRUSTED_SKILL"] = "1"
 
-            deps = list(getattr(skill_entry, "python_dependencies", []) or []) if skill_entry else []
-            py_env = (getattr(skill_entry, "python_env", "") or "").strip().lower() if skill_entry else ""
+            deps = (
+                list(getattr(skill_entry, "python_dependencies", []) or []) if skill_entry else []
+            )
+            py_env = (
+                (getattr(skill_entry, "python_env", "") or "").strip().lower()
+                if skill_entry
+                else ""
+            )
             spec = None
             if skill_entry and (deps or py_env == "skill"):
                 from ...runtime_envs import (
@@ -652,10 +659,14 @@ class SkillsHandler:
                         try:
                             task = asyncio.get_running_loop().create_task(coro)
                             task.add_done_callback(
-                                lambda t: logger.exception(
-                                    "auto_translate_skill failed",
-                                    exc_info=t.exception(),
-                                ) if t.exception() else None
+                                lambda t: (
+                                    logger.exception(
+                                        "auto_translate_skill failed",
+                                        exc_info=t.exception(),
+                                    )
+                                    if t.exception()
+                                    else None
+                                )
                             )
                         except RuntimeError:
                             coro.close()

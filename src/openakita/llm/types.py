@@ -507,6 +507,7 @@ def _get_force_max_ctx() -> int | None:
     global _OPENAKITA_FORCE_MAX_CTX
     if _OPENAKITA_FORCE_MAX_CTX is None:
         import os
+
         val = os.environ.get("OPENAKITA_FORCE_MAX_CTX", "")
         if val and val.strip():
             try:

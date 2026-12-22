@@ -115,7 +115,9 @@ class ApprovalQueue:
             data["resolved_by"] = "system"
             data["reject_reason"] = f"超过最大重试次数（{data['retry_count']}次），自动拒绝"
             self._save_dict(req_id, data)
-            logger.warning("[ApprovalQueue] 自动拒绝 %s: 重试 %d 次均失败", req_id, data["retry_count"])
+            logger.warning(
+                "[ApprovalQueue] 自动拒绝 %s: 重试 %d 次均失败", req_id, data["retry_count"]
+            )
             return False, f"已连续失败 {data['retry_count']} 次，自动拒绝"
 
         from ..config import settings
@@ -133,7 +135,9 @@ class ApprovalQueue:
 
         from .experiment_loop import ExperimentLoop
 
-        new_content, match_err = ExperimentLoop._fuzzy_match_and_replace(content, original, proposed)
+        new_content, match_err = ExperimentLoop._fuzzy_match_and_replace(
+            content, original, proposed
+        )
         if new_content is None:
             data["status"] = "pending"
             data["apply_error"] = f"无法匹配: {match_err} (已尝试 {data['retry_count']}/3 次)"

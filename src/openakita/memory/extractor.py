@@ -719,7 +719,9 @@ duration 参考:
 
     def _generate_fallback_summary(self, turns: list[ConversationTurn]) -> str:
         user_msgs = [
-            coerce_text(t.content)[:100] for t in turns if t.role == "user" and coerce_text(t.content)
+            coerce_text(t.content)[:100]
+            for t in turns
+            if t.role == "user" and coerce_text(t.content)
         ]
         if user_msgs:
             return f"对话涉及: {'; '.join(user_msgs[:3])}"
@@ -813,6 +815,8 @@ def _assess_episode_quality(ep: Episode) -> float:
     if score < 0.3:
         logger.debug(
             "[Extractor] Low quality episode: id=%s score=%.2f summary='%.50s'",
-            getattr(ep, "id", "?"), score, summary[:50],
+            getattr(ep, "id", "?"),
+            score,
+            summary[:50],
         )
     return score

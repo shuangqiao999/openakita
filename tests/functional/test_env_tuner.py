@@ -15,6 +15,7 @@ import pytest
 # 1. EnvTuner 读写/备份/回滚
 # ================================================================
 
+
 def test_env_tuner_read_apply_rollback(tmp_path):
     from openakita.evolution.env_tuner import EnvTuner
 
@@ -45,6 +46,7 @@ def test_env_tuner_read_apply_rollback(tmp_path):
 # 2. EVOLVABLE_ENV_PARAMS 白名单
 # ================================================================
 
+
 def test_evolvable_env_params_whitelist():
     from openakita.config import EVOLVABLE_ENV_PARAMS
 
@@ -62,6 +64,7 @@ def test_evolvable_env_params_whitelist():
 # 3. experiment_loop env: 目标支持
 # ================================================================
 
+
 def test_experiment_loop_has_env_experiment():
     from openakita.evolution.experiment_loop import ExperimentLoop
 
@@ -71,6 +74,7 @@ def test_experiment_loop_has_env_experiment():
 # ================================================================
 # 4. RuntimeMetrics 增量采集
 # ================================================================
+
 
 def test_runtime_metrics_incremental():
     from openakita.evolution.runtime_metrics import RuntimeMetricsCollector
@@ -88,6 +92,7 @@ def test_runtime_metrics_incremental():
 # 5. 全模块导入
 # ================================================================
 
+
 def test_evolution_module_imports():
     from openakita.evolution import (  # noqa: F401
         ConversationQualityEvaluator,
@@ -103,6 +108,7 @@ def test_evolution_module_imports():
 # 6. Config 新字段
 # ================================================================
 
+
 def test_evolution_config_fields():
     from openakita.config import settings
 
@@ -115,6 +121,7 @@ def test_evolution_config_fields():
 # ================================================================
 # 7. ExperimentLoop._is_improvement 质量权重
 # ================================================================
+
 
 def test_is_improvement_quality_weight():
     from openakita.evolution.experiment_loop import ExperimentLoop

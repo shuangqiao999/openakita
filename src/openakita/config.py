@@ -1518,7 +1518,7 @@ def _create_settings_safe() -> Settings:
 
             field_match = re.search(r'field "(\w+)"', err_msg)
             if not field_match:
-                field_match = re.search(r'for Settings\n(\w+)\n', err_msg)
+                field_match = re.search(r"for Settings\n(\w+)\n", err_msg)
             if not field_match:
                 break
 
@@ -1601,5 +1601,6 @@ def parse_bool(value, *, default: bool = False) -> bool:
         except ValueError:
             pass
     import logging
+
     logging.getLogger(__name__).debug("parse_bool: 无法解析 %r, 使用默认 %s", value, default)
     return default

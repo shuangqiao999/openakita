@@ -275,6 +275,7 @@ class MemoryEncoder:
     def _text_similarity(a: str, b: str) -> bool:
         """Check if two texts are similar enough for causal linking."""
         from openakita.core.tokenizer import tokenize_words
+
         words_a = tokenize_words(a)
         words_b = tokenize_words(b)
         word_overlap = len(words_a & words_b)
@@ -290,6 +291,7 @@ class MemoryEncoder:
         if len(candidates) == 1:
             return candidates[0]
         from openakita.core.tokenizer import tokenize_words
+
         src_tokens = tokenize_words(source.content)
         best, best_score = candidates[0], 0.0
         for c in candidates:

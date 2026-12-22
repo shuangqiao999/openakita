@@ -70,7 +70,9 @@ async def step0_generate_traces() -> bool:
                 resp = await asyncio.wait_for(brain.think(task), timeout=30)
                 text = resp.content if hasattr(resp, "content") else str(resp)
                 ok = len(text.strip()) > 0
-                print(f"    任务{i} ({task[:30]}..): {'OK' if ok else 'EMPTY'} → {text.strip()[:50]}")
+                print(
+                    f"    任务{i} ({task[:30]}..): {'OK' if ok else 'EMPTY'} → {text.strip()[:50]}"
+                )
                 check(f"LMStudio任务{i}返回非空", ok, text.strip()[:40])
             except asyncio.TimeoutError:
                 print(f"    任务{i}: 超时")
@@ -111,8 +113,10 @@ async def step1_runtime_metrics_rounds():
 
         rates.append((round_id, snap.conversation_success_rate))
         collector.save_snapshot(snap)
-        print(f"    第{round_id}轮 ({mode:>12}): sr={snap.conversation_success_rate:.3f} "
-              f"tools={len(snap.tool_frequencies)} mem={snap.memory_total}")
+        print(
+            f"    第{round_id}轮 ({mode:>12}): sr={snap.conversation_success_rate:.3f} "
+            f"tools={len(snap.tool_frequencies)} mem={snap.memory_total}"
+        )
 
     # 验证 full_rescan 轮 restored success_rate
     sr_nonzero = [r for r in rates if r[1] > 0.0]
@@ -126,17 +130,21 @@ async def step1_runtime_metrics_rounds():
 
     summary = {
         "test": "1_runtime_metrics_5rounds",
-        "rounds": [{"round": r, "mode": m, "success_rate": float(sr)}
-                   for r, (_, sr), m in (
-                       (1, rates[0], "incremental"),
-                       (2, rates[1], "incremental"),
-                       (3, rates[2], "incremental"),
-                       (4, rates[3], "full_rescan"),
-                       (5, rates[4], "incremental"),
-                   )],
+        "rounds": [
+            {"round": r, "mode": m, "success_rate": float(sr)}
+            for r, (_, sr), m in (
+                (1, rates[0], "incremental"),
+                (2, rates[1], "incremental"),
+                (3, rates[2], "incremental"),
+                (4, rates[3], "full_rescan"),
+                (5, rates[4], "incremental"),
+            )
+        ],
         "non_zero_rounds": len(sr_nonzero),
     }
-    (OUT_DIR / "test1_metrics_5rounds.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "test1_metrics_5rounds.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ================================================================
@@ -158,6 +166,7 @@ async def step2_pattern_learner():
 
     try:
         from openakita.core.brain import Brain
+
         brain = Brain(model="qwen/qwen3.5-9b", base_url="http://localhost:1234/v1")
         learner = PatternLearner(brain)
     except Exception as e:
@@ -181,7 +190,9 @@ async def step2_pattern_learner():
         "incremental_count": len(p2),
         "full_patterns": [{"pattern": p.pattern[:80], "confidence": p.confidence} for p in p1[:5]],
     }
-    (OUT_DIR / "test2_pattern_learner.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "test2_pattern_learner.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ================================================================
@@ -228,7 +239,9 @@ def step3_variant_id_no_chaining():
         "cycles": {f"test_{i}": c for i, c in enumerate(cycles_all)},
         "total_chained": total_chained,
     }
-    (OUT_DIR / "test3_variant_ids.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "test3_variant_ids.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ================================================================
@@ -238,19 +251,23 @@ def step4_adoption_tracking():
     print("\n" + "=" * 60)
     print("4. ResearchOrg: adoption_failures 追踪验证")
 
-    src = open(_project_root / "src" / "openakita" / "evolution" / "research_org.py", encoding="utf-8").read()
+    src = open(
+        _project_root / "src" / "openakita" / "evolution" / "research_org.py", encoding="utf-8"
+    ).read()
 
     checks = {
-        "adoption_failures 声明": 'adoption_failures: list[str] = []' in src,
-        "上限失败记录": '超出benchmark上限' in src,
-        "验证失败记录": '验证未通过' in src,
-        "合并入 rejected_reasons": 'rejected_reasons + adoption_failures' in src,
+        "adoption_failures 声明": "adoption_failures: list[str] = []" in src,
+        "上限失败记录": "超出benchmark上限" in src,
+        "验证失败记录": "验证未通过" in src,
+        "合并入 rejected_reasons": "rejected_reasons + adoption_failures" in src,
     }
     for name, ok in checks.items():
         check(f"代码: {name}", ok)
 
     result = {"test": "4_adoption_tracking", "checks": checks}
-    (OUT_DIR / "test4_adoption.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "test4_adoption.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ================================================================
@@ -290,7 +307,10 @@ def step5_baseline_save():
 
     check("original 不变", abs(orig_data["metrics"]["success_rate"] - 0.833) < 0.001)
     check("baseline 更新", abs(base_data["metrics"]["success_rate"] - 1.0) < 0.001)
-    check("original ≠ baseline", orig_data["metrics"]["success_rate"] != base_data["metrics"]["success_rate"])
+    check(
+        "original ≠ baseline",
+        orig_data["metrics"]["success_rate"] != base_data["metrics"]["success_rate"],
+    )
 
     result = {
         "test": "5_baseline_save",
@@ -298,7 +318,9 @@ def step5_baseline_save():
         "current_sr": base_data["metrics"]["success_rate"],
         "original_preserved": True,
     }
-    (OUT_DIR / "test5_baseline.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "test5_baseline.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ================================================================
@@ -334,29 +356,59 @@ def analyze_all_json():
     conclusions: list[str] = []
 
     # 1
-    f1 = json.loads((OUT_DIR / "test1_metrics_5rounds.json").read_text("utf-8")) if (OUT_DIR / "test1_metrics_5rounds.json").exists() else {}
+    f1 = (
+        json.loads((OUT_DIR / "test1_metrics_5rounds.json").read_text("utf-8"))
+        if (OUT_DIR / "test1_metrics_5rounds.json").exists()
+        else {}
+    )
     nz = f1.get("non_zero_rounds", 0)
-    conclusions.append(f"#1 RuntimeMetrics: {nz}轮sr>0 " + ("(full_rescan 成功恢复)" if nz>=1 else "(仍需排查)"))
-    conclusions.append(f"   预期: full_rescan轮恢复真实sr " + ("OK" if nz>=1 else "FAIL"))
+    conclusions.append(
+        f"#1 RuntimeMetrics: {nz}轮sr>0 " + ("(full_rescan 成功恢复)" if nz >= 1 else "(仍需排查)")
+    )
+    conclusions.append(f"   预期: full_rescan轮恢复真实sr " + ("OK" if nz >= 1 else "FAIL"))
 
     # 2
-    f2 = json.loads((OUT_DIR / "test2_pattern_learner.json").read_text("utf-8")) if (OUT_DIR / "test2_pattern_learner.json").exists() else {}
-    conclusions.append(f"#2 PatternLearner: full_relearn={f2.get('full_relearn_count','?')}条, incremental={f2.get('incremental_count','?')}条")
+    f2 = (
+        json.loads((OUT_DIR / "test2_pattern_learner.json").read_text("utf-8"))
+        if (OUT_DIR / "test2_pattern_learner.json").exists()
+        else {}
+    )
+    conclusions.append(
+        f"#2 PatternLearner: full_relearn={f2.get('full_relearn_count', '?')}条, incremental={f2.get('incremental_count', '?')}条"
+    )
     conclusions.append("   预期: trace>=5时full_relearn可生成模式 OK")
 
     # 3
-    f3 = json.loads((OUT_DIR / "test3_variant_ids.json").read_text("utf-8")) if (OUT_DIR / "test3_variant_ids.json").exists() else {}
-    conclusions.append(f"#3 VariantID: chain={f3.get('total_chained','?')} " + ("OK 0条链式" if f3.get('total_chained')==0 else "FAIL 有链式"))
+    f3 = (
+        json.loads((OUT_DIR / "test3_variant_ids.json").read_text("utf-8"))
+        if (OUT_DIR / "test3_variant_ids.json").exists()
+        else {}
+    )
+    conclusions.append(
+        f"#3 VariantID: chain={f3.get('total_chained', '?')} "
+        + ("OK 0条链式" if f3.get("total_chained") == 0 else "FAIL 有链式")
+    )
 
     # 4
-    f4 = json.loads((OUT_DIR / "test4_adoption.json").read_text("utf-8")) if (OUT_DIR / "test4_adoption.json").exists() else {}
+    f4 = (
+        json.loads((OUT_DIR / "test4_adoption.json").read_text("utf-8"))
+        if (OUT_DIR / "test4_adoption.json").exists()
+        else {}
+    )
     all_ok = all(f4.get("checks", {}).values())
     conclusions.append(f"#4 Adoption: 4项代码验证 " + ("All PASS" if all_ok else "Some FAIL"))
 
     # 5
-    f5 = json.loads((OUT_DIR / "test5_baseline.json").read_text("utf-8")) if (OUT_DIR / "test5_baseline.json").exists() else {}
+    f5 = (
+        json.loads((OUT_DIR / "test5_baseline.json").read_text("utf-8"))
+        if (OUT_DIR / "test5_baseline.json").exists()
+        else {}
+    )
     preserved = abs(f5.get("original_sr", -1) - f5.get("current_sr", 0)) > 0.01
-    conclusions.append(f"#5 Baseline: original={f5.get('original_sr')} current={f5.get('current_sr')} " + ("OK 独立保留" if preserved else "FAIL 未分离"))
+    conclusions.append(
+        f"#5 Baseline: original={f5.get('original_sr')} current={f5.get('current_sr')} "
+        + ("OK 独立保留" if preserved else "FAIL 未分离")
+    )
 
     for c in conclusions:
         print(f"  {c}")

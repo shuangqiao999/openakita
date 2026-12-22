@@ -1170,7 +1170,9 @@ class MCPClient:
                         success=False,
                         error=f"Invalid connection for server: {server_name}",
                     )
-                result = await self._await_operation(client.get_prompt(prompt_name, arguments or {}))
+                result = await self._await_operation(
+                    client.get_prompt(prompt_name, arguments or {})
+                )
 
                 messages = []
                 for msg in result.messages:

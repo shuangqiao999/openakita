@@ -104,10 +104,12 @@ def _extract_url_from_baidu_redirect(raw_url: str) -> str:
         return raw_url
     try:
         import html
+
         decoded = html.unescape(raw_url)
         m = re.search(r"(?:url|link)=([^&]+)", decoded)
         if m:
             from urllib.parse import unquote
+
             return unquote(m.group(1))
     except Exception:
         pass
@@ -115,6 +117,7 @@ def _extract_url_from_baidu_redirect(raw_url: str) -> str:
 
 
 # ── 搜索引擎注册 ──────────────────────────────────────────
+
 
 @dataclass
 class SearchEngine:
@@ -155,19 +158,19 @@ def _make_standard_parser(
             if title:
                 results.append({"title": title, "href": url, "body": snippet})
         return results
+
     return parse
 
 
 # ── Bing（国际版 + 国内版）──────────────────────────────
 
 _BING_BLOCK_RE = re.compile(r'<li\s+class="b_algo"[^>]*>(.*?)</li>', re.DOTALL)
-_BING_TITLE_RE = re.compile(
-    r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h2>', re.DOTALL
-)
-_BING_SNIPPET_RE = re.compile(r'<p[^>]*>(.*?)</p>', re.DOTALL)
+_BING_TITLE_RE = re.compile(r'<h2[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h2>', re.DOTALL)
+_BING_SNIPPET_RE = re.compile(r"<p[^>]*>(.*?)</p>", re.DOTALL)
 
 ENGINE_BING = SearchEngine(
-    name="bing", label="Bing",
+    name="bing",
+    label="Bing",
     search_url="https://cn.bing.com/search",
     search_params_fn=lambda q, n: {"q": q, "count": n},
     parse_fn=_make_standard_parser(_BING_BLOCK_RE, _BING_TITLE_RE, _BING_SNIPPET_RE),
@@ -175,7 +178,8 @@ ENGINE_BING = SearchEngine(
 
 # P0-1: Bing 国际版作为国内 DDG 兜底的替代
 ENGINE_BING_INTL = SearchEngine(
-    name="bing_intl", label="Bing(国际)",
+    name="bing_intl",
+    label="Bing(国际)",
     search_url="https://www.bing.com/search",
     search_params_fn=lambda q, n: {"q": q, "count": n},
     parse_fn=_make_standard_parser(_BING_BLOCK_RE, _BING_TITLE_RE, _BING_SNIPPET_RE),
@@ -191,9 +195,7 @@ _BAIDU_BLOCK_ALT_RE = re.compile(
     r'<div[^>]*class="(?:result|c-container)[^"]*"[^>]*>(.+?)(?:</div>\s*</div>|</div>\s*$|<div[^>]*class="(?:result|c-container))',
     re.DOTALL,
 )
-_BAIDU_TITLE_RE = re.compile(
-    r'<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h3>', re.DOTALL
-)
+_BAIDU_TITLE_RE = re.compile(r'<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h3>', re.DOTALL)
 _BAIDU_SNIPPET_RE = re.compile(
     r'<(?:span[^>]*class="[^"]*content-right[^"]*"|div[^>]*class="c-abstract"[^>]*|span[^>]*class="c-color"[^>]*)>(.+?)</(?:span|div)>',
     re.DOTALL,
@@ -222,7 +224,8 @@ def _parse_baidu(html: str, max_results: int) -> list[dict[str, Any]]:
 
 
 ENGINE_BAIDU = SearchEngine(
-    name="baidu", label="百度",
+    name="baidu",
+    label="百度",
     search_url="https://www.baidu.com/s",
     search_params_fn=lambda q, n: {"wd": q, "rn": str(n)},
     parse_fn=_parse_baidu,
@@ -232,7 +235,8 @@ ENGINE_BAIDU = SearchEngine(
 # ── 百度新闻 ────────────────────────────────────────────
 
 ENGINE_BAIDU_NEWS = SearchEngine(
-    name="baidu_news", label="百度新闻",
+    name="baidu_news",
+    label="百度新闻",
     search_url="https://www.baidu.com/s",
     search_params_fn=lambda q, n: {"wd": q, "rn": str(n), "tn": "news"},
     parse_fn=_parse_baidu,
@@ -242,13 +246,12 @@ ENGINE_BAIDU_NEWS = SearchEngine(
 # ── 360 ──────────────────────────────────────────────────
 
 _SO360_BLOCK_RE = re.compile(r'<li\s+class="res-list"[^>]*>(.*?)</li>', re.DOTALL)
-_SO360_TITLE_RE = re.compile(
-    r'<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h3>', re.DOTALL
-)
+_SO360_TITLE_RE = re.compile(r'<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h3>', re.DOTALL)
 _SO360_SNIPPET_RE = re.compile(r'<p\s+class="res-desc"[^>]*>(.*?)</p>', re.DOTALL)
 
 ENGINE_360 = SearchEngine(
-    name="360", label="360搜索",
+    name="360",
+    label="360搜索",
     search_url="https://www.so.com/s",
     search_params_fn=lambda q, n: {"q": q},
     parse_fn=_make_standard_parser(_SO360_BLOCK_RE, _SO360_TITLE_RE, _SO360_SNIPPET_RE),
@@ -257,16 +260,15 @@ ENGINE_360 = SearchEngine(
 # ── 搜狗 ─────────────────────────────────────────────────
 
 _SOGOU_BLOCK_RE = re.compile(r'<div\s+class="rb"[^>]*>(.*?)</div>\s*</div>', re.DOTALL)
-_SOGOU_TITLE_RE = re.compile(
-    r'<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h3>', re.DOTALL
-)
+_SOGOU_TITLE_RE = re.compile(r'<h3[^>]*>\s*<a[^>]*href="([^"]+)"[^>]*>(.+?)</a>\s*</h3>', re.DOTALL)
 _SOGOU_SNIPPET_RE = re.compile(
     r'<(?:div\s+class="ft"|p\s+class="str_info"[^>]*|div[^>]*class="space"[^>]*)>(.*?)</(?:div|p)>',
     re.DOTALL,
 )
 
 ENGINE_SOGOU = SearchEngine(
-    name="sogou", label="搜狗",
+    name="sogou",
+    label="搜狗",
     search_url="https://www.sogou.com/web",
     search_params_fn=lambda q, n: {"query": q},
     parse_fn=_make_standard_parser(_SOGOU_BLOCK_RE, _SOGOU_TITLE_RE, _SOGOU_SNIPPET_RE),
@@ -275,7 +277,8 @@ ENGINE_SOGOU = SearchEngine(
 # ── 搜狗新闻 ────────────────────────────────────────────
 
 ENGINE_SOGOU_NEWS = SearchEngine(
-    name="sogou_news", label="搜狗新闻",
+    name="sogou_news",
+    label="搜狗新闻",
     search_url="https://news.sogou.com/news",
     search_params_fn=lambda q, n: {"query": q},
     parse_fn=_make_standard_parser(_SOGOU_BLOCK_RE, _SOGOU_TITLE_RE, _SOGOU_SNIPPET_RE),
@@ -316,7 +319,8 @@ def _parse_shenma(html: str, max_results: int) -> list[dict[str, Any]]:
 
 
 ENGINE_SHENMA = SearchEngine(
-    name="shenma", label="神马",
+    name="shenma",
+    label="神马",
     search_url="https://m.sm.cn/s",
     search_params_fn=lambda q, n: {"q": q},
     parse_fn=_parse_shenma,
@@ -356,7 +360,8 @@ def _parse_toutiao(html: str, max_results: int) -> list[dict[str, Any]]:
 
 
 ENGINE_TOUTIAO = SearchEngine(
-    name="toutiao", label="头条",
+    name="toutiao",
+    label="头条",
     search_url="https://so.toutiao.com/search",
     search_params_fn=lambda q, n: {"keyword": q},
     parse_fn=_parse_toutiao,
@@ -366,7 +371,8 @@ ENGINE_TOUTIAO = SearchEngine(
 # ── 头条新闻 ────────────────────────────────────────────
 
 ENGINE_TOUTIAO_NEWS = SearchEngine(
-    name="toutiao_news", label="头条新闻",
+    name="toutiao_news",
+    label="头条新闻",
     search_url="https://so.toutiao.com/search",
     search_params_fn=lambda q, n: {"keyword": q},
     parse_fn=_parse_toutiao,
@@ -376,13 +382,20 @@ ENGINE_TOUTIAO_NEWS = SearchEngine(
 # ── 引擎列表 ─────────────────────────────────────────────
 
 WEB_ENGINES: list[SearchEngine] = [
-    ENGINE_BING, ENGINE_BAIDU, ENGINE_360,
-    ENGINE_SOGOU, ENGINE_SHENMA, ENGINE_TOUTIAO,
+    ENGINE_BING,
+    ENGINE_BAIDU,
+    ENGINE_360,
+    ENGINE_SOGOU,
+    ENGINE_SHENMA,
+    ENGINE_TOUTIAO,
 ]
 
 # P0-2: 新闻专用引擎列表
 NEWS_ENGINES: list[SearchEngine] = [
-    ENGINE_BING, ENGINE_BAIDU_NEWS, ENGINE_SOGOU_NEWS, ENGINE_TOUTIAO_NEWS,
+    ENGINE_BING,
+    ENGINE_BAIDU_NEWS,
+    ENGINE_SOGOU_NEWS,
+    ENGINE_TOUTIAO_NEWS,
 ]
 
 # P0-1: DDG 国内不可用时的国内友好兜底引擎
@@ -395,6 +408,7 @@ def get_web_engines() -> list[SearchEngine]:
     """返回网页搜索引擎列表（可通过 settings 配置过滤）。"""
     try:
         from openakita.config import settings
+
         enabled = getattr(settings, "search_enabled_engines", None)
         if enabled and isinstance(enabled, (list, tuple)):
             return [e for e in WEB_ENGINES if e.name in enabled]
@@ -407,6 +421,7 @@ def get_news_engines() -> list[SearchEngine]:
     """返回新闻搜索引擎列表（可通过 settings 配置过滤）。"""
     try:
         from openakita.config import settings
+
         enabled = getattr(settings, "search_news_enabled_engines", None)
         if enabled and isinstance(enabled, (list, tuple)):
             return [e for e in NEWS_ENGINES if e.name in enabled]
@@ -422,8 +437,11 @@ def get_fallback_engines() -> list[SearchEngine]:
 
 # ── 单引擎搜索 + 重试 ─────────────────────────────────────
 
+
 def engine_search_once(
-    engine: SearchEngine, query: str, max_results: int,
+    engine: SearchEngine,
+    query: str,
+    max_results: int,
 ) -> list[dict[str, Any]]:
     """单次同步搜索引擎请求。"""
     params = engine.search_params_fn(query, max_results)
@@ -432,7 +450,9 @@ def engine_search_once(
         headers_to_use = dict(engine.extra_headers)
     if engine.ua_override:
         headers_to_use.setdefault("User-Agent", engine.ua_override)
-    html = fetch_html(engine.search_url, params, headers=headers_to_use or None, timeout=ENGINE_TIMEOUT)
+    html = fetch_html(
+        engine.search_url, params, headers=headers_to_use or None, timeout=ENGINE_TIMEOUT
+    )
     if not html:
         return []
     try:
@@ -444,13 +464,16 @@ def engine_search_once(
     if not results:
         logger.warning(
             "[%s] parse returned 0 results — HTML structure may have changed. query='%s'",
-            engine.label, query[:60],
+            engine.label,
+            query[:60],
         )
     return [r for r in results if is_valid_result(r)]
 
 
 def engine_search_with_retry(
-    engine: SearchEngine, query: str, max_results: int,
+    engine: SearchEngine,
+    query: str,
+    max_results: int,
 ) -> list[dict[str, Any]]:
     """同步搜索引擎查询，含重试（网络错误/5xx 时）。"""
     t0 = time.perf_counter()
@@ -463,7 +486,12 @@ def engine_search_with_retry(
             if results:
                 logger.info(
                     "[%s] %d results in %.0fms (attempt %d/%d) query=%s",
-                    engine.label, len(results), elapsed, attempt + 1, MAX_RETRIES + 1, query[:60],
+                    engine.label,
+                    len(results),
+                    elapsed,
+                    attempt + 1,
+                    MAX_RETRIES + 1,
+                    query[:60],
                 )
             return results
         except Exception as exc:
@@ -471,19 +499,27 @@ def engine_search_with_retry(
             if attempt < MAX_RETRIES:
                 logger.info(
                     "[%s] attempt %d failed (%s), retrying in %.1fs...",
-                    engine.label, attempt + 1, type(exc).__name__, RETRY_DELAY,
+                    engine.label,
+                    attempt + 1,
+                    type(exc).__name__,
+                    RETRY_DELAY,
                 )
                 time.sleep(RETRY_DELAY)
 
     elapsed = (time.perf_counter() - t0) * 1000
     logger.warning(
         "[%s] all %d attempts failed (%.0fms): %s: %s",
-        engine.label, MAX_RETRIES + 1, elapsed, type(last_exc).__name__, last_exc,
+        engine.label,
+        MAX_RETRIES + 1,
+        elapsed,
+        type(last_exc).__name__,
+        last_exc,
     )
     return []
 
 
 # ── 合并去重 ──────────────────────────────────────────────
+
 
 def merge_dedup_results(
     engine_results: list[tuple[str, list[dict[str, Any]]]],
@@ -506,6 +542,7 @@ def merge_dedup_results(
 
 def format_engine_summary(merged: list[dict[str, Any]], engines: list[SearchEngine]) -> str:
     from collections import Counter
+
     hits = Counter(r.get("_engine", "?") for r in merged)
     parts = []
     for eng in engines:
@@ -516,29 +553,43 @@ def format_engine_summary(merged: list[dict[str, Any]], engines: list[SearchEngi
 
 # ── DDG 兜底（海外） + 国内友好兜底 ─────────────────────────
 
+
 def ddg_web_search(
-    query: str, max_results: int, region: str, safesearch: str,
+    query: str,
+    max_results: int,
+    region: str,
+    safesearch: str,
 ) -> list[dict[str, Any]]:
     """DuckDuckGo 网页搜索 — 仅海外网络环境可用。"""
     from ddgs import DDGS
+
     with DDGS() as ddgs:
         return list(ddgs.text(query, max_results=max_results, region=region, safesearch=safesearch))
 
 
 def ddg_news_search(
-    query: str, max_results: int, region: str, safesearch: str, timelimit: str | None,
+    query: str,
+    max_results: int,
+    region: str,
+    safesearch: str,
+    timelimit: str | None,
 ) -> list[dict[str, Any]]:
     """DuckDuckGo 新闻搜索 — 仅海外网络环境可用。"""
     from ddgs import DDGS
+
     with DDGS() as ddgs:
         return ddgs.news(
-            query, max_results=max_results, region=region, safesearch=safesearch,
+            query,
+            max_results=max_results,
+            region=region,
+            safesearch=safesearch,
             timelimit=timelimit,
         )
 
 
 def fallback_engines_search(
-    query: str, max_results: int,
+    query: str,
+    max_results: int,
 ) -> list[dict[str, Any]]:
     """P0-1: 国内友好兜底 — 使用 Bing 国际版等替代 DDG。"""
     results: list[dict[str, Any]] = []
@@ -558,9 +609,24 @@ def fallback_engines_search(
 # ── 安全过滤 ──────────────────────────────────────────────
 
 _UNSAFE_KEYWORDS = (
-    "色情", "情色", "裸聊", "裸露", "约炮", "女优", "网黄", "无码视频",
-    "无码", "强奸", "自慰", "阴茎", "阳具", "必撸",
-    "porn", "xxx", "xvideo", "onlyfans",
+    "色情",
+    "情色",
+    "裸聊",
+    "裸露",
+    "约炮",
+    "女优",
+    "网黄",
+    "无码视频",
+    "无码",
+    "强奸",
+    "自慰",
+    "阴茎",
+    "阳具",
+    "必撸",
+    "porn",
+    "xxx",
+    "xvideo",
+    "onlyfans",
 )
 _UNSAFE_DOMAIN_RE = re.compile(
     r"(?:^|\.)(" r"porn|xvideos|xnxx|xhamster|onlyfans|jav|sex|adult|noduown" r")\.",
@@ -591,6 +657,7 @@ def filter_search_results(results: list[dict[str, Any]]) -> tuple[list[dict[str,
 
 # ── 统一全失败响应 ───────────────────────────────────────
 
+
 def all_failed_response(kind: str) -> str:
     label = "新闻" if kind == "news" else "网页"
     return json.dumps(
@@ -604,5 +671,3 @@ def all_failed_response(kind: str) -> str:
         },
         ensure_ascii=False,
     )
-
-

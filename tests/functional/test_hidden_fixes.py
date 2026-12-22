@@ -3,7 +3,7 @@
 
 测试:
   1. runtime_metrics full_rescan + reset_state
-  2. PatternLearner full_relearn  
+  2. PatternLearner full_relearn
   3. Variant ID 不链式增长
   4. ResearchOrg adoption 失败追踪
   5. Baseline original_baseline 保存
@@ -32,14 +32,23 @@ OUT_DIR = _project_root / "data" / "test_hidden_fixes"
 PASS = FAIL = 0
 FAILED: list[str] = []
 
+
 def check(name: str, condition: bool, detail: str = "") -> None:
     global PASS, FAIL
-    if condition: PASS += 1; print(f"  [PASS] {name}")
-    else: FAIL += 1; FAILED.append(f"{name}: {detail}" if detail else name); print(f"  [FAIL] {name}  --  {detail}" if detail else f"  [FAIL] {name}")
+    if condition:
+        PASS += 1
+        print(f"  [PASS] {name}")
+    else:
+        FAIL += 1
+        FAILED.append(f"{name}: {detail}" if detail else name)
+        print(f"  [FAIL] {name}  --  {detail}" if detail else f"  [FAIL] {name}")
+
 
 def clean():
-    if OUT_DIR.exists(): shutil.rmtree(str(OUT_DIR))
+    if OUT_DIR.exists():
+        shutil.rmtree(str(OUT_DIR))
     OUT_DIR.mkdir(parents=True)
+
 
 # ====================================================================
 # Fix #1: full_rescan + reset_state
@@ -49,6 +58,7 @@ def test_fix1_full_rescan():
     print("1. runtime_metrics full_rescan + reset_state")
 
     from openakita.evolution.runtime_metrics import RuntimeMetricsCollector
+
     mdir = str(OUT_DIR / "metrics")
     collector = RuntimeMetricsCollector(data_dir=mdir)
 
@@ -86,7 +96,9 @@ def test_fix2_full_relearn():
         return
 
     # Check that the production patterns file was created (it's now working after total_tokens fix!)
-    patterns_path = Path(r"D:\Akita\workspaces\default\data\evolution\patterns\effective_patterns.json")
+    patterns_path = Path(
+        r"D:\Akita\workspaces\default\data\evolution\patterns\effective_patterns.json"
+    )
     if patterns_path.exists():
         data = json.loads(patterns_path.read_text(encoding="utf-8"))
         check(f"patterns 已生成: {len(data)} 条", len(data) >= 1)
@@ -96,11 +108,14 @@ def test_fix2_full_relearn():
     # Code check: learn_from_history accepts full_relearn
     import inspect
     from openakita.evolution.pattern_learner import PatternLearner
+
     sig = inspect.signature(PatternLearner.learn_from_history)
     check("learn_from_history 有 full_relearn 参数", "full_relearn" in sig.parameters)
 
     # Executor code check
-    executor_src = open(_project_root / "src" / "openakita" / "scheduler" / "executor.py", encoding="utf-8").read()
+    executor_src = open(
+        _project_root / "src" / "openakita" / "scheduler" / "executor.py", encoding="utf-8"
+    ).read()
     check("executor 有 _pattern_learn_count", "_pattern_learn_count" in executor_src)
     check("executor 有 full_relearn=True", "full_relearn" in executor_src)
 
@@ -115,7 +130,9 @@ def test_fix3_variant_no_chaining():
     from openakita.evolution.dynamic_benchmark import DynamicBenchmarkGenerator
 
     # Code check: _next_variant_id strips -v suffixes
-    src = open(_project_root / "src" / "openakita" / "evolution" / "dynamic_benchmark.py", encoding="utf-8").read()
+    src = open(
+        _project_root / "src" / "openakita" / "evolution" / "dynamic_benchmark.py", encoding="utf-8"
+    ).read()
     check("_next_variant_id 剥离后缀", "re.sub" in src and "v\\d+" in src)
 
     # Unit test: root_id extraction
@@ -136,7 +153,9 @@ def test_fix4_adoption_tracking():
     print("\n" + "=" * 60)
     print("4. ResearchOrg adoption 失败追踪")
 
-    src = open(_project_root / "src" / "openakita" / "evolution" / "research_org.py", encoding="utf-8").read()
+    src = open(
+        _project_root / "src" / "openakita" / "evolution" / "research_org.py", encoding="utf-8"
+    ).read()
     check("adoption_failures 变量存在", "adoption_failures" in src)
     check("验证未通过 记录到日志", "验证未通过" in src)
     # verified with grep: line 233 has rejected_reasons + adoption_failures
@@ -150,7 +169,9 @@ def test_fix5_original_baseline():
     print("\n" + "=" * 60)
     print("5. Baseline original_baseline 保存")
 
-    src = open(_project_root / "src" / "openakita" / "evolution" / "benchmark.py", encoding="utf-8").read()
+    src = open(
+        _project_root / "src" / "openakita" / "evolution" / "benchmark.py", encoding="utf-8"
+    ).read()
     check("original_baseline.json 保存逻辑", "original_baseline.json" in src)
     check("仅首次保存", "if not orig.exists()" in src)
 
@@ -171,7 +192,7 @@ def test_production_cross_check():
         data = json.loads(pp.read_text(encoding="utf-8"))
         check(f"patterns: {len(data)} 条", len(data) >= 1)
         if data:
-            check(f"  首条: {data[0].get('pattern','')[:60]}", bool(data[0].get("pattern")))
+            check(f"  首条: {data[0].get('pattern', '')[:60]}", bool(data[0].get("pattern")))
 
     # research should have results
     rp = evo_dir / "research"
@@ -179,13 +200,16 @@ def test_production_cross_check():
         cycles = list(rp.glob("*.json"))
         if cycles:
             rd = json.loads(cycles[0].read_text(encoding="utf-8"))
-            check(f"research adopted_count={rd.get('adopted_count')}", isinstance(rd.get("adopted_count"), int))
+            check(
+                f"research adopted_count={rd.get('adopted_count')}",
+                isinstance(rd.get("adopted_count"), int),
+            )
 
     # quality_weight should be tracked
     qw = evo_dir / "experiments" / "quality_weight.json"
     if qw.exists():
         w = json.loads(qw.read_text(encoding="utf-8"))
-        check(f"quality_weight = {w.get('weight')}", 0.0 <= w.get('weight', 0) <= 0.3)
+        check(f"quality_weight = {w.get('weight')}", 0.0 <= w.get("weight", 0) <= 0.3)
 
 
 # ====================================================================
@@ -201,11 +225,17 @@ async def amain():
     test_fix5_original_baseline()
     test_production_cross_check()
     total = PASS + FAIL
-    print(f"\n{'='*60}\n  总计: {total}  通过: {PASS}  失败: {FAIL}\n{'='*60}")
+    print(f"\n{'=' * 60}\n  总计: {total}  通过: {PASS}  失败: {FAIL}\n{'=' * 60}")
     if FAILED:
         print(f"\n  失败项 ({len(FAILED)}):")
-        for t in FAILED: print(f"    - {t}")
+        for t in FAILED:
+            print(f"    - {t}")
     return 0 if FAIL == 0 else 1
 
-def main(): return asyncio.run(amain())
-if __name__ == "__main__": sys.exit(main())
+
+def main():
+    return asyncio.run(amain())
+
+
+if __name__ == "__main__":
+    sys.exit(main())

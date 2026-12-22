@@ -82,7 +82,9 @@ def get_execution_envs_root() -> Path:
     return get_runtime_root() / "envs"
 
 
-def resolve_agent_env(profile_id: str, deps: list[str] | tuple[str, ...] | None = None) -> ExecutionEnvSpec:
+def resolve_agent_env(
+    profile_id: str, deps: list[str] | tuple[str, ...] | None = None
+) -> ExecutionEnvSpec:
     deps_t = _deps_tuple(deps)
     key = _safe_key(profile_id or "default")
     venv = get_execution_envs_root() / "agents" / key / ".venv"
@@ -97,7 +99,9 @@ def resolve_agent_env(profile_id: str, deps: list[str] | tuple[str, ...] | None 
     )
 
 
-def resolve_skill_env(skill_id: str, deps: list[str] | tuple[str, ...] | None = None) -> ExecutionEnvSpec:
+def resolve_skill_env(
+    skill_id: str, deps: list[str] | tuple[str, ...] | None = None
+) -> ExecutionEnvSpec:
     deps_t = _deps_tuple(deps)
     key = _safe_key(skill_id or "unknown-skill")
     venv = get_execution_envs_root() / "skills" / key / ".venv"
@@ -159,7 +163,9 @@ def _write_manifest(spec: ExecutionEnvSpec, *, status: str = "ready", error: str
     existing = _read_manifest(spec)
     manifest["created_at"] = existing.get("created_at") or manifest["last_used_at"]
     spec.venv_path.parent.mkdir(parents=True, exist_ok=True)
-    _manifest_path(spec).write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    _manifest_path(spec).write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
 
 
 def _base_python() -> str | None:
@@ -193,7 +199,12 @@ def _install_dependencies(spec: ExecutionEnvSpec) -> None:
     kwargs: dict = {"capture_output": True, "text": True, "timeout": 900}
     if sys.platform == "win32":
         kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
-    logger.info("[runtime_envs] Installing %d deps into %s env %s", len(spec.dependencies), spec.scope, spec.key)
+    logger.info(
+        "[runtime_envs] Installing %d deps into %s env %s",
+        len(spec.dependencies),
+        spec.scope,
+        spec.key,
+    )
     result = subprocess.run(cmd, **kwargs)
     if result.returncode != 0:
         raise RuntimeError((result.stderr or result.stdout or "dependency install failed").strip())

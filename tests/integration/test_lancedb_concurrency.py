@@ -11,6 +11,7 @@ LanceDB 并发写入 + 索引性能功能测试（连接本地 LMStudio）
 运行前提: LMStudio 在 localhost:1234 上运行
 运行方式: pytest tests/integration/test_lancedb_concurrency.py -v -s
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -39,6 +40,7 @@ LMSTUDIO_EMBED = "text-embedding-embeddinggemma-300m-qat"
 def _lmstudio_available() -> bool:
     try:
         import urllib.request
+
         urllib.request.urlopen(f"{LMSTUDIO_BASE}/models", timeout=3)
         return True
     except Exception:
@@ -47,13 +49,14 @@ def _lmstudio_available() -> bool:
 
 lmstudio_required = pytest.mark.skipif(
     not _lmstudio_available(),
-    reason="LMStudio 未运行，跳过 (启动: lmstudio serve --model qwen/qwen3.5-9b)"
+    reason="LMStudio 未运行，跳过 (启动: lmstudio serve --model qwen/qwen3.5-9b)",
 )
 
 
 # ============================================================================
 # 测试 1: LanceDB 并发写入 + 重试
 # ============================================================================
+
 
 @lmstudio_required
 class TestLanceDBConcurrency:
@@ -123,7 +126,7 @@ class TestLanceDBConcurrency:
             # close() 中应有 with self._lock
             close_start = source.find("def close(self) -> None:")
             if close_start > 0:
-                close_body = source[close_start:close_start + 800]
+                close_body = source[close_start : close_start + 800]
                 assert "with self._lock:" in close_body, "close() 必须加锁"
                 print("  [OK] close() lock protection verified")
 
@@ -131,6 +134,7 @@ class TestLanceDBConcurrency:
 # ============================================================================
 # 测试 2: SQLite 索引验证
 # ============================================================================
+
 
 @lmstudio_required
 class TestSQLiteIndexes:
@@ -180,6 +184,7 @@ class TestSQLiteIndexes:
 # 测试 3: LanceDB FTS 降级验证
 # ============================================================================
 
+
 @lmstudio_required
 class TestLanceDBFTSFallback:
     """验证 LanceDB FTS 创建失败时降级为 SQLite FTS5"""
@@ -194,10 +199,14 @@ class TestLanceDBFTSFallback:
             # 检查 FTS 创建失败处使用 logger.debug
             fts_start = source.find("create_fts_index")
             if fts_start > 0:
-                context = source[fts_start:fts_start + 600]
+                context = source[fts_start : fts_start + 600]
                 # 不应有 logger.warning 关于 Chinese
                 if "Chinese" in context:
-                    assert "logger.warning" not in context.split("Chinese")[0].rsplit("logger.", 1)[-1] if "logger.warning" in context else True
+                    assert (
+                        "logger.warning" not in context.split("Chinese")[0].rsplit("logger.", 1)[-1]
+                        if "logger.warning" in context
+                        else True
+                    )
                     print("  [OK] FTS fallback uses DEBUG level")
 
     @pytest.mark.asyncio
@@ -214,12 +223,15 @@ class TestLanceDBFTSFallback:
             )
             assert resp.status_code == 200
             dims = len(resp.json()["data"][0]["embedding"])
-            print(f"  [OK] Embedding generated: {dims} dims (SQLite FTS5 + LanceDB vector both functional)")
+            print(
+                f"  [OK] Embedding generated: {dims} dims (SQLite FTS5 + LanceDB vector both functional)"
+            )
 
 
 # ============================================================================
 # 测试 4: 综合并发压力测试
 # ============================================================================
+
 
 @lmstudio_required
 class TestComprehensiveStress:
@@ -255,14 +267,9 @@ class TestComprehensiveStress:
             embed_tasks = [embed_one(i) for i in range(5)]
             chat_tasks = [chat_one(i) for i in range(3)]
 
-            all_results = await asyncio.gather(
-                *embed_tasks, *chat_tasks, return_exceptions=True
-            )
+            all_results = await asyncio.gather(*embed_tasks, *chat_tasks, return_exceptions=True)
 
-            ok_count = sum(
-                1 for r in all_results
-                if isinstance(r, dict) and r.get("ok")
-            )
+            ok_count = sum(1 for r in all_results if isinstance(r, dict) and r.get("ok"))
             print(f"  Round {round_num}: {ok_count}/8 OK")
 
         print("  [OK] Mixed workload completed without crashes")
@@ -271,6 +278,7 @@ class TestComprehensiveStress:
 # ============================================================================
 # 测试 5: 索引实际效果验证
 # ============================================================================
+
 
 @lmstudio_required
 class TestIndexEffectiveness:

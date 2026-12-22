@@ -2,6 +2,7 @@
 Web Search 处理器
 委托给 openakita.search.engines 共享模块 — 六引擎并行搜索 + DDG/国际Bing兜底。
 """
+
 import asyncio
 import hashlib
 import logging
@@ -36,7 +37,9 @@ def _sync_ddg_web_search(**kwargs):
 
 class _NoResultError(Exception):
     """标记：执行成功但无结果，用于并行降级链中区分无结果 vs 异常。"""
+
     pass
+
 
 # ── 搜索结果缓存 ──
 _search_cache: dict[str, tuple[float, str]] = {}
@@ -75,6 +78,7 @@ class WebSearchHandler:
     @staticmethod
     def check_network() -> tuple[bool, str]:
         import socket as _sock
+
         for host in WebSearchHandler.CHECK_HOSTS:
             try:
                 addr = _sock.getaddrinfo(host, 443, _sock.AF_INET, _sock.SOCK_STREAM)
@@ -135,7 +139,9 @@ class WebSearchHandler:
                 _run_search_attempt(
                     _sync_engine_search_with_retry,
                     timeout_seconds=overall_timeout,
-                    engine=eng, query=query, max_results=max_results,
+                    engine=eng,
+                    query=query,
+                    max_results=max_results,
                 )
                 for eng in engines
             ]
@@ -143,7 +149,9 @@ class WebSearchHandler:
             engine_results: list[tuple[str, list[dict[str, Any]]]] = []
             for eng, result in zip(engines, all_results, strict=True):
                 if isinstance(result, Exception):
-                    logger.warning("[%s] engine error: %s: %s", eng.label, type(result).__name__, result)
+                    logger.warning(
+                        "[%s] engine error: %s: %s", eng.label, type(result).__name__, result
+                    )
                     continue
                 if result:
                     engine_results.append((eng.name, result))
@@ -153,10 +161,15 @@ class WebSearchHandler:
                 total_ms = (time.perf_counter() - search_t0) * 1000
                 logger.warning(
                     "[TIMING] web_search tier1_engines total=%.0fms query=%s results=%d %s",
-                    total_ms, query[:60], len(merged), summary,
+                    total_ms,
+                    query[:60],
+                    len(merged),
+                    summary,
                 )
                 return merged  # non-empty list
-            logger.info("引擎并行无结果 (%d/%d), 等待兜底层", sum(1 for _ in engine_results), len(engines))
+            logger.info(
+                "引擎并行无结果 (%d/%d), 等待兜底层", sum(1 for _ in engine_results), len(engines)
+            )
             raise _NoResultError("engines returned empty")
 
         async def _tier2_ddg():
@@ -165,31 +178,44 @@ class WebSearchHandler:
             except ImportError:
                 return None
             ddg_func = _sync_ddg_web_search if kind == "web" else ddg_news_search
-            ddg_kwargs = {"query": query, "max_results": max_results, "region": region, "safesearch": safesearch}
+            ddg_kwargs = {
+                "query": query,
+                "max_results": max_results,
+                "region": region,
+                "safesearch": safesearch,
+            }
             if kind == "news":
                 ddg_kwargs["timelimit"] = timelimit
-            ddg_results = await _run_search_attempt(ddg_func, timeout_seconds=overall_timeout, **ddg_kwargs)
+            ddg_results = await _run_search_attempt(
+                ddg_func, timeout_seconds=overall_timeout, **ddg_kwargs
+            )
             if ddg_results:
                 for r in ddg_results:
                     r["_engine"] = "ddg"
                 total_ms = (time.perf_counter() - search_t0) * 1000
                 logger.warning(
                     "[TIMING] web_search tier2_ddg total=%.0fms query=%s results=%d",
-                    total_ms, query[:60], len(ddg_results),
+                    total_ms,
+                    query[:60],
+                    len(ddg_results),
                 )
                 return ddg_results[:MERGE_LIMIT]
             return None
 
         async def _tier3_bing():
             fb_results = await _run_search_attempt(
-                fallback_engines_search, timeout_seconds=overall_timeout,
-                query=query, max_results=max_results,
+                fallback_engines_search,
+                timeout_seconds=overall_timeout,
+                query=query,
+                max_results=max_results,
             )
             if fb_results:
                 total_ms = (time.perf_counter() - search_t0) * 1000
                 logger.warning(
                     "[TIMING] web_search tier3_bing total=%.0fms query=%s results=%d",
-                    total_ms, query[:60], len(fb_results),
+                    total_ms,
+                    query[:60],
+                    len(fb_results),
                 )
                 return fb_results[:MERGE_LIMIT]
             return None
@@ -200,8 +226,11 @@ class WebSearchHandler:
             asyncio.create_task(_tier3_bing()),
         ]
         try:
-            done, pending = await asyncio.wait(tier_tasks, return_when=asyncio.FIRST_COMPLETED,
-                                                timeout=overall_timeout if overall_timeout > 0 else 60.0)
+            done, pending = await asyncio.wait(
+                tier_tasks,
+                return_when=asyncio.FIRST_COMPLETED,
+                timeout=overall_timeout if overall_timeout > 0 else 60.0,
+            )
             for t in pending:
                 t.cancel()
                 try:

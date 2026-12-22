@@ -459,6 +459,7 @@ def create_app(
         """Import any feedback records staged by Tauri while the backend was down."""
         try:
             from openakita.config import settings
+
             home = settings.openakita_home
         except Exception:
             home = Path.home() / ".openakita"
@@ -467,11 +468,13 @@ def create_app(
             return
         try:
             import json as _json
+
             records = _json.loads(pending.read_text("utf-8"))
             if not isinstance(records, list):
                 pending.unlink(missing_ok=True)
                 return
             from .routes import feedback_store
+
             imported = 0
             for rec in records:
                 try:
@@ -684,6 +687,7 @@ async def start_api_server(
                 loop = api_loop_holder[0] if api_loop_holder else None
                 if loop and not loop.is_closed():
                     from openakita.utils.async_utils import drain_loop_tasks
+
                     drain_loop_tasks(loop, timeout=3.0)
                     loop.close()
             except Exception:

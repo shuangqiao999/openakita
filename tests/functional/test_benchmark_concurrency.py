@@ -150,7 +150,10 @@ def test_scheduler_general_semaphore_unchanged():
     from openakita.scheduler.scheduler import TaskScheduler
 
     src = inspect.getsource(TaskScheduler.__init__)
-    check("默认 max_concurrent=5 未改变", "max_concurrent: int = 5" in src or "max_concurrent=5" in src)
+    check(
+        "默认 max_concurrent=5 未改变",
+        "max_concurrent: int = 5" in src or "max_concurrent=5" in src,
+    )
 
 
 def main():

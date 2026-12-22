@@ -121,7 +121,10 @@ class PatternLearner:
                 if isinstance(val, str) and val:
                     tools.append(val)
             if "name" in data and isinstance(data.get("name"), str) and data["name"]:
-                if any(k in data for k in ("tool_input", "arguments", "params", "tool_call_id", "input", "id")):
+                if any(
+                    k in data
+                    for k in ("tool_input", "arguments", "params", "tool_call_id", "input", "id")
+                ):
                     tools.append(data["name"])
             for v in data.values():
                 if isinstance(v, (dict, list)):
@@ -300,6 +303,7 @@ class PatternLearner:
     @staticmethod
     def _jaccard_similarity(a: str, b: str) -> float:
         from openakita.core.tokenizer import tokenize_words
+
         words_a = tokenize_words(a)
         words_b = tokenize_words(b)
         if not words_a or not words_b:

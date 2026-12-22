@@ -706,14 +706,17 @@ def _parse_glm(text: str) -> tuple[str, list[ToolUseBlock]]:
                     params[key] = json.loads(val)
                 except json.JSONDecodeError:
                     params[key] = val
-            tool_calls.append(ToolUseBlock(
-                id=f"glm_call_{uuid.uuid4().hex[:8]}",
-                name=tool_name,
-                input=params,
-            ))
+            tool_calls.append(
+                ToolUseBlock(
+                    id=f"glm_call_{uuid.uuid4().hex[:8]}",
+                    name=tool_name,
+                    input=params,
+                )
+            )
             logger.info(
                 "[GLM_TOOL_PARSE] Extracted tool call: %s with params: %s",
-                tool_name, list(params.keys()),
+                tool_name,
+                list(params.keys()),
             )
             continue
 

@@ -80,6 +80,7 @@ def _serialized_engine_run(fn):
 
     return wrapper
 
+
 # 不产出"最终交付物"的管理类工具集合 —— 用于：
 #   1) ``tools_executed_in_task`` 标记（仅这些工具被调用 → 视为本轮无实质执行）
 #   2) "全是 admin 工具+文本回复 → 任务完成 fast-path"（跳过 ForceToolCall）
@@ -348,7 +349,6 @@ def _get_mode_ruleset(mode: str) -> PermissionRuleset:
     elif mode == "coordinator":
         return COORDINATOR_MODE_RULESET
     return DEFAULT_RULESET
-
 
 
 def _filter_tools_by_mode(tools: list[dict], mode: str) -> list[dict]:

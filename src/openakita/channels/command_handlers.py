@@ -525,9 +525,7 @@ class ThinkingCommandHandler:
         if text_lower.startswith("/thinking_depth "):
             depth = text_lower.split(None, 1)[1].strip()
             if depth not in self.VALID_DEPTHS:
-                return (
-                    f"❌ 无效的思考深度: `{depth}`\n可选: `low`（低）| `medium`（中）| `high`（高）| `max`（最大）"
-                )
+                return f"❌ 无效的思考深度: `{depth}`\n可选: `low`（低）| `medium`（中）| `high`（高）| `max`（最大）"
             if depth == "xhigh":
                 depth = "max"
             session.set_metadata("thinking_depth", depth)
@@ -802,5 +800,3 @@ class RestartCommandHandler:
             await self._send_feedback_fn(message, text)
         else:
             logger.warning(f"[Restart] No feedback function, cannot send: {text}")
-
-

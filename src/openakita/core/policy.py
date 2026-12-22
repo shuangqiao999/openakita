@@ -202,9 +202,15 @@ _MEDIUM_RISK_SHELL_PATTERNS: list[str] = [
     r"pkill\s+",
     r"nohup\s+",
 ]
-_CRITICAL_SHELL_RE: list[re.Pattern] = [re.compile(p, re.IGNORECASE) for p in _CRITICAL_SHELL_PATTERNS]
-_HIGH_RISK_SHELL_RE: list[re.Pattern] = [re.compile(p, re.IGNORECASE) for p in _HIGH_RISK_SHELL_PATTERNS]
-_MEDIUM_RISK_SHELL_RE: list[re.Pattern] = [re.compile(p, re.IGNORECASE) for p in _MEDIUM_RISK_SHELL_PATTERNS]
+_CRITICAL_SHELL_RE: list[re.Pattern] = [
+    re.compile(p, re.IGNORECASE) for p in _CRITICAL_SHELL_PATTERNS
+]
+_HIGH_RISK_SHELL_RE: list[re.Pattern] = [
+    re.compile(p, re.IGNORECASE) for p in _HIGH_RISK_SHELL_PATTERNS
+]
+_MEDIUM_RISK_SHELL_RE: list[re.Pattern] = [
+    re.compile(p, re.IGNORECASE) for p in _MEDIUM_RISK_SHELL_PATTERNS
+]
 
 _DESTRUCTIVE_CMD_RE = re.compile(
     r"\b(rm|del|erase|rd|rmdir|remove-item|clear-content|clear-item|"
@@ -564,12 +570,7 @@ _MCP_WRITE_HINT_RE = re.compile(
 
 
 def _is_readonly_mcp_tool(params: dict[str, Any]) -> bool:
-    tool_name = str(
-        params.get("tool")
-        or params.get("tool_name")
-        or params.get("name")
-        or ""
-    )
+    tool_name = str(params.get("tool") or params.get("tool_name") or params.get("name") or "")
     if not tool_name:
         return False
     return not bool(_MCP_WRITE_HINT_RE.search(tool_name))
@@ -1005,7 +1006,9 @@ class PolicyEngine:
                 return shell_result
 
         if tool_name == "call_mcp_tool" and not _is_readonly_mcp_tool(params):
-            mcp_tool = params.get("tool") or params.get("tool_name") or params.get("name") or "unknown"
+            mcp_tool = (
+                params.get("tool") or params.get("tool_name") or params.get("name") or "unknown"
+            )
             result = PolicyResult(
                 decision=PolicyDecision.CONFIRM,
                 reason=f"MCP 工具 '{mcp_tool}' 可能产生写入或外部副作用，执行前需要确认",
@@ -1053,7 +1056,9 @@ class PolicyEngine:
                 metadata={"dangerous_reason": "delete_requires_confirm", "trust_mode": True},
             )
         if tool_name == "call_mcp_tool" and not _is_readonly_mcp_tool(params):
-            mcp_tool = params.get("tool") or params.get("tool_name") or params.get("name") or "unknown"
+            mcp_tool = (
+                params.get("tool") or params.get("tool_name") or params.get("name") or "unknown"
+            )
             return PolicyResult(
                 decision=PolicyDecision.CONFIRM,
                 reason=f"MCP 工具 '{mcp_tool}' 可能产生写入或外部副作用，执行前需要确认",
@@ -1130,10 +1135,10 @@ class PolicyEngine:
                 )
                 self._audit(tool_name, params, result)
                 return result
-            if (
-                risk in (RiskLevel.HIGH, RiskLevel.MEDIUM)
-                and self._command_touches_self_protection_area(command)
-            ):
+            if risk in (
+                RiskLevel.HIGH,
+                RiskLevel.MEDIUM,
+            ) and self._command_touches_self_protection_area(command):
                 result = PolicyResult(
                     decision=PolicyDecision.CONFIRM,
                     reason=f"信任模式下修改 Agent 关键目录仍需确认: {command[:120]}",
@@ -1548,17 +1553,22 @@ class PolicyEngine:
             try:
                 from .events_bus import broadcast_event
 
-                task = asyncio.ensure_future(broadcast_event(
-                    "security:death_switch",
-                    {"active": True, "consecutive": self._consecutive_denials,
-                     "total": self._total_denials},
-                ))
-                task.add_done_callback(
-                    lambda t: logger.warning(
-                        "安全策略WS广播任务异常: %s", t.exception()
+                task = asyncio.ensure_future(
+                    broadcast_event(
+                        "security:death_switch",
+                        {
+                            "active": True,
+                            "consecutive": self._consecutive_denials,
+                            "total": self._total_denials,
+                        },
                     )
-                    if not t.cancelled() and t.exception()
-                    else None
+                )
+                task.add_done_callback(
+                    lambda t: (
+                        logger.warning("安全策略WS广播任务异常: %s", t.exception())
+                        if not t.cancelled() and t.exception()
+                        else None
+                    )
                 )
             except Exception:
                 pass
@@ -1629,15 +1639,27 @@ class PolicyEngine:
             text = response.content.strip().upper()
 
             if text.startswith("APPROVE"):
-                reason = response.content.strip().split(":", 1)[-1].strip() if ":" in response.content else "LLM assessed as safe"
+                reason = (
+                    response.content.strip().split(":", 1)[-1].strip()
+                    if ":" in response.content
+                    else "LLM assessed as safe"
+                )
                 logger.info(f"[SmartApproval] APPROVE for {tool_name}: {reason}")
                 return "APPROVE", reason
             elif text.startswith("DENY"):
-                reason = response.content.strip().split(":", 1)[-1].strip() if ":" in response.content else "LLM assessed as dangerous"
+                reason = (
+                    response.content.strip().split(":", 1)[-1].strip()
+                    if ":" in response.content
+                    else "LLM assessed as dangerous"
+                )
                 logger.warning(f"[SmartApproval] DENY for {tool_name}: {reason}")
                 return "DENY", reason
             else:
-                reason = response.content.strip().split(":", 1)[-1].strip() if ":" in response.content else "LLM uncertain"
+                reason = (
+                    response.content.strip().split(":", 1)[-1].strip()
+                    if ":" in response.content
+                    else "LLM uncertain"
+                )
                 return "ESCALATE", reason
 
         except Exception as e:
@@ -1651,7 +1673,9 @@ class PolicyEngine:
         import hashlib
         import json
 
-        param_str = f"{tool_name}:{json.dumps(params, ensure_ascii=False, sort_keys=True, default=str)}"
+        param_str = (
+            f"{tool_name}:{json.dumps(params, ensure_ascii=False, sort_keys=True, default=str)}"
+        )
         return hashlib.sha256(param_str.encode()).hexdigest()
 
     @staticmethod
@@ -1675,7 +1699,16 @@ class PolicyEngine:
         if exe_name.endswith(".exe"):
             exe_name = exe_name[:-4]
 
-        _EXECUTOR_NAMES = {"python", "python3", "python3.11", "python3.12", "python3.13", "node", "ruby", "perl"}
+        _EXECUTOR_NAMES = {
+            "python",
+            "python3",
+            "python3.11",
+            "python3.12",
+            "python3.13",
+            "node",
+            "ruby",
+            "perl",
+        }
         if exe_name in _EXECUTOR_NAMES and len(parts) >= 3 and parts[1] == "-m":
             if len(parts) >= 4:
                 return f"{parts[2]} {parts[3]}*"
@@ -1866,10 +1899,7 @@ class PolicyEngine:
         import time
 
         now = time.time()
-        stale = [
-            k for k, v in self._confirmed_cache.items()
-            if v.get("expiry", 0) < now
-        ]
+        stale = [k for k, v in self._confirmed_cache.items() if v.get("expiry", 0) < now]
         for k in stale:
             del self._confirmed_cache[k]
         if len(self._confirmed_cache) > self._CONFIRMED_CACHE_MAX:
@@ -2110,4 +2140,3 @@ def reset_policy_engine() -> None:
         refreshed._ui_confirm_decisions = previous._ui_confirm_decisions
         refreshed._skill_allowlists = previous._skill_allowlists
         refreshed._session_allow_count = previous._session_allow_count
-

@@ -409,9 +409,7 @@ class SkillParser:
         hooks = hooks_raw if isinstance(hooks_raw, dict) else {}
         model = data.get("model") or None
         fbt_raw = data.get("fallback-for-toolsets", [])
-        fallback_for_toolsets = (
-            [str(t) for t in fbt_raw] if isinstance(fbt_raw, list) else []
-        )
+        fallback_for_toolsets = [str(t) for t in fbt_raw] if isinstance(fbt_raw, list) else []
 
         return SkillMetadata(
             name=name,

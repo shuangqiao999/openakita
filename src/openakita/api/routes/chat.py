@@ -1,4 +1,4 @@
-﻿"""
+"""
 Chat route: POST /api/chat (SSE streaming)
 
 流式返回 AI 对话响应，包含思考内容、文本、工具调用、Plan 等事件。
@@ -145,9 +145,9 @@ async def _handle_pending_risk_answer(
     # 决策是 CONFIRM/INSPECT_ONLY（即非 CANCEL），则向 session 写入一条
     # 信任规则。仅按 operation_kind 维度记录，不绑定具体 path_pattern，
     # 因为前端 UI 此处暂不传具体路径；保持克制 ⇒ 仅在本会话内生效。
-    if (
-        remember_for_session
-        and decision in (ConfirmationDecision.CONFIRM, ConfirmationDecision.INSPECT_ONLY)
+    if remember_for_session and decision in (
+        ConfirmationDecision.CONFIRM,
+        ConfirmationDecision.INSPECT_ONLY,
     ):
         try:
             session_manager = getattr(request.app.state, "session_manager", None)
@@ -239,14 +239,10 @@ async def _handle_pending_risk_answer(
                                     _intent.scope,
                                 )
                         except Exception as exc:
-                            logger.warning(
-                                "[Chat API] Failed to derive AuthorizedIntent: %s", exc
-                            )
+                            logger.warning("[Chat API] Failed to derive AuthorizedIntent: %s", exc)
                         session_manager.persist()
                 except Exception as exc:
-                    logger.warning(
-                        "[Chat API] Failed to persist risk_authorized_replay: %s", exc
-                    )
+                    logger.warning("[Chat API] Failed to persist risk_authorized_replay: %s", exc)
             logger.info(
                 "[RiskGate] User confirmed high-risk action without controlled entry — "
                 "replaying original message via LLM (session=%s, confirmation=%s)",
@@ -472,7 +468,7 @@ def _extract_source_used(event: dict) -> dict | None:
         marker = "[OPENAKITA_SOURCE]"
         if marker not in result:
             return None
-        line = result[result.index(marker) + len(marker):].strip().splitlines()[0].strip()
+        line = result[result.index(marker) + len(marker) :].strip().splitlines()[0].strip()
         try:
             payload = json.loads(line)
         except (json.JSONDecodeError, TypeError, ValueError):
@@ -505,7 +501,7 @@ def _extract_mcp_call(event: dict) -> dict | None:
     if marker not in result:
         return None
     try:
-        line = result[result.index(marker) + len(marker):].strip().splitlines()[0].strip()
+        line = result[result.index(marker) + len(marker) :].strip().splitlines()[0].strip()
         payload = json.loads(line)
     except (json.JSONDecodeError, TypeError, ValueError, IndexError):
         return None
@@ -683,9 +679,11 @@ def _schedule_background_save(
 
     task = asyncio.create_task(_bg_drain_and_save())
     task.add_done_callback(
-        lambda t: logger.warning("后台排空保存任务异常: %s", t.exception())
-        if not t.cancelled() and t.exception()
-        else None
+        lambda t: (
+            logger.warning("后台排空保存任务异常: %s", t.exception())
+            if not t.cancelled() and t.exception()
+            else None
+        )
     )
     logger.info(
         "[Chat API] Scheduled background save for long-running task (conv=%s)",
@@ -815,7 +813,9 @@ async def _stream_chat(
                     if chat_request.agent_profile_id:
                         _apply_agent_profile(session, chat_request.agent_profile_id)
                     session.set_metadata("selected_endpoint", chat_request.endpoint or "")
-                    session.set_metadata("endpoint_policy", chat_request.endpoint_policy or "prefer")
+                    session.set_metadata(
+                        "endpoint_policy", chat_request.endpoint_policy or "prefer"
+                    )
                     session.set_metadata(
                         "ui_org_state",
                         {
@@ -1213,14 +1213,19 @@ async def _stream_chat(
             # 透传本轮真实生效的 mode（IntentAnalyzer 可能把 CHAT 类闲聊静默
             # 降级为 ask），让前端能识别"用户传 agent 但被降为 ask"的场景。
             _eff_mode = getattr(actual_agent, "_last_effective_mode", None) or chat_request.mode
-            yield _sse("done", {
-                "usage": _usage_data,
-                "request_id": request_id,
-                "turn_id": turn_id,
-                "effective_mode": _eff_mode,
-                "requested_mode": requested_mode or chat_request.mode,
-                "tool_policy_source": getattr(actual_agent, "_last_tool_policy_source", "mode_ruleset"),
-            })
+            yield _sse(
+                "done",
+                {
+                    "usage": _usage_data,
+                    "request_id": request_id,
+                    "turn_id": turn_id,
+                    "effective_mode": _eff_mode,
+                    "requested_mode": requested_mode or chat_request.mode,
+                    "tool_policy_source": getattr(
+                        actual_agent, "_last_tool_policy_source", "mode_ruleset"
+                    ),
+                },
+            )
 
     except Exception as e:
         logger.error(f"Chat stream error: {e}", exc_info=True)
@@ -1298,6 +1303,7 @@ async def _stream_chat(
                 pass
             try:
                 import openakita.main as _main_mod
+
                 _orch = getattr(_main_mod, "_orchestrator", None)
                 _sid = chat_request.conversation_id or ""
                 if _orch is not None and _sid:
@@ -1453,6 +1459,7 @@ async def chat(request: Request, body: ChatRequest):
     if body.agent_profile_id:
         from openakita.agents.presets import SYSTEM_PRESETS
         from openakita.agents.profile import get_profile_store
+
         _known = any(p.id == body.agent_profile_id for p in SYSTEM_PRESETS)
         if not _known:
             try:
@@ -1606,9 +1613,7 @@ async def chat_cancel(request: Request, body: ChatControlRequest):
             org_id, node_id = parts[1], parts[3]
             rt = getattr(request.app.state, "org_runtime", None)
             if rt:
-                logger.info(
-                    f"[Chat API] Cancel routed to OrgRuntime: org={org_id}, node={node_id}"
-                )
+                logger.info(f"[Chat API] Cancel routed to OrgRuntime: org={org_id}, node={node_id}")
                 result = await to_engine(rt.cancel_node_task(org_id, node_id, reason))
                 return {"status": "ok", "action": "cancel", "reason": reason, **result}
 
@@ -1813,7 +1818,6 @@ async def dismiss_plan_approval(request: Request):
     return {"ok": True}
 
 
-
 @router.post("/api/chat/feedback")
 async def chat_feedback(body: ChatFeedbackRequest) -> JSONResponse:
     """记录用户对话反馈 (好/坏)"""
@@ -1836,11 +1840,13 @@ async def chat_feedback(body: ChatFeedbackRequest) -> JSONResponse:
         except Exception:
             pass
 
-    existing.append({
-        "session_id": body.session_id,
-        "rating": body.rating,
-        "timestamp": datetime.now().isoformat(),
-    })
+    existing.append(
+        {
+            "session_id": body.session_id,
+            "rating": body.rating,
+            "timestamp": datetime.now().isoformat(),
+        }
+    )
 
     if len(existing) > 200:
         existing = existing[-200:]

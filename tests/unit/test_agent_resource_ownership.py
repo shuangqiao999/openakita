@@ -3,6 +3,7 @@ Agent 资源共享/独享测试 — 验证 AgentInstancePool 回收时不误关�
 
 运行: pytest tests/unit/test_agent_resource_ownership.py -v
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -16,6 +17,7 @@ pytestmark = pytest.mark.anyio
 # ============================================================================
 # 测试 1: Agent.__init__ 默认资源所有权
 # ============================================================================
+
 
 class TestAgentResourceOwnership:
     """验证 Agent 初始化和工厂创建时的资源所有权标记"""
@@ -44,9 +46,7 @@ class TestAgentResourceOwnership:
         agent._owns_memory_manager = False
         agent._owns_kb_manager = False
 
-        assert agent._owns_memory_manager is False, (
-            "工厂 agent 不应拥有共享 memory_manager"
-        )
+        assert agent._owns_memory_manager is False, "工厂 agent 不应拥有共享 memory_manager"
         assert agent._owns_kb_manager is False, "工厂 agent 不应拥有共享 kb_manager"
 
     def test_isolated_memory_agent_owns_its_memory(self):
@@ -60,17 +60,14 @@ class TestAgentResourceOwnership:
         # 模拟 _apply_memory_isolation 中的覆盖
         agent._owns_memory_manager = True
 
-        assert agent._owns_memory_manager is True, (
-            "memory_mode=isolated 时 agent 应拥有独立 memory"
-        )
-        assert agent._owns_kb_manager is False, (
-            "kb_manager 仍是共享的（未隔离）"
-        )
+        assert agent._owns_memory_manager is True, "memory_mode=isolated 时 agent 应拥有独立 memory"
+        assert agent._owns_kb_manager is False, "kb_manager 仍是共享的（未隔离）"
 
 
 # ============================================================================
 # 测试 2: Agent.shutdown() 的资源关闭行为
 # ============================================================================
+
 
 class TestShutdownResourceClose:
     """验证 shutdown() 根据所有权标记决定是否关闭"""
@@ -152,6 +149,7 @@ class TestShutdownResourceClose:
 # ============================================================================
 # 测试 3: Pool 回收 → 共享资源不被关闭（端到端模拟）
 # ============================================================================
+
 
 class TestPoolReaperDoesNotCloseSharedResources:
     """端到端模拟 AgentInstancePool 回收→共享 DB 仍可用"""
@@ -272,6 +270,7 @@ class TestPoolReaperDoesNotCloseSharedResources:
 # 测试 4: AgentFactory 源码验证
 # ============================================================================
 
+
 class TestFactorySourceVerification:
     """静态验证 AgentFactory 源码中的所有权设置"""
 
@@ -316,9 +315,7 @@ class TestFactorySourceVerification:
         assert "_owns_memory_manager = True" in source, (
             "Agent.__init__ 必须有 _owns_memory_manager = True"
         )
-        assert "_owns_kb_manager = True" in source, (
-            "Agent.__init__ 必须有 _owns_kb_manager = True"
-        )
+        assert "_owns_kb_manager = True" in source, "Agent.__init__ 必须有 _owns_kb_manager = True"
 
     def test_shutdown_checks_owns_flags(self):
         """验证 shutdown() 中关闭逻辑有所有权检查"""
@@ -329,17 +326,14 @@ class TestFactorySourceVerification:
             pytest.skip("agent.py not found")
         source = agent_path.read_text(encoding="utf-8")
 
-        assert "self._owns_kb_manager" in source, (
-            "shutdown() 必须检查 _owns_kb_manager"
-        )
-        assert "self._owns_memory_manager" in source, (
-            "shutdown() 必须检查 _owns_memory_manager"
-        )
+        assert "self._owns_kb_manager" in source, "shutdown() 必须检查 _owns_kb_manager"
+        assert "self._owns_memory_manager" in source, "shutdown() 必须检查 _owns_memory_manager"
 
 
 # ============================================================================
 # 测试 5: 回归验证
 # ============================================================================
+
 
 class TestRegression:
     """回归测试：确保修复不破坏其他功能"""

@@ -19,8 +19,8 @@ if sys.platform == "win32":
     _orig_wmi = getattr(platform, "_wmi_query", None)
     if _orig_wmi is not None:
         platform._wmi_query = lambda *a, **k: ("10.0.26200", 1, "Multiprocessor Free", 0, 0)
-        platform.system()          # populate cache
-        platform._wmi_query = _orig_wmi   # restore
+        platform.system()  # populate cache
+        platform._wmi_query = _orig_wmi  # restore
 
 import pytest
 
@@ -47,6 +47,7 @@ def mock_brain(mock_llm_client: MockLLMClient) -> MockBrain:
 def test_session():
     """A clean test Session with no messages."""
     from tests.fixtures.factories import create_test_session
+
     return create_test_session()
 
 
@@ -67,6 +68,7 @@ def test_settings(tmp_workspace: Path):
     os.environ.setdefault("ANTHROPIC_API_KEY", "sk-test-placeholder")
 
     from openakita.config import Settings
+
     settings = Settings(
         project_root=tmp_workspace,
         database_path=str(tmp_workspace / "data" / "agent.db"),
@@ -82,6 +84,7 @@ def test_settings(tmp_workspace: Path):
 @pytest.fixture
 def mock_response_factory():
     """Factory fixture for creating MockResponse instances."""
+
     def _create(
         content: str = "",
         tool_calls: list[dict] | None = None,
@@ -92,5 +95,5 @@ def mock_response_factory():
             tool_calls=tool_calls,
             reasoning_content=reasoning_content,
         )
-    return _create
 
+    return _create

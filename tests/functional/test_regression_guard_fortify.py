@@ -1,4 +1,5 @@
 """回归围栏加固验证"""
+
 from __future__ import annotations
 
 import json
@@ -59,7 +60,10 @@ def test_anchor_update_on_significant_improvement():
     )
     engine.save_as_baseline(r2)
     orig2 = json.loads((bd / "original_baseline.json").read_text("utf-8"))
-    check("小幅提升 0.5→0.6 (delta=0.1<0.15): 锚点不更新", abs(orig2["metrics"]["success_rate"] - 0.5) < 0.01)
+    check(
+        "小幅提升 0.5→0.6 (delta=0.1<0.15): 锚点不更新",
+        abs(orig2["metrics"]["success_rate"] - 0.5) < 0.01,
+    )
 
     r3 = BenchmarkReport(
         timestamp="2026-06-18T19:10:00",
@@ -67,7 +71,10 @@ def test_anchor_update_on_significant_improvement():
     )
     engine.save_as_baseline(r3)
     orig3 = json.loads((bd / "original_baseline.json").read_text("utf-8"))
-    check("大幅提升 0.5→1.0 (delta=0.5>0.15): 锚点更新到 1.0", abs(orig3["metrics"]["success_rate"] - 1.0) < 0.01)
+    check(
+        "大幅提升 0.5→1.0 (delta=0.5>0.15): 锚点更新到 1.0",
+        abs(orig3["metrics"]["success_rate"] - 1.0) < 0.01,
+    )
 
     bl = json.loads((bd / "baseline.json").read_text("utf-8"))
     check("baseline 始终为最新 (1.0)", abs(bl["metrics"]["success_rate"] - 1.0) < 0.01)

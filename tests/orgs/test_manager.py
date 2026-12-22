@@ -120,7 +120,9 @@ class TestNodeSchedules:
     def test_add_and_get(self, org_manager: OrgManager):
         org = org_manager.create(make_org().to_dict())
         nid = org.nodes[0].id
-        s = NodeSchedule(name="巡检", schedule_type=ScheduleType.INTERVAL, interval_s=600, prompt="检查状态")
+        s = NodeSchedule(
+            name="巡检", schedule_type=ScheduleType.INTERVAL, interval_s=600, prompt="检查状态"
+        )
         org_manager.add_node_schedule(org.id, nid, s)
 
         result = org_manager.get_node_schedules(org.id, nid)
@@ -206,4 +208,3 @@ class TestRuntimeState:
         assert org.id in org_manager._cache
         org_manager.invalidate_cache(org.id)
         assert org.id not in org_manager._cache
-

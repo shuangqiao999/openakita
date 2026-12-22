@@ -14,6 +14,7 @@ import urllib.request
 
 LMSTUDIO = "http://localhost:1234/v1"
 
+
 def get_model():
     try:
         req = urllib.request.Request(f"{LMSTUDIO}/models")
@@ -23,16 +24,22 @@ def get_model():
     except Exception:
         return "auto"
 
+
 MODEL = get_model()
 print(f"模型: {MODEL}")
 
+
 def think(prompt, max_tokens=256, timeout=600):
     """模拟 Brain.think() — 直接调用 LMStudio API"""
-    data = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.2, "max_tokens": max_tokens, "stream": False,
-    }).encode("utf-8")
+    data = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(f"{LMSTUDIO}/chat/completions", data=data)
     req.add_header("Content-Type", "application/json")
     try:
@@ -42,8 +49,10 @@ def think(prompt, max_tokens=256, timeout=600):
     except Exception as e:
         return f"[ERROR] {e}"
 
+
 pass_count = 0
 fail_count = 0
+
 
 def check(name, condition, detail=""):
     global pass_count, fail_count
@@ -54,16 +63,17 @@ def check(name, condition, detail=""):
         fail_count += 1
         print(f"  [FAIL] {name}" + (f" — {detail}" if detail else ""))
 
+
 # ================================================================
 print("\n=== 验证 1: Brain.think() 在 ExperimentLoop 场景中工作 ===")
 print("(假设生成: 分析性能 + 当前 prompt → JSON 提案)")
 resp = think(
-    '性能: 成功率 80%, token 消耗偏高\n'
-    '可修改 prompt 减少 token。输出 JSON:\n'
+    "性能: 成功率 80%, token 消耗偏高\n"
+    "可修改 prompt 减少 token。输出 JSON:\n"
     '{"target": "identity/AGENT.md", "description": "改进", '
     '"rationale": "原因", "proposed_change": "新内容", '
     '"original_fragment": "原文"}\n只输出 JSON',
-    max_tokens=300
+    max_tokens=300,
 )
 print(f"  输出长度: {len(resp)} 字符")
 check("Brain.think() 返回非空", len(resp) > 5)
@@ -78,12 +88,12 @@ except Exception:
 print("\n=== 验证 2: Brain.think() 在 ResearchOrg 场景中工作 ===")
 print("(Analyst: 分析性能 + 失败模式 → JSON 数组建议)")
 resp = think(
-    '性能指标: 成功率 80%, 平均 token 5000\n'
-    '最近失败: web_search 超时\n'
-    '输出 JSON 数组:\n'
+    "性能指标: 成功率 80%, 平均 token 5000\n"
+    "最近失败: web_search 超时\n"
+    "输出 JSON 数组:\n"
     '[{"opportunity": "描述", "priority": 1-10, "category": "prompt/tool/memory/strategy"}]\n'
-    '只输出 JSON 数组',
-    max_tokens=300
+    "只输出 JSON 数组",
+    max_tokens=300,
 )
 print(f"  输出: {resp[:120]}")
 check("Analyst 返回非空", len(resp) > 5)
@@ -99,7 +109,7 @@ print("(模式总结: 工具序列 → 一行 best practice)")
 resp = think(
     "工具序列: grep → read_file → edit_file → read_lints\n"
     "总结为一行 best practice（只输出一行）: 在修改代码文件时，应该",
-    max_tokens=50
+    max_tokens=50,
 )
 print(f"  输出: {resp[:100]}")
 check("模式总结非空", len(resp.strip()) > 5)
@@ -109,12 +119,12 @@ check("模式总结 ≤ 200 字符", len(resp) < 200)
 print("\n=== 验证 4: Brain.think() 在 PromptOptimizer 场景中工作 ===")
 print("(优化提案: 当前性能 + prompt → JSON 提案)")
 resp = think(
-    'Agent 成功率 80%，token 偏高\n'
+    "Agent 成功率 80%，token 偏高\n"
     '当前 prompt: "## 工具使用原则\n- 编辑文件前先 read_file"\n'
-    '请提出一个小范围改进方案。输出 JSON:\n'
+    "请提出一个小范围改进方案。输出 JSON:\n"
     '{"section": "identity/AGENT.md", "original": "原文", '
     '"proposed": "修改后", "hypothesis": "理由"}',
-    max_tokens=300
+    max_tokens=300,
 )
 print(f"  输出: {resp[:120]}")
 try:
@@ -126,6 +136,7 @@ except Exception:
 # ================================================================
 print("\n=== 验证 5: Fuzzy match + Syntax 验证 ===")
 from openakita.evolution.experiment_loop import ExperimentLoop
+
 r, e = ExperimentLoop._fuzzy_match_and_replace("hello world\n", "hello world\n", "REPLACED\n")
 check("精确匹配", r == "REPLACED\n")
 r, e = ExperimentLoop._fuzzy_match_and_replace("a b\n", "a  b\n", "x\n")

@@ -58,6 +58,7 @@ def section(num, title):
 def lmstudio_ok() -> bool:
     try:
         import urllib.request
+
         req = urllib.request.Request(f"{LMSTUDIO_BASE}/models")
         with urllib.request.urlopen(req, timeout=5) as resp:
             return MODEL in [m["id"] for m in json.loads(resp.read()).get("data", [])]
@@ -78,20 +79,36 @@ def test_1234_source_checks():
         except ValueError:
             check(f"{name}: 找到锚点", False, f"找不到 '{anchor[:40]}'")
             return
-        region = src[max(0, idx - 200):idx + 2500]
+        region = src[max(0, idx - 200) : idx + 2500]
         has_base = "except BaseException:" in region
         has_vars = all(v.strip() in region for v in cleanup_vars.split(","))
         check(f"{name}: except BaseException 兜底", has_base)
         check(f"{name}: 清理 ({cleanup_vars})", has_vars)
 
-    _check_file("agent.py 工具竞速", "core/agent.py",
-                "_tool_cancel_event.wait()", "tool_task, cancel_waiter, skip_waiter")
-    _check_file("agent.py CancellableLLM", "core/agent.py",
-                "async def _cancellable_await", "task, cancel_waiter")
-    _check_file("context_manager.py", "core/context_manager.py",
-                "_cancel_event.wait()", "task, cancel_waiter")
-    _check_file("reasoning_engine.py 流式工具", "core/reasoning_engine.py",
-                "pending_set = {tool_exec_task, cancel_waiter, skip_waiter}", "tool_exec_task, cancel_waiter, skip_waiter")
+    _check_file(
+        "agent.py 工具竞速",
+        "core/agent.py",
+        "_tool_cancel_event.wait()",
+        "tool_task, cancel_waiter, skip_waiter",
+    )
+    _check_file(
+        "agent.py CancellableLLM",
+        "core/agent.py",
+        "async def _cancellable_await",
+        "task, cancel_waiter",
+    )
+    _check_file(
+        "context_manager.py",
+        "core/context_manager.py",
+        "_cancel_event.wait()",
+        "task, cancel_waiter",
+    )
+    _check_file(
+        "reasoning_engine.py 流式工具",
+        "core/reasoning_engine.py",
+        "pending_set = {tool_exec_task, cancel_waiter, skip_waiter}",
+        "tool_exec_task, cancel_waiter, skip_waiter",
+    )
 
 
 # ====================================================================
@@ -156,8 +173,11 @@ def test_5_parent_cancel_cleanup():
 
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
-    check(f"父取消后无 TaskDestroyed ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:3]))
+    check(
+        f"父取消后无 TaskDestroyed ({len(destroyed)}条)",
+        len(destroyed) == 0,
+        "; ".join(destroyed[:3]),
+    )
 
 
 # ====================================================================
@@ -179,7 +199,8 @@ def test_6_fix_pattern_correct():
             waiter = asyncio.create_task(cancel_event.wait())
             try:
                 done, pending = await asyncio.wait(
-                    {task, waiter}, return_when=asyncio.FIRST_COMPLETED,
+                    {task, waiter},
+                    return_when=asyncio.FIRST_COMPLETED,
                 )
                 for t in pending:
                     t.cancel()
@@ -223,14 +244,20 @@ def test_7_lmstudio_timeout_no_leak():
 
     def _llm_chat(prompt, max_tokens=256):
         import urllib.request
-        payload = json.dumps({
-            "model": MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.3, "max_tokens": max_tokens, "stream": False,
-        }).encode("utf-8")
+
+        payload = json.dumps(
+            {
+                "model": MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.3,
+                "max_tokens": max_tokens,
+                "stream": False,
+            }
+        ).encode("utf-8")
         req = urllib.request.Request(
             f"{LMSTUDIO_BASE}/chat/completions",
-            data=payload, headers={"Content-Type": "application/json"},
+            data=payload,
+            headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read())["choices"][0]["message"]["content"]
@@ -272,18 +299,25 @@ def test_7_lmstudio_timeout_no_leak():
         from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkTask
 
         engine = BenchmarkEngine(
-            data_dir=str(test_dir), task_runner=_runner, token_counter=_counter,
+            data_dir=str(test_dir),
+            task_runner=_runner,
+            token_counter=_counter,
         )
 
         tasks = [
             BenchmarkTask(
-                id="normal-fast", description="只回复两个字: 你好",
-                category="test", expected_outcome="", timeout_seconds=30,
+                id="normal-fast",
+                description="只回复两个字: 你好",
+                category="test",
+                expected_outcome="",
+                timeout_seconds=30,
             ),
             BenchmarkTask(
                 id="normal-medium",
                 description="用中文简要解释什么是 Python 的 GIL",
-                category="test", expected_outcome="", timeout_seconds=30,
+                category="test",
+                expected_outcome="",
+                timeout_seconds=30,
             ),
         ]
 
@@ -307,13 +341,16 @@ def test_7_lmstudio_timeout_no_leak():
         gc.collect()
 
         tasks_after = len(asyncio.all_tasks())
-        check(f"无 task 泄漏 (before={tasks_before}, after={tasks_after})",
-              tasks_after <= tasks_before + 1)
+        check(
+            f"无 task 泄漏 (before={tasks_before}, after={tasks_after})",
+            tasks_after <= tasks_before + 1,
+        )
 
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
-    check(f"无 TaskDestroyed 警告 ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:3]))
+    check(
+        f"无 TaskDestroyed 警告 ({len(destroyed)}条)", len(destroyed) == 0, "; ".join(destroyed[:3])
+    )
 
     if test_dir.exists():
         shutil.rmtree(str(test_dir))
@@ -331,14 +368,20 @@ def test_8_lmstudio_full_benchmark():
 
     def _llm_chat(prompt, max_tokens=1024):
         import urllib.request
-        payload = json.dumps({
-            "model": MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.3, "max_tokens": max_tokens, "stream": False,
-        }).encode("utf-8")
+
+        payload = json.dumps(
+            {
+                "model": MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.3,
+                "max_tokens": max_tokens,
+                "stream": False,
+            }
+        ).encode("utf-8")
         req = urllib.request.Request(
             f"{LMSTUDIO_BASE}/chat/completions",
-            data=payload, headers={"Content-Type": "application/json"},
+            data=payload,
+            headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=120) as resp:
             return json.loads(resp.read())["choices"][0]["message"]["content"]
@@ -380,7 +423,9 @@ def test_8_lmstudio_full_benchmark():
         from openakita.evolution.benchmark import BenchmarkEngine
 
         engine = BenchmarkEngine(
-            data_dir=str(test_dir), task_runner=_runner, token_counter=_counter,
+            data_dir=str(test_dir),
+            task_runner=_runner,
+            token_counter=_counter,
         )
         tasks = engine.load_tasks()
 
@@ -406,8 +451,11 @@ def test_8_lmstudio_full_benchmark():
 
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
-    check(f"8 任务后无 TaskDestroyed ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:5]))
+    check(
+        f"8 任务后无 TaskDestroyed ({len(destroyed)}条)",
+        len(destroyed) == 0,
+        "; ".join(destroyed[:5]),
+    )
 
     if test_dir.exists():
         shutil.rmtree(str(test_dir))

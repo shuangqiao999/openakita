@@ -174,9 +174,7 @@ class CommandSandbox:
 
             abs_path = os.path.abspath(expanded).replace("\\", "/").lower()
             for denied in self._policy.denied_dirs:
-                denied_abs = (
-                    os.path.abspath(os.path.expanduser(denied)).replace("\\", "/").lower()
-                )
+                denied_abs = os.path.abspath(os.path.expanduser(denied)).replace("\\", "/").lower()
                 if abs_path == denied_abs or abs_path.startswith(denied_abs.rstrip("/") + "/"):
                     return f"Path '{abs_path}' is in denied directory: {denied}"
 

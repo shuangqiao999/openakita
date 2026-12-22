@@ -31,6 +31,7 @@ LMSTUDIO = "http://localhost:1234/v1"
 # Live 环境探测 (模块级 fixture, 不可用时跳过 live 用例)
 # ================================================================
 
+
 @pytest.fixture(scope="module")
 def lmstudio_model() -> str:
     try:
@@ -43,11 +44,15 @@ def lmstudio_model() -> str:
 
 
 def _think(model: str, prompt: str, max_tokens: int = 256, timeout: int = 600) -> str:
-    data = json.dumps({
-        "model": model,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.2, "max_tokens": max_tokens, "stream": False,
-    }).encode("utf-8")
+    data = json.dumps(
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.2,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(f"{LMSTUDIO}/chat/completions", data=data)
     req.add_header("Content-Type", "application/json")
     try:
@@ -61,6 +66,7 @@ def _think(model: str, prompt: str, max_tokens: int = 256, timeout: int = 600) -
 # ================================================================
 # 1. AutoEvolver 去重 + 实例隔离
 # ================================================================
+
 
 def test_auto_evolver_dedup_instance_isolation():
     from openakita.evolution.auto_evolve import AutoEvolver
@@ -77,6 +83,7 @@ def test_auto_evolver_dedup_instance_isolation():
 # ================================================================
 # 2. BenchmarkEngine 验证逻辑
 # ================================================================
+
 
 def test_benchmark_engine_verify_outcome(tmp_path):
     from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkTask
@@ -99,10 +106,13 @@ def test_benchmark_engine_verify_outcome(tmp_path):
 # 3. ExperimentLoop 模糊匹配 + 改进判定
 # ================================================================
 
+
 def test_experiment_loop_fuzzy_match():
     from openakita.evolution.experiment_loop import ExperimentLoop
 
-    r, _ = ExperimentLoop._fuzzy_match_and_replace("hello\nworld\nbye\n", "hello\nworld\nbye\n", "HI\n")
+    r, _ = ExperimentLoop._fuzzy_match_and_replace(
+        "hello\nworld\nbye\n", "hello\nworld\nbye\n", "HI\n"
+    )
     assert r == "HI\n"  # 精确匹配
 
     r, _ = ExperimentLoop._fuzzy_match_and_replace("a  b c\n", "a b c\n", "x\n")
@@ -127,6 +137,7 @@ def test_experiment_loop_is_improvement():
 # 4. ResearchOrg 安全检查
 # ================================================================
 
+
 async def test_research_org_rejects_unallowed_section(tmp_path):
     from openakita.evolution.research_org import ResearchOrg, ResearchProposal
 
@@ -134,7 +145,9 @@ async def test_research_org_rejects_unallowed_section(tmp_path):
 
     # 非法目标 section 必须被拒绝 (ALLOWED_SECTIONS 白名单)
     prop = ResearchProposal(
-        agent_role="prompt_engineer", description="test", target="evil.md",
+        agent_role="prompt_engineer",
+        description="test",
+        target="evil.md",
         content=json.dumps({"section": "evil.md", "original": "xxx", "proposed": "yyyyyyyyyy"}),
     )
     ok, _ = await org._apply_prompt_change(prop)
@@ -142,8 +155,12 @@ async def test_research_org_rejects_unallowed_section(tmp_path):
 
     # 合法 section 但文件不存在 → 同样拒绝
     prop2 = ResearchProposal(
-        agent_role="prompt_engineer", description="test", target="identity/AGENT.md",
-        content=json.dumps({"section": "identity/AGENT.md", "original": "x", "proposed": "y" * 100}),
+        agent_role="prompt_engineer",
+        description="test",
+        target="identity/AGENT.md",
+        content=json.dumps(
+            {"section": "identity/AGENT.md", "original": "x", "proposed": "y" * 100}
+        ),
     )
     ok2, _ = await org._apply_prompt_change(prop2)
     assert not ok2
@@ -153,16 +170,19 @@ async def test_research_org_rejects_unallowed_section(tmp_path):
 # 5. PatternLearner 工具提取 + 去重
 # ================================================================
 
+
 def test_pattern_learner_extract_tools():
     from openakita.evolution.pattern_learner import PatternLearner
 
     nested_data = {
         "iterations": [
             {"tool_name": "read_file"},
-            {"tool_calls": [
-                {"name": "grep", "tool_input": {}, "tool_call_id": "1"},
-                {"name": "edit_file", "arguments": {}, "tool_call_id": "2"},
-            ]},
+            {
+                "tool_calls": [
+                    {"name": "grep", "tool_input": {}, "tool_call_id": "1"},
+                    {"name": "edit_file", "arguments": {}, "tool_call_id": "2"},
+                ]
+            },
         ]
     }
     tools = PatternLearner._extract_tool_names(nested_data["iterations"])
@@ -176,8 +196,18 @@ def test_pattern_learner_dedup(tmp_path):
 
     learner = PatternLearner(MagicMock(), data_dir=tmp_path / "patterns")
     patterns = [
-        ToolPattern(category="a", pattern="grep read_file edit_file check", confidence=0.9, evidence_count=10),
-        ToolPattern(category="b", pattern="grep edit_file read_file check lints", confidence=0.7, evidence_count=5),
+        ToolPattern(
+            category="a",
+            pattern="grep read_file edit_file check",
+            confidence=0.9,
+            evidence_count=10,
+        ),
+        ToolPattern(
+            category="b",
+            pattern="grep edit_file read_file check lints",
+            confidence=0.7,
+            evidence_count=5,
+        ),
     ]
     result = learner._deduplicate_patterns(patterns)
     assert len(result) == 1  # 语义去重
@@ -187,6 +217,7 @@ def test_pattern_learner_dedup(tmp_path):
 # ================================================================
 # 6. 审批队列 提交/批准/应用
 # ================================================================
+
 
 def test_approval_queue_submit_approve_reject(tmp_path):
     from openakita.evolution.approval_queue import ApprovalQueue, ApprovalRequest
@@ -222,8 +253,12 @@ def test_approval_queue_submit_approve_reject(tmp_path):
 
         # 拒绝路径
         req2 = ApprovalRequest(
-            source="test", agent_role="tool_developer", title="test2",
-            description="d2", target_file="approval_queue_test_file.md", risk_level="low",
+            source="test",
+            agent_role="tool_developer",
+            title="test2",
+            description="d2",
+            target_file="approval_queue_test_file.md",
+            risk_level="low",
         )
         req2_id = queue.submit(req2)
         assert queue.reject(req2_id, "no need")
@@ -234,6 +269,7 @@ def test_approval_queue_submit_approve_reject(tmp_path):
 # ================================================================
 # 7. JSON fence 剥离 (纯函数)
 # ================================================================
+
 
 def test_strip_json_fences():
     from openakita.evolution import strip_json_fences
@@ -249,10 +285,15 @@ def test_strip_json_fences():
 # 8. Live: LLM 实际输出 fence 剥离 + 并行请求
 # ================================================================
 
+
 def test_live_json_fence(lmstudio_model):
     from openakita.evolution import strip_json_fences
 
-    resp = _think(lmstudio_model, '输出JSON: {"approved": true, "reason": "安全", "risk_level": "low"}', max_tokens=100)
+    resp = _think(
+        lmstudio_model,
+        '输出JSON: {"approved": true, "reason": "安全", "risk_level": "low"}',
+        max_tokens=100,
+    )
     assert not resp.startswith("[ERROR]"), resp[:80]
     data = json.loads(strip_json_fences(resp))
     assert "approved" in data

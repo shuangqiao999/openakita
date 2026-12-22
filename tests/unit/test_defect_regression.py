@@ -148,16 +148,23 @@ class TestCancelledErrorRollback:
         mock_engine.run_suite = fake_run_suite
 
         try:
-            await loop._run_experiment(hyp, mock_engine, {
-                "success_rate": 0.8, "avg_tokens": 5000, "avg_time": 10,
-                "efficiency_score": 80,
-            })
+            await loop._run_experiment(
+                hyp,
+                mock_engine,
+                {
+                    "success_rate": 0.8,
+                    "avg_tokens": 5000,
+                    "avg_time": 10,
+                    "efficiency_score": 80,
+                },
+            )
         except asyncio.CancelledError:
             pass
 
         restored = target.read_text(encoding="utf-8")
         assert "original content" in restored
         assert "modified content" not in restored
+
 
 class TestResearchOrgBaselineUpdate:
     """缺陷: research_org 基线未在 adoption 后更新"""
@@ -167,7 +174,10 @@ class TestResearchOrgBaselineUpdate:
         """验证采纳提案后更新 baseline 指标"""
         target = tmp_path / "identity" / "AGENT.md"
         target.parent.mkdir(parents=True)
-        target.write_text("original content line here with enough text to pass ratio checks\n" * 5, encoding="utf-8")
+        target.write_text(
+            "original content line here with enough text to pass ratio checks\n" * 5,
+            encoding="utf-8",
+        )
 
         mock_agent = MagicMock()
         mock_agent.brain = MagicMock()
@@ -176,8 +186,10 @@ class TestResearchOrgBaselineUpdate:
 
         perf_data = {
             "metrics": {
-                "success_rate": 0.8, "avg_tokens": 5000,
-                "avg_time": 10, "efficiency_score": 75,
+                "success_rate": 0.8,
+                "avg_tokens": 5000,
+                "avg_time": 10,
+                "efficiency_score": 75,
             }
         }
 
@@ -185,12 +197,14 @@ class TestResearchOrgBaselineUpdate:
             agent_role="prompt_engineer",
             description="test baseline update",
             target="identity/AGENT.md",
-            content=json.dumps({
-                "section": "identity/AGENT.md",
-                "original": "original content line here with enough text to pass ratio checks\n",
-                "proposed": "modified content line here with enough text\n",
-                "hypothesis": "test",
-            }),
+            content=json.dumps(
+                {
+                    "section": "identity/AGENT.md",
+                    "original": "original content line here with enough text to pass ratio checks\n",
+                    "proposed": "modified content line here with enough text\n",
+                    "hypothesis": "test",
+                }
+            ),
         )
 
         call_count = 0
@@ -204,12 +218,15 @@ class TestResearchOrgBaselineUpdate:
                 timestamp="2026-01-01T00:00:00",
                 results=[],
                 metrics=BenchmarkMetrics(
-                    success_rate=0.85, avg_tokens=4500,
-                    avg_time=9, efficiency_score=80,
+                    success_rate=0.85,
+                    avg_tokens=4500,
+                    avg_time=9,
+                    efficiency_score=80,
                 ),
             )
 
         from openakita.evolution.benchmark import BenchmarkEngine
+
         with patch.object(BenchmarkEngine, "run_suite", fake_suite):
             success, metrics = await org._apply_prompt_change(proposal, perf_data)
             assert success is True
@@ -217,9 +234,11 @@ class TestResearchOrgBaselineUpdate:
             perf_data["metrics"] = metrics
 
         from openakita.evolution.experiment_loop import ExperimentLoop
+
         assert ExperimentLoop._is_improvement(
             {"success_rate": 0.8, "avg_tokens": 5000, "avg_time": 10, "efficiency_score": 75},
-            perf_data["metrics"], 0.05,
+            perf_data["metrics"],
+            0.05,
         )
 
 
@@ -275,8 +294,10 @@ class TestBenchmarkFailureReason:
             return mock
 
         import asyncio as _aio
-        task = BenchmarkTask(id="fail-test", description="", category="test",
-                             expected_outcome="", timeout_seconds=5)
+
+        task = BenchmarkTask(
+            id="fail-test", description="", category="test", expected_outcome="", timeout_seconds=5
+        )
         engine._task_runner = failing_runner
         result = _aio.run(engine._run_single(MagicMock(), task))
         assert result.success is False
@@ -295,13 +316,17 @@ class TestResearchOrgSafetyChecks:
 
         org = ResearchOrg(MagicMock(), project_root=tmp_path)
         proposal = ResearchProposal(
-            agent_role="prompt_engineer", description="test", target="identity/AGENT.md",
-            content=json.dumps({
-                "section": "identity/AGENT.md",
-                "original": "short",
-                "proposed": "longer replacement text here",
-                "hypothesis": "test",
-            }),
+            agent_role="prompt_engineer",
+            description="test",
+            target="identity/AGENT.md",
+            content=json.dumps(
+                {
+                    "section": "identity/AGENT.md",
+                    "original": "short",
+                    "proposed": "longer replacement text here",
+                    "hypothesis": "test",
+                }
+            ),
         )
         success, _ = await org._apply_prompt_change(proposal, {})
         assert success is False
@@ -315,13 +340,17 @@ class TestResearchOrgSafetyChecks:
 
         org = ResearchOrg(MagicMock(), project_root=tmp_path)
         proposal = ResearchProposal(
-            agent_role="prompt_engineer", description="test", target="identity/AGENT.md",
-            content=json.dumps({
-                "section": "identity/AGENT.md",
-                "original": "xxx",
-                "proposed": "y",
-                "hypothesis": "test",
-            }),
+            agent_role="prompt_engineer",
+            description="test",
+            target="identity/AGENT.md",
+            content=json.dumps(
+                {
+                    "section": "identity/AGENT.md",
+                    "original": "xxx",
+                    "proposed": "y",
+                    "hypothesis": "test",
+                }
+            ),
         )
         success, _ = await org._apply_prompt_change(proposal, {})
         assert success is False

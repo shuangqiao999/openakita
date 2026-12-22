@@ -395,7 +395,14 @@ def create_auth_middleware(config: WebAccessConfig):
         # Query-parameter token is restricted to read-only media/file GETs
         # (browser <img>/<audio> tags cannot set Authorization headers).
         if request.method in ("GET", "HEAD") and path.startswith(
-            ("/api/files", "/api/uploads", "/api/media", "/api/audio", "/api/tts", "/api/attachments")
+            (
+                "/api/files",
+                "/api/uploads",
+                "/api/media",
+                "/api/audio",
+                "/api/tts",
+                "/api/attachments",
+            )
         ):
             query_token = request.query_params.get("token", "")
             if query_token and config.validate_access_token(query_token):

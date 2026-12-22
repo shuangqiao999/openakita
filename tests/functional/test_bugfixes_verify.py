@@ -84,8 +84,12 @@ def test_schema_consistency():
     conn.execute("DELETE FROM memories")
     conn.execute("INSERT INTO memories (id, access_count) VALUES ('x', 0)")
     conn.execute("INSERT INTO memories (id, access_count) VALUES ('y', 1)")
-    conn.execute("INSERT INTO memories (id, access_count, last_accessed_at) VALUES ('z', 3, '2026-06-01')")
-    conn.execute("INSERT INTO memories (id, access_count, created_at) VALUES ('w', 5, '2026-06-15')")
+    conn.execute(
+        "INSERT INTO memories (id, access_count, last_accessed_at) VALUES ('z', 3, '2026-06-01')"
+    )
+    conn.execute(
+        "INSERT INTO memories (id, access_count, created_at) VALUES ('w', 5, '2026-06-15')"
+    )
     conn.commit()
 
     # 3. 验证 RuntimeMetricsCollector 的查询在生产列下正常
@@ -97,11 +101,15 @@ def test_schema_consistency():
     check(f"  access_count>0: {r} (应=3)", r == 3)
 
     # last_accessed_at IS NOT NULL
-    r = conn.execute("SELECT COUNT(*) FROM memories WHERE last_accessed_at IS NOT NULL").fetchone()[0]
+    r = conn.execute("SELECT COUNT(*) FROM memories WHERE last_accessed_at IS NOT NULL").fetchone()[
+        0
+    ]
     check(f"  last_accessed_at IS NOT NULL: {r} (应=1)", r == 1)
 
     # created_at 7d fallback
-    r = conn.execute("SELECT COUNT(*) FROM memories WHERE created_at > datetime('now', '-7 days')").fetchone()[0]
+    r = conn.execute(
+        "SELECT COUNT(*) FROM memories WHERE created_at > datetime('now', '-7 days')"
+    ).fetchone()[0]
     check(f"  created_at 7d: {r} (应>=1)", r >= 1)
 
     # bump_access 批量 UPDATE 语法兼容
@@ -126,7 +134,9 @@ def test_bump_access_fallback():
     # 创建临时 DB
     db_path = OUT_DIR / "bump_test.db"
     conn = sqlite3.connect(str(db_path))
-    conn.execute("CREATE TABLE IF NOT EXISTS memories (id TEXT, access_count INTEGER DEFAULT 0, last_accessed_at TEXT)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS memories (id TEXT, access_count INTEGER DEFAULT 0, last_accessed_at TEXT)"
+    )
     conn.execute("INSERT INTO memories (id, access_count) VALUES ('a', 0), ('b', 0), ('c', 0)")
     conn.commit()
     conn.close()
@@ -159,8 +169,14 @@ def test_bump_access_fallback():
 
     # 验证 else 路径存在 (代码检查)
     from openakita.memory.unified_store import UnifiedStore
-    src = open(_project_root / "src" / "openakita" / "memory" / "unified_store.py", encoding="utf-8").read()
-    check("bump_access 有 else 块", "else:" in src.split("def bump_access")[1].split("def get_semantic")[0])
+
+    src = open(
+        _project_root / "src" / "openakita" / "memory" / "unified_store.py", encoding="utf-8"
+    ).read()
+    check(
+        "bump_access 有 else 块",
+        "else:" in src.split("def bump_access")[1].split("def get_semantic")[0],
+    )
 
 
 # ====================================================================
@@ -173,6 +189,7 @@ def test_pattern_learner_result():
     # 代码检查
     import inspect
     from openakita.evolution.pattern_learner import PatternLearner
+
     src = inspect.getsource(PatternLearner._extract_sequences)
     check("_extract_sequences 接受 completed", '"completed"' in src)
 
@@ -213,8 +230,14 @@ def test_research_org_fallback():
     # 代码检查
     import inspect
     from openakita.evolution.research_org import ResearchOrg
+
     src = inspect.getsource(ResearchOrg._gather_performance_data)
-    check("_gather_performance_data 填充 success_rate", "success_rate" in src.split("conversation_success_rate")[0] if "conversation_success_rate" in src else False or "conversation_success_rate" in src)
+    check(
+        "_gather_performance_data 填充 success_rate",
+        "success_rate" in src.split("conversation_success_rate")[0]
+        if "conversation_success_rate" in src
+        else False or "conversation_success_rate" in src,
+    )
 
     # 功能测试：模拟 _gather_performance_data 的 RuntimeMetricsCollector 回退
     from openakita.evolution.runtime_metrics import RuntimeMetricsCollector
@@ -280,19 +303,26 @@ async def test_full_workflow():
     from openakita.evolution.auto_evolve import AutoEvolver
     from openakita.evolution.runtime_metrics import RuntimeMetricsCollector
 
-    brain = Brain(api_key=os.environ["OPENAI_API_KEY"], base_url=os.environ["OPENAI_BASE_URL"], model=os.environ["DEFAULT_MODEL"])
+    brain = Brain(
+        api_key=os.environ["OPENAI_API_KEY"],
+        base_url=os.environ["OPENAI_BASE_URL"],
+        model=os.environ["DEFAULT_MODEL"],
+    )
     agent = Agent(brain=brain, name="test-bugfix")
 
     # ExperimentLoop + quality_score
     loop = ExperimentLoop(agent, data_dir=str(OUT_DIR / "full_exp"))
+
     class FM:
         success_rate = 0.9
         avg_tokens = 400.0
         avg_time = 10.0
         efficiency_score = 0.5
         category_scores = {"tool_use": 0.9}
+
     class FR:
         metrics = FM()
+
     qs = ExperimentLoop._compute_quality_score(FR())
     check("quality_score 正常", qs is not None and qs.overall > 0)
 
@@ -335,8 +365,10 @@ async def amain():
             print(f"    - {t}")
     return 0 if FAIL == 0 else 1
 
+
 def main():
     return asyncio.run(amain())
+
 
 if __name__ == "__main__":
     sys.exit(main())

@@ -33,6 +33,7 @@ if _trace_file_count < 50:
 PASS = 0
 FAIL = 0
 
+
 def check(name: str, condition: bool, detail: str = "") -> None:
     global PASS, FAIL
     if condition:
@@ -41,6 +42,7 @@ def check(name: str, condition: bool, detail: str = "") -> None:
     else:
         FAIL += 1
         print(f"  [FAIL] {name}  --  {detail}" if detail else f"  [FAIL] {name}")
+
 
 # ====================================================================
 # 1. result 字段修复验证 (success/completed → 应识别 101 条 completed)
@@ -79,7 +81,9 @@ def test_result_field_fix():
         except Exception:
             continue
 
-    check(f"旧逻辑识别 'success': {old_success}", old_success == 0, f"expected=0, got={old_success}")
+    check(
+        f"旧逻辑识别 'success': {old_success}", old_success == 0, f"expected=0, got={old_success}"
+    )
     check(f"实际 'completed': {old_completed}", old_completed >= 50)
     if other_results:
         print(f"  其他 result 值: {dict(other_results)}")
@@ -125,7 +129,7 @@ def test_tool_extraction_fix():
         tools = PatternLearner._extract_tool_names(raw)
         total_tools_extracted += len(tools)
         check(
-            f"  trace {s.get('conversation_id','?')[-20:]}: tools_used={s.get('tools_used')} extracted={tools}",
+            f"  trace {s.get('conversation_id', '?')[-20:]}: tools_used={s.get('tools_used')} extracted={tools}",
             len(tools) > 0 or not s.get("tools_used"),
             f"expected >0, got {len(tools)}",
         )
@@ -177,6 +181,7 @@ def test_memory_usage_rate_fix():
         return
 
     import sqlite3
+
     conn = sqlite3.connect(str(db_path))
     total = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
     check(f"memory_total = {total}", total > 0)
@@ -184,9 +189,7 @@ def test_memory_usage_rate_fix():
     used = 0
     method = "unknown"
     try:
-        used = conn.execute(
-            "SELECT COUNT(*) FROM memories WHERE access_count > 0"
-        ).fetchone()[0]
+        used = conn.execute("SELECT COUNT(*) FROM memories WHERE access_count > 0").fetchone()[0]
         method = "access_count"
     except Exception:
         try:

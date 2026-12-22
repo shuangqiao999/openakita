@@ -82,9 +82,9 @@ class TaskQueue:
 
         # ── Org / Node tracking (for orgs.runtime migration) ──
         # Externally-registered asyncio.Task objects with org/node metadata.
-        self._registered: dict[str, asyncio.Task] = {}       # task_id -> Task
-        self._meta: dict[str, tuple[str, str]] = {}          # task_id -> (org_id, node_id)
-        self._index: dict[tuple[str, str], set[str]] = {}    # (org_id,node_id) -> {task_ids}
+        self._registered: dict[str, asyncio.Task] = {}  # task_id -> Task
+        self._meta: dict[str, tuple[str, str]] = {}  # task_id -> (org_id, node_id)
+        self._index: dict[tuple[str, str], set[str]] = {}  # (org_id,node_id) -> {task_ids}
         self._track_lock = asyncio.Lock()
         self._node_semaphores: dict[tuple[str, str], asyncio.Semaphore] = {}
         self._node_futures: dict[str, asyncio.Future] = {}  # task_id -> Future (for enqueue_task)
@@ -194,7 +194,9 @@ class TaskQueue:
                             session_key="",
                             payload={},
                         )
-                        self._results[tid] = self._results.get(tid) or asyncio.get_running_loop().create_future()
+                        self._results[tid] = (
+                            self._results.get(tid) or asyncio.get_running_loop().create_future()
+                        )
                         heapq.heappush(self._heap, tsk)
         if newly_ready:
             self._not_empty.set()
@@ -219,9 +221,7 @@ class TaskQueue:
                     if isinstance(exc, asyncio.CancelledError):
                         fut.cancel()
                     else:
-                        fut.set_exception(
-                            RuntimeError(f"Dependency {fid[:8]} failed: {exc}")
-                        )
+                        fut.set_exception(RuntimeError(f"Dependency {fid[:8]} failed: {exc}"))
                 if deferred is not None:
                     stack.append(tid)
                     logger.debug(
@@ -329,15 +329,11 @@ class TaskQueue:
     async def _purge_stale_futures(self) -> None:
         async with self._lock:
             stale_futs = [
-                tid
-                for tid, fut in self._results.items()
-                if fut.done() and tid not in self._active
+                tid for tid, fut in self._results.items() if fut.done() and tid not in self._active
             ]
             for tid in stale_futs:
                 self._results.pop(tid, None)
-            stale_deps = [
-                tid for tid in self._dependency_map if tid not in self._results
-            ]
+            stale_deps = [tid for tid in self._dependency_map if tid not in self._results]
             for tid in stale_deps:
                 self._dependency_map.pop(tid, None)
             self._prune_registered()
@@ -391,7 +387,10 @@ class TaskQueue:
 
         logger.debug(
             "[TaskQueue] enqueue_task %s node=%s:%s max=%d",
-            task_id[:16], org_id[:16], node_id[:16], max_concurrent,
+            task_id[:16],
+            org_id[:16],
+            node_id[:16],
+            max_concurrent,
         )
         return future
 

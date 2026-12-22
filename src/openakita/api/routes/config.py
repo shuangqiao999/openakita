@@ -431,9 +431,7 @@ async def write_env(body: EnvUpdateRequest, request: Request):
     }
     all_keys = list(body.entries.keys()) + list(body.delete_keys)
     invalid_keys = [
-        k
-        for k in all_keys
-        if not _valid_key_re.match(k) or k.upper() in _blocked_env_keys
+        k for k in all_keys if not _valid_key_re.match(k) or k.upper() in _blocked_env_keys
     ]
     if invalid_keys:
         raise HTTPException(
@@ -443,9 +441,7 @@ async def write_env(body: EnvUpdateRequest, request: Request):
                 "message": f"Disallowed environment keys: {', '.join(invalid_keys)}",
             },
         )
-    unsafe_values = [
-        k for k, v in body.entries.items() if "\n" in v or "\r" in v
-    ]
+    unsafe_values = [k for k, v in body.entries.items() if "\n" in v or "\r" in v]
     if unsafe_values:
         raise HTTPException(
             status_code=400,
@@ -863,9 +859,7 @@ async def delete_endpoint_by_name(
     except Exception:
         cur_del = []
     if endpoint_type == "endpoints" and len(cur_del) > 0:
-        hypo_del = [
-            ep for ep in cur_del if str(ep.get("name") or "").strip() != str(name).strip()
-        ]
+        hypo_del = [ep for ep in cur_del if str(ep.get("name") or "").strip() != str(name).strip()]
         deny_del = _two_chat_endpoints_denial_reason(hypo_del, endpoint_type)
         if deny_del:
             return {"status": "error", "error": deny_del, "name": name}

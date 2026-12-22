@@ -90,7 +90,6 @@ class AnthropicProvider(LLMProvider):
 
         return await ensure_provider_http_client(self, attach_x_api_key=True)
 
-
     async def chat(self, request: LLMRequest) -> LLMResponse:
         """发送聊天请求"""
         self._get_validated_api_key()

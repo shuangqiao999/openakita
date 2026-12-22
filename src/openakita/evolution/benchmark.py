@@ -235,7 +235,9 @@ class BenchmarkEngine:
 
     def _save_health(self, data: dict) -> None:
         try:
-            self._health_file.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            self._health_file.write_text(
+                json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
         except Exception:
             pass
 
@@ -246,7 +248,10 @@ class BenchmarkEngine:
     def _update_health(self, results: list[BenchmarkResult], tasks: list[BenchmarkTask]) -> None:
         try:
             from openakita.config import parse_bool, settings
-            if not parse_bool(getattr(settings, "benchmark_task_health_enabled", True), default=True):
+
+            if not parse_bool(
+                getattr(settings, "benchmark_task_health_enabled", True), default=True
+            ):
                 return
             degrade_threshold = getattr(settings, "task_degrade_threshold", 3)
         except Exception:
@@ -262,11 +267,15 @@ class BenchmarkEngine:
                 info["consecutive_fails"] = info.get("consecutive_fails", 0) + 1
                 if info["consecutive_fails"] >= degrade_threshold:
                     info["degraded"] = True
-                    logger.warning("[Benchmark] 任务 %s 已降级 (连续失败%d次)", tid, info["consecutive_fails"])
+                    logger.warning(
+                        "[Benchmark] 任务 %s 已降级 (连续失败%d次)", tid, info["consecutive_fails"]
+                    )
             h[tid] = info
         self._save_health(h)
 
-    def effective_metrics(self, report: BenchmarkReport, tasks: list[BenchmarkTask]) -> BenchmarkMetrics:
+    def effective_metrics(
+        self, report: BenchmarkReport, tasks: list[BenchmarkTask]
+    ) -> BenchmarkMetrics:
         """计算净化后的指标 (排除 degraded 任务)"""
         health = self._load_health()
         degraded_ids = {t.id for t in tasks if health.get(t.id, {}).get("degraded", False)}
@@ -608,7 +617,8 @@ class BenchmarkEngine:
                     orig.write_text(report_json, encoding="utf-8")
                     logger.info(
                         "[Benchmark] 锚点基线更新: %.0f%% → %.0f%%",
-                        old_sr * 100, new_sr * 100,
+                        old_sr * 100,
+                        new_sr * 100,
                     )
             except Exception:
                 pass

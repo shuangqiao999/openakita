@@ -27,15 +27,17 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-EVOLVABLE_GAPS = frozenset({
-    "missing_tool",
-    "insufficient_docs",
-    "missing_guardrail",
-    "weak_verification",
-    "poor_context_engineering",
-    "supervision_gap",
-    "budget_misconfigured",
-})
+EVOLVABLE_GAPS = frozenset(
+    {
+        "missing_tool",
+        "insufficient_docs",
+        "missing_guardrail",
+        "weak_verification",
+        "poor_context_engineering",
+        "supervision_gap",
+        "budget_misconfigured",
+    }
+)
 _DEDUP_TTL_S = 300
 _GAP_RATE_LIMIT_S = 60  # 每种 gap 类型的最小间隔
 
@@ -69,6 +71,7 @@ class AutoEvolver:
         self._state_lock = threading.Lock()
         try:
             from ..config import settings
+
             self._data_dir = settings.data_dir / "evolution"
         except Exception:
             self._data_dir = Path("data/evolution")
@@ -142,7 +145,12 @@ class AutoEvolver:
             return EvolutionResult(action="skip", reason=f"速率限制: {harness_gap}")
 
         # ── 4 种新增 gap 的专门策略 ──
-        if harness_gap in ("supervision_gap", "poor_context_engineering", "budget_misconfigured", "missing_guardrail"):
+        if harness_gap in (
+            "supervision_gap",
+            "poor_context_engineering",
+            "budget_misconfigured",
+            "missing_guardrail",
+        ):
             return await self._handle_config_gap(harness_gap, task_description, suggestion)
 
         if harness_gap == "weak_verification":
@@ -164,7 +172,9 @@ class AutoEvolver:
 
     # ── 新增: 进化历史记录 ──
 
-    def _log_evolution(self, gap_type: str, description: str, action: str, detail: str = "") -> None:
+    def _log_evolution(
+        self, gap_type: str, description: str, action: str, detail: str = ""
+    ) -> None:
         try:
             log_path = self._data_dir / "evolution_history.jsonl"
             ts = datetime.now().isoformat(timespec="microseconds")
@@ -273,10 +283,7 @@ class AutoEvolver:
         from ..config import settings
 
         if not getattr(settings, "auto_evolve_auto_execute", False):
-            detail = (
-                "自动安装依赖/生成技能需人工授权"
-                "（设置 AUTO_EVOLVE_AUTO_EXECUTE=true 后启用）"
-            )
+            detail = "自动安装依赖/生成技能需人工授权（设置 AUTO_EVOLVE_AUTO_EXECUTE=true 后启用）"
             if suggestion:
                 detail += f" | 分析建议: {suggestion[:200]}"
             self._log_evolution(harness_gap, task_description, "flagged", detail)
@@ -313,7 +320,9 @@ class AutoEvolver:
                 if self._skill_exists(gap.name):
                     logger.info("[AutoEvolve] 技能已存在: %s, 尝试改进", gap.name)
                     try:
-                        improved = await self._skill_gen.improve(gap.name, gap.description or f"改进: {gap.name}")
+                        improved = await self._skill_gen.improve(
+                            gap.name, gap.description or f"改进: {gap.name}"
+                        )
                         if improved and getattr(improved, "success", False):
                             skill_name = getattr(improved, "skill_name", gap.name)
                             generated.append({"name": gap.name, "skill": skill_name})
@@ -339,7 +348,8 @@ class AutoEvolver:
         if installed or generated:
             self._log_evolution(
                 "missing_tool" if "missing_tool" in [g.name for g in gaps] else "insufficient_docs",
-                task_description, "evolved",
+                task_description,
+                "evolved",
                 f"installed={[i['method'] for i in installed]}, generated={[g['skill'] for g in generated]}",
             )
             return EvolutionResult(

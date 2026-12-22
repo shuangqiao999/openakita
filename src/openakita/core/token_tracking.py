@@ -147,9 +147,7 @@ def record_usage(
     """将一次 LLM 调用的 token 用量投递到写入队列（非阻塞）。"""
     budget = _token_budget_ctx.get()
     if budget:
-        budget.record(
-            input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens
-        )
+        budget.record(input_tokens + output_tokens + cache_creation_tokens + cache_read_tokens)
         if budget.exceeded:
             logger.info(
                 "[TokenBudget] %s reached budget: used=%s max=%s",

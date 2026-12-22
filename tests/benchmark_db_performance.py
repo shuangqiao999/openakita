@@ -6,6 +6,7 @@
 
 运行: python tests/benchmark_db_performance.py
 """
+
 from __future__ import annotations
 
 import random
@@ -16,19 +17,20 @@ from contextlib import contextmanager
 from pathlib import Path
 
 # ── 配置 ─────────────────────────────────────────────────────────────
-NUM_DOCUMENTS = 5000         # 知识库文档数
-NUM_MEMORIES = 10000         # 记忆条数
-NUM_TURNS = 2000             # 对话轮次(每次 50 未提取)
-NUM_CONCURRENT = 20          # 并发写入数
+NUM_DOCUMENTS = 5000  # 知识库文档数
+NUM_MEMORIES = 10000  # 记忆条数
+NUM_TURNS = 2000  # 对话轮次(每次 50 未提取)
+NUM_CONCURRENT = 20  # 并发写入数
 
 # ── Helpers ──────────────────────────────────────────────────────────
+
 
 @contextmanager
 def timer(name: str):
     start = time.perf_counter()
     yield
     elapsed = time.perf_counter() - start
-    print(f"  {name}: {elapsed*1000:.1f} ms")
+    print(f"  {name}: {elapsed * 1000:.1f} ms")
 
 
 def format_speedup(before_ms: float, after_ms: float) -> str:
@@ -47,6 +49,7 @@ def format_speedup(before_ms: float, after_ms: float) -> str:
 # Phase 1: SQLite 知识库 Benchmark
 # ═══════════════════════════════════════════════════════════════════════
 
+
 def create_kb_db(path: str, with_indexes: bool) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -63,22 +66,12 @@ def create_kb_db(path: str, with_indexes: bool) -> sqlite3.Connection:
             chunk_index INTEGER NOT NULL, content TEXT NOT NULL
         )
     """)
-    conn.execute(
-        "CREATE INDEX idx_chunks_doc ON knowledge_chunks(document_id)"
-    )
+    conn.execute("CREATE INDEX idx_chunks_doc ON knowledge_chunks(document_id)")
     if with_indexes:
-        conn.execute(
-            "CREATE INDEX idx_docs_status ON knowledge_documents(status)"
-        )
-        conn.execute(
-            "CREATE INDEX idx_docs_upload_time ON knowledge_documents(upload_time)"
-        )
-        conn.execute(
-            "CREATE INDEX idx_docs_name_hash ON knowledge_documents(name, content_hash)"
-        )
-        conn.execute(
-            "CREATE INDEX idx_docs_name ON knowledge_documents(name)"
-        )
+        conn.execute("CREATE INDEX idx_docs_status ON knowledge_documents(status)")
+        conn.execute("CREATE INDEX idx_docs_upload_time ON knowledge_documents(upload_time)")
+        conn.execute("CREATE INDEX idx_docs_name_hash ON knowledge_documents(name, content_hash)")
+        conn.execute("CREATE INDEX idx_docs_name ON knowledge_documents(name)")
     conn.commit()
     return conn
 
@@ -152,6 +145,7 @@ def benchmark_kb_query(conn: sqlite3.Connection, label: str):
 # Phase 2: SQLite 记忆 Benchmark
 # ═══════════════════════════════════════════════════════════════════════
 
+
 def create_memory_db(path: str, with_indexes: bool) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.execute("PRAGMA journal_mode=WAL")
@@ -164,7 +158,9 @@ def create_memory_db(path: str, with_indexes: bool) -> sqlite3.Connection:
         )
     """)
     conn.execute("CREATE INDEX idx_memories_scope ON memories(scope, scope_owner)")
-    conn.execute("CREATE INDEX idx_memories_owner ON memories(workspace_id, user_id, scope, scope_owner)")
+    conn.execute(
+        "CREATE INDEX idx_memories_owner ON memories(workspace_id, user_id, scope, scope_owner)"
+    )
     conn.execute("CREATE INDEX idx_memories_type ON memories(type)")
     conn.execute("CREATE INDEX idx_memories_created ON memories(created_at)")
     conn.execute("CREATE INDEX idx_memories_importance ON memories(importance_score)")
@@ -204,6 +200,7 @@ def create_memory_db(path: str, with_indexes: bool) -> sqlite3.Connection:
 
 def populate_memory_db(conn: sqlite3.Connection):
     import datetime
+
     base = datetime.datetime(2026, 1, 1)
     types = ["fact", "preference", "rule", "experience", "error"]
 
@@ -214,9 +211,15 @@ def populate_memory_db(conn: sqlite3.Connection):
             "INSERT INTO memories(id,content,type,importance_score,created_at,"
             "scope,scope_owner,user_id,workspace_id) VALUES(?,?,?,?,?,?,?,?,?)",
             (
-                mem_id, f"Memory content {i}", random.choice(types),
-                random.random(), ts,
-                "global", "", "default", "default",
+                mem_id,
+                f"Memory content {i}",
+                random.choice(types),
+                random.random(),
+                ts,
+                "global",
+                "",
+                "default",
+                "default",
             ),
         )
 
@@ -259,8 +262,7 @@ def benchmark_memory_query(conn: sqlite3.Connection, label: str):
     # Test 8: Unextracted turns
     with timer("  turns: extracted=0 ORDER BY timestamp LIMIT 40"):
         rows = conn.execute(
-            "SELECT id FROM conversation_turns "
-            "WHERE extracted=0 ORDER BY timestamp ASC LIMIT 40"
+            "SELECT id FROM conversation_turns WHERE extracted=0 ORDER BY timestamp ASC LIMIT 40"
         ).fetchall()
 
     # Test 9: Extraction queue dequeue
@@ -275,6 +277,7 @@ def benchmark_memory_query(conn: sqlite3.Connection, label: str):
 # Phase 3: LanceDB 并发写入 Benchmark
 # ═══════════════════════════════════════════════════════════════════════
 
+
 def benchmark_lancedb_concurrent():
     """模拟 LanceDB 并发写入场景，测试 LMStudio 嵌入 + 冲突重试。"""
     LMSTUDIO_BASE = "http://localhost:1234/v1"
@@ -282,6 +285,7 @@ def benchmark_lancedb_concurrent():
 
     try:
         import urllib.request
+
         urllib.request.urlopen(f"{LMSTUDIO_BASE}/models", timeout=3)
     except Exception:
         print("\n--- LanceDB: LMStudio offline, skipping ---")
@@ -315,7 +319,9 @@ def benchmark_lancedb_concurrent():
 
         print(f"\n  --- LanceDB 并发写入 ---")
         print(f"  并发数 x3轮: {NUM_CONCURRENT}x3 = {NUM_CONCURRENT * 3} 次写入")
-        print(f"  成功率: {NUM_CONCURRENT * 3 - len(errors)}/{NUM_CONCURRENT * 3} ({100 * (1 - len(errors)/(NUM_CONCURRENT*3)):.1f}%)")
+        print(
+            f"  成功率: {NUM_CONCURRENT * 3 - len(errors)}/{NUM_CONCURRENT * 3} ({100 * (1 - len(errors) / (NUM_CONCURRENT * 3)):.1f}%)"
+        )
         if latency:
             avg_lat = sum(latency) / len(latency) * 1000
             print(f"  平均延迟: {avg_lat:.0f} ms")
@@ -330,6 +336,7 @@ def benchmark_lancedb_concurrent():
 # ═══════════════════════════════════════════════════════════════════════
 # Phase 4: 磁盘膨胀模拟 + VACUUM
 # ═══════════════════════════════════════════════════════════════════════
+
 
 def benchmark_disk_growth():
     with tempfile.TemporaryDirectory() as tmp:
@@ -367,8 +374,12 @@ def benchmark_disk_growth():
 
         print(f"\n  --- 磁盘膨胀 ---")
         print(f"  初始: {size_before / 1024:.1f} KB")
-        print(f"  DELETE+INSERT 后: {size_after_delete_insert / 1024:.1f} KB (膨胀 {size_after_delete_insert / max(size_before,1):.2f}x)")
-        print(f"  VACUUM 后: {size_after_vacuum / 1024:.1f} KB (回收 {(1 - size_after_vacuum / max(size_after_delete_insert, 1)) * 100:.0f}%)")
+        print(
+            f"  DELETE+INSERT 后: {size_after_delete_insert / 1024:.1f} KB (膨胀 {size_after_delete_insert / max(size_before, 1):.2f}x)"
+        )
+        print(
+            f"  VACUUM 后: {size_after_vacuum / 1024:.1f} KB (回收 {(1 - size_after_vacuum / max(size_after_delete_insert, 1)) * 100:.0f}%)"
+        )
 
 
 # ═══════════════════════════════════════════════════════════════════════

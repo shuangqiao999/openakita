@@ -31,7 +31,9 @@ def test_browser_page_read_requires_navigation_to_current_url():
     assert blocked is not None
     assert "browser_navigate" in blocked
 
-    assert turn.validate_tool_call("browser_navigate", {"url": "https://example.com/current"}) is None
+    assert (
+        turn.validate_tool_call("browser_navigate", {"url": "https://example.com/current"}) is None
+    )
     turn.observe_tool_result("browser_navigate", {"url": "https://example.com/current"}, "✅ OK")
 
     assert turn.validate_tool_call("browser_get_content", {}) is None

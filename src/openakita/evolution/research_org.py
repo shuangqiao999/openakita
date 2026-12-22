@@ -206,14 +206,18 @@ class ResearchOrg:
                 verdict.risk_level == "high" or not auto_apply
             ):
                 req_id = self._submit_to_approval_queue(proposal, verdict, performance_data)
-                queued.append({
-                    "role": proposal.agent_role,
-                    "description": proposal.description,
-                    "approval_id": req_id,
-                })
+                queued.append(
+                    {
+                        "role": proposal.agent_role,
+                        "description": proposal.description,
+                        "approval_id": req_id,
+                    }
+                )
                 continue
             if benchmark_count >= max_benchmarks:
-                adoption_failures.append(f"超出benchmark上限({max_benchmarks}): {proposal.description[:60]}")
+                adoption_failures.append(
+                    f"超出benchmark上限({max_benchmarks}): {proposal.description[:60]}"
+                )
                 break
             success, new_metrics = await self._apply_and_verify(proposal, performance_data)
             benchmark_count += 1
@@ -245,7 +249,9 @@ class ResearchOrg:
             failures=json.dumps(performance_data.get("failures", [])[:5], ensure_ascii=False),
             tool_stats=json.dumps(performance_data.get("tool_stats", {}), ensure_ascii=False),
         )
-        logger.info("[ResearchOrg] Analyst 调用 LLM (prompt长度=%d, timeout=%ds)", len(prompt), timeout)
+        logger.info(
+            "[ResearchOrg] Analyst 调用 LLM (prompt长度=%d, timeout=%ds)", len(prompt), timeout
+        )
         try:
             response = await asyncio.wait_for(self._brain.think(prompt), timeout=timeout)
             logger.info("[ResearchOrg] Analyst LLM 返回 (len=%d)", len(response.content))
@@ -446,8 +452,11 @@ class ResearchOrg:
 
             qd = _load_quality_delta(str(self._data_dir / "quality_scores"))
             if ExperimentLoop._is_improvement(
-                baseline_metrics, new_metrics, threshold,
-                quality_weight=qw, quality_delta=qd,
+                baseline_metrics,
+                new_metrics,
+                threshold,
+                quality_weight=qw,
+                quality_delta=qd,
             ):
                 logger.info("[ResearchOrg] ✓ Prompt 变更已采纳")
                 engine.save_as_baseline(report)
@@ -554,7 +563,9 @@ class ResearchOrg:
 
             fa_dir = settings.data_dir / "failure_analysis"
             if fa_dir.is_dir():
-                for date_dir in sorted(fa_dir.iterdir(), key=lambda d: d.stat().st_mtime, reverse=True)[:3]:
+                for date_dir in sorted(
+                    fa_dir.iterdir(), key=lambda d: d.stat().st_mtime, reverse=True
+                )[:3]:
                     if not date_dir.is_dir():
                         continue
                     for f in sorted(date_dir.glob("*.json"), reverse=True)[:5]:

@@ -650,25 +650,16 @@ class WeChatAdapter(ChannelAdapter):
         """清理过期和无限制增长的缓存条目，防止长时间运行内存泄漏。"""
         now = time.time()
         # 清理过期的 typing ticket 缓存
-        stale_keys = [
-            k for k, v in self._ticket_cache.items()
-            if v.next_fetch_at < now
-        ]
+        stale_keys = [k for k, v in self._ticket_cache.items() if v.next_fetch_at < now]
         for k in stale_keys:
             del self._ticket_cache[k]
         # 清理超过 1 小时的发送限流记录
-        stale_ts = [
-            k for k, v in self._last_send_ts.items()
-            if now - v > 3600
-        ]
+        stale_ts = [k for k, v in self._last_send_ts.items() if now - v > 3600]
         for k in stale_ts:
             del self._last_send_ts[k]
         # 清理残留的 typing 计时（错误路径可能未 pop）
         now_ts = time.time()
-        stale_typing = [
-            k for k, v in self._typing_start_time.items()
-            if now_ts - v > 3600
-        ]
+        stale_typing = [k for k, v in self._typing_start_time.items() if now_ts - v > 3600]
         for k in stale_typing:
             del self._typing_start_time[k]
 
@@ -739,9 +730,7 @@ class WeChatAdapter(ChannelAdapter):
             for k in stale:
                 del self._last_send_ts[k]
         if len(self._last_send_ts) > self._LAST_SEND_TS_MAX:
-            keys_to_drop = sorted(
-                self._last_send_ts.items(), key=lambda x: x[1]
-            )[:5000]
+            keys_to_drop = sorted(self._last_send_ts.items(), key=lambda x: x[1])[:5000]
             for k, _ in keys_to_drop:
                 del self._last_send_ts[k]
 

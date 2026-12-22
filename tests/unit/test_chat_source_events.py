@@ -29,7 +29,9 @@ def test_extract_source_used_from_openakita_marker():
 
 
 def test_extract_source_used_ignores_regular_tool_result():
-    assert _extract_source_used({"type": "tool_call_end", "tool": "run_shell", "result": "ok"}) is None
+    assert (
+        _extract_source_used({"type": "tool_call_end", "tool": "run_shell", "result": "ok"}) is None
+    )
 
 
 def test_extract_mcp_call_returns_structured_payload():
@@ -54,6 +56,19 @@ def test_extract_mcp_call_returns_structured_payload():
 
 
 def test_extract_mcp_call_ignores_other_tools():
-    assert _extract_mcp_call({"type": "tool_call_end", "tool": "web_fetch", "result": "[OPENAKITA_MCP] {}"}) is None
-    assert _extract_mcp_call({"type": "tool_call_end", "tool": "call_mcp_tool", "result": "no marker"}) is None
-    assert _extract_mcp_call({"type": "tool_call_end", "tool": "call_mcp_tool", "result": "[OPENAKITA_MCP] not-json"}) is None
+    assert (
+        _extract_mcp_call(
+            {"type": "tool_call_end", "tool": "web_fetch", "result": "[OPENAKITA_MCP] {}"}
+        )
+        is None
+    )
+    assert (
+        _extract_mcp_call({"type": "tool_call_end", "tool": "call_mcp_tool", "result": "no marker"})
+        is None
+    )
+    assert (
+        _extract_mcp_call(
+            {"type": "tool_call_end", "tool": "call_mcp_tool", "result": "[OPENAKITA_MCP] not-json"}
+        )
+        is None
+    )

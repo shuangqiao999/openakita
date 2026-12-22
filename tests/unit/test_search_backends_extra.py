@@ -1,6 +1,5 @@
 """补充搜索后端测试: 已下线旧后端的兼容映射与协议验证。"""
 
-
 import pytest
 
 from openakita.memory.search_backends import (

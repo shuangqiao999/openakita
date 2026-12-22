@@ -47,11 +47,10 @@ def _load_tool_stats() -> dict[str, int]:
     try:
         if _TOOL_STATS_FILE.exists():
             data = json.loads(_TOOL_STATS_FILE.read_text(encoding="utf-8"))
-            _tool_usage_stats = {
-                k: int(v) for k, v in data.get("counts", {}).items()
-            }
-            logger.debug("[ToolStats] Loaded %d entries from %s",
-                         len(_tool_usage_stats), _TOOL_STATS_FILE)
+            _tool_usage_stats = {k: int(v) for k, v in data.get("counts", {}).items()}
+            logger.debug(
+                "[ToolStats] Loaded %d entries from %s", len(_tool_usage_stats), _TOOL_STATS_FILE
+            )
     except Exception:
         pass
     return _tool_usage_stats
@@ -63,7 +62,8 @@ def _save_tool_stats() -> None:
         _TOOL_STATS_FILE.parent.mkdir(parents=True, exist_ok=True)
         payload = {"counts": dict(_tool_usage_stats), "updated": time.time()}
         _TOOL_STATS_FILE.write_text(
-            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8",
+            json.dumps(payload, ensure_ascii=False, indent=2),
+            encoding="utf-8",
         )
     except Exception as e:
         logger.debug("[ToolStats] Failed to save: %s", e)
@@ -87,11 +87,20 @@ def get_tool_usage_stats() -> dict[str, int]:
 
 
 # P2-2 cache read-only tools by (tool_name, frozen_args_hash)
-_READ_TOOLS_FOR_CACHE: frozenset[str] = frozenset({
-    "read_file", "list_files", "search_files", "web_fetch",
-    "get_time", "get_workspace_map", "read_resource", "list_resources",
-    "web_search", "news_search",
-})
+_READ_TOOLS_FOR_CACHE: frozenset[str] = frozenset(
+    {
+        "read_file",
+        "list_files",
+        "search_files",
+        "web_fetch",
+        "get_time",
+        "get_workspace_map",
+        "read_resource",
+        "list_resources",
+        "web_search",
+        "news_search",
+    }
+)
 
 
 def _make_tool_cache_key(tool_name: str, tool_input: dict) -> tuple[str, int] | None:
@@ -138,16 +147,16 @@ _OVERFLOW_MAX_FILES = 200  # fallback; runtime value comes from settings
 
 def _get_tool_result_max_chars() -> int:
     try:
-        return max(1000, int(getattr(settings, "tool_result_max_chars",
-                                      DEFAULT_TOOL_RESULT_MAX_CHARS)))
+        return max(
+            1000, int(getattr(settings, "tool_result_max_chars", DEFAULT_TOOL_RESULT_MAX_CHARS))
+        )
     except (TypeError, ValueError):
         return DEFAULT_TOOL_RESULT_MAX_CHARS
 
 
 def _get_tool_overflow_max_files() -> int:
     try:
-        return max(10, int(getattr(settings, "tool_overflow_max_files",
-                                    _OVERFLOW_MAX_FILES)))
+        return max(10, int(getattr(settings, "tool_overflow_max_files", _OVERFLOW_MAX_FILES)))
     except (TypeError, ValueError):
         return _OVERFLOW_MAX_FILES
 
@@ -313,10 +322,19 @@ class ToolExecutor:
             "get_time": 5.0,
             "get_workspace_map": 10.0,
         }
-        self._WRITE_TOOLS = frozenset({
-            "write_file", "run_shell", "run_powershell", "delete_file",
-            "move_file", "copy_file", "mkdir", "pip_install", "pip_uninstall",
-        })
+        self._WRITE_TOOLS = frozenset(
+            {
+                "write_file",
+                "run_shell",
+                "run_powershell",
+                "delete_file",
+                "move_file",
+                "copy_file",
+                "mkdir",
+                "pip_install",
+                "pip_uninstall",
+            }
+        )
 
         # Circuit breaker instances per tool
         self._circuit_breakers: dict[str, CircuitBreaker] = {}
@@ -623,9 +641,7 @@ class ToolExecutor:
             )
             return err_msg
 
-        await self._dispatch_hook(
-            "on_before_tool_use", tool_name=tool_name, tool_input=tool_input
-        )
+        await self._dispatch_hook("on_before_tool_use", tool_name=tool_name, tool_input=tool_input)
 
         # 导入日志缓存
         from ..logging import get_session_log_buffer
@@ -888,9 +904,7 @@ class ToolExecutor:
                 try:
                     await cb.record_failure()
                 except Exception:
-                    logger.warning(
-                        "[CircuitBreaker] record_failure error (ignored)", exc_info=True
-                    )
+                    logger.warning("[CircuitBreaker] record_failure error (ignored)", exc_info=True)
             raise
 
         # Store successful results in cache

@@ -46,7 +46,9 @@ class DynamicBenchmarkGenerator:
     # ── 验证器 ──
 
     @staticmethod
-    def validate_task(desc: str, expected: str, timeout: int, *, category: str = "") -> tuple[bool, str]:
+    def validate_task(
+        desc: str, expected: str, timeout: int, *, category: str = ""
+    ) -> tuple[bool, str]:
         if not re.search(_ACTION_VERBS_RE, desc):
             return False, "缺少动作动词"
         if not expected or len(expected) < 10:
@@ -65,6 +67,7 @@ class DynamicBenchmarkGenerator:
     @staticmethod
     def _simhash(text: str) -> str:
         from openakita.core.tokenizer import segment_text
+
         words = sorted(set(segment_text(text.lower()).split()))
         return hashlib.md5(" ".join(words).encode()).hexdigest()
 
@@ -188,7 +191,7 @@ class DynamicBenchmarkGenerator:
         prompt = f"""从以下用户真实对话中识别最常见的任务类型，为每种类型生成一个 Benchmark 任务:
 
 用户消息样本:
-{chr(10).join(f'- {m}' for m in user_messages[:20])}
+{chr(10).join(f"- {m}" for m in user_messages[:20])}
 
 输出 JSON 数组:
 [{{"category": "coding/research/writing/tool_use/memory", "description": "具体任务描述", "expected_outcome": "可验证的预期结果(含具体数值/关键词)", "difficulty": "medium", "timeout_seconds": 300}}]
@@ -235,14 +238,15 @@ class DynamicBenchmarkGenerator:
                 continue
         return traces
 
-
     @staticmethod
     def _is_task_valid(task: dict) -> bool:
         desc = task.get("description", "")
         expected = task.get("expected_outcome", "")
         timeout = task.get("timeout_seconds", 300)
         category = task.get("category", "")
-        ok, reason = DynamicBenchmarkGenerator.validate_task(desc, expected, timeout, category=category)
+        ok, reason = DynamicBenchmarkGenerator.validate_task(
+            desc, expected, timeout, category=category
+        )
         if not ok:
             logger.warning("[DynamicBench] 任务验证失败: %s — %s", reason, desc[:50])
         return ok

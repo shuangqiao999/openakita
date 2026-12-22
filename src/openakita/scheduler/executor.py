@@ -29,6 +29,7 @@ def _get_benchmark_sem() -> asyncio.Semaphore:
     if _benchmark_sem is None:
         try:
             from ..config import settings
+
             val = max(1, settings.benchmark_max_concurrent)
         except Exception:
             val = 1
@@ -1046,19 +1047,31 @@ class TaskExecutor:
                                 continue
                             create_fn = getattr(backend, "_create_index_sync", None)
                             if create_fn is not None:
-                                logger.info("[Maintenance] Re-tuning %s index (rows=%d)", tbl_attr, row_count)
+                                logger.info(
+                                    "[Maintenance] Re-tuning %s index (rows=%d)",
+                                    tbl_attr,
+                                    row_count,
+                                )
                                 import threading
+
                                 t = threading.Thread(target=create_fn, daemon=True)
                                 t.start()
                         else:
                             # episodes: 检查是否已有索引后再 force 重建
-                            existing = list(table.list_indices()) if hasattr(table, "list_indices") else []
+                            existing = (
+                                list(table.list_indices()) if hasattr(table, "list_indices") else []
+                            )
                             if not existing:
                                 continue
                             create_fn = getattr(backend, "_maybe_create_episodes_index", None)
                             if create_fn is not None:
-                                logger.info("[Maintenance] Re-tuning %s index (rows=%d)", tbl_attr, row_count)
+                                logger.info(
+                                    "[Maintenance] Re-tuning %s index (rows=%d)",
+                                    tbl_attr,
+                                    row_count,
+                                )
                                 import threading
+
                                 t = threading.Thread(
                                     target=lambda _fn=create_fn: _fn(force=True), daemon=True
                                 )
@@ -1534,6 +1547,7 @@ class TaskExecutor:
             collector = None
             try:
                 from ..evolution.runtime_metrics import RuntimeMetricsCollector
+
                 collector = RuntimeMetricsCollector()
                 # 每 2 次采集做一次全量重扫，避免增量导致的指标归零
                 self._metrics_scan_count = getattr(self, "_metrics_scan_count", 0) + 1
@@ -1557,13 +1571,17 @@ class TaskExecutor:
             if not _all_pass or _has_degraded:
                 logger.info(
                     "[BenchmarkEvolve] 跳过变体生成 (sr=%.0f%%, degraded=%s)",
-                    report.metrics.success_rate * 100, _has_degraded,
+                    report.metrics.success_rate * 100,
+                    _has_degraded,
                 )
             try:
                 from ..config import parse_bool, settings
 
-                if (parse_bool(getattr(settings, "dynamic_benchmark_enabled", True), default=True)
-                        and _all_pass and not _has_degraded):
+                if (
+                    parse_bool(getattr(settings, "dynamic_benchmark_enabled", True), default=True)
+                    and _all_pass
+                    and not _has_degraded
+                ):
                     import json as _json
 
                     from ..evolution.dynamic_benchmark import (
@@ -1582,9 +1600,7 @@ class TaskExecutor:
 
                     original_tasks = engine.load_tasks()
                     original_ids = {t.id for t in original_tasks}
-                    all_tasks = await generator.maintain_task_pool(
-                        original_tasks, success_history
-                    )
+                    all_tasks = await generator.maintain_task_pool(original_tasks, success_history)
 
                     # 原有任务 → tasks.json（已审批）
                     keep = [t for t in all_tasks if t.id in original_ids]
@@ -1604,10 +1620,12 @@ class TaskExecutor:
                         import hashlib
 
                         from openakita.core.tokenizer import segment_text as _seg_text
+
                         def _sh(desc):
                             words = sorted(set(_seg_text(str(desc).lower()).split()))
                             return hashlib.md5(" ".join(words).encode()).hexdigest()
-                        existing_hashes = {_sh(e.get("description","")) for e in existing}
+
+                        existing_hashes = {_sh(e.get("description", "")) for e in existing}
                         existing_ids = {e.get("id", "") for e in existing}
                         added = 0
                         for t in new_variants:
@@ -1631,7 +1649,7 @@ class TaskExecutor:
                             _json.dumps(existing, ensure_ascii=False, indent=2),
                             encoding="utf-8",
                         )
-                    summary += f" | 任务池: {len(all_tasks)}个({'新增'+str(added)+'个待审批' if added else '无新增'})"
+                    summary += f" | 任务池: {len(all_tasks)}个({'新增' + str(added) + '个待审批' if added else '无新增'})"
             except Exception as e:
                 logger.warning("[BenchmarkEvolve] 任务池维护失败: %s", e)
 
@@ -1639,8 +1657,13 @@ class TaskExecutor:
             try:
                 from ..config import parse_bool, settings
 
-                if (parse_bool(getattr(settings, "benchmark_generate_from_traces", False), default=False)
-                        and _all_pass and not _has_degraded):
+                if (
+                    parse_bool(
+                        getattr(settings, "benchmark_generate_from_traces", False), default=False
+                    )
+                    and _all_pass
+                    and not _has_degraded
+                ):
                     from ..evolution.dynamic_benchmark import DynamicBenchmarkGenerator
 
                     gen = DynamicBenchmarkGenerator(self.agent)

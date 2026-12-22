@@ -30,6 +30,7 @@ from openakita.core.policy import (
 # Fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def tmp_workspace(tmp_path):
     workspace = tmp_path / "workspace"
@@ -69,6 +70,7 @@ def engine(tmp_workspace):
 # L1: Zone Resolution
 # ---------------------------------------------------------------------------
 
+
 class TestZoneResolution:
     def test_workspace_zone(self, engine, tmp_workspace):
         path = str(tmp_workspace / "workspace" / "file.txt")
@@ -93,6 +95,7 @@ class TestZoneResolution:
 # ---------------------------------------------------------------------------
 # L1: Zone × OpType Matrix
 # ---------------------------------------------------------------------------
+
 
 class TestZoneOpMatrix:
     def test_workspace_read_allowed(self, engine, tmp_workspace):
@@ -157,6 +160,7 @@ class TestZoneOpMatrix:
 # L3: Risk Classification
 # ---------------------------------------------------------------------------
 
+
 class TestRiskClassification:
     def test_critical_dd(self, engine):
         assert engine.classify_shell_risk("dd if=/dev/zero of=/dev/sda") == RiskLevel.CRITICAL
@@ -195,6 +199,7 @@ class TestRiskClassification:
 # ---------------------------------------------------------------------------
 # L3: Shell command blocking
 # ---------------------------------------------------------------------------
+
 
 class TestShellCommandBlocking:
     def test_blocked_command_denied(self, engine):
@@ -242,6 +247,7 @@ class TestShellCommandBlocking:
 # L5: Death Switch
 # ---------------------------------------------------------------------------
 
+
 class TestDeathSwitch:
     def test_consecutive_denials_trigger_readonly(self, engine, tmp_workspace):
         assert not engine.readonly_mode
@@ -275,6 +281,7 @@ class TestDeathSwitch:
 # L5: Self-protection
 # ---------------------------------------------------------------------------
 
+
 class TestSelfProtection:
     def test_cannot_delete_self_protected_dir(self, engine):
         result = engine.assert_tool_allowed("delete_file", {"path": "data/agent.db"})
@@ -293,6 +300,7 @@ class TestSelfProtection:
 # ---------------------------------------------------------------------------
 # L4: Checkpoint
 # ---------------------------------------------------------------------------
+
 
 class TestCheckpoint:
     def test_create_and_rewind(self, tmp_path):
@@ -365,6 +373,7 @@ class TestCheckpoint:
 # L5: Audit Logger
 # ---------------------------------------------------------------------------
 
+
 class TestAuditLogger:
     def test_log_and_tail(self, tmp_path):
         log_path = str(tmp_path / "audit.jsonl")
@@ -388,10 +397,12 @@ class TestAuditLogger:
 # YAML Loading
 # ---------------------------------------------------------------------------
 
+
 class TestYAMLLoading:
     def test_load_new_format(self, tmp_path):
         yaml_path = tmp_path / "POLICIES.yaml"
-        yaml_path.write_text("""
+        yaml_path.write_text(
+            """
 security:
   enabled: true
   zones:
@@ -409,7 +420,9 @@ security:
   sandbox:
     enabled: false
     backend: docker
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
 
         engine = PolicyEngine()
         engine.load_from_yaml(yaml_path)
@@ -422,7 +435,8 @@ security:
 
     def test_load_legacy_format(self, tmp_path):
         yaml_path = tmp_path / "POLICIES.yaml"
-        yaml_path.write_text("""
+        yaml_path.write_text(
+            """
 tool_policies:
   - tool_name: run_shell
     require_confirmation: false
@@ -432,7 +446,9 @@ scope_policy:
   blocked_commands:
     - regedit
 auto_confirm: false
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
 
         engine = PolicyEngine()
         engine.load_from_yaml(yaml_path)
@@ -449,6 +465,7 @@ auto_confirm: false
 # Security disabled
 # ---------------------------------------------------------------------------
 
+
 class TestSecurityDisabled:
     def test_all_allowed_when_disabled(self, tmp_workspace):
         config = SecurityConfig(enabled=False)
@@ -460,6 +477,7 @@ class TestSecurityDisabled:
 # ---------------------------------------------------------------------------
 # Metadata
 # ---------------------------------------------------------------------------
+
 
 class TestMetadata:
     def test_confirm_result_has_zone_info(self, engine, tmp_workspace):
@@ -489,6 +507,7 @@ class TestMetadata:
 # ---------------------------------------------------------------------------
 # Three-tier allowlists (TTL / session / persistent)
 # ---------------------------------------------------------------------------
+
 
 class TestAllowlists:
     def test_ttl_cache_allow_once(self, engine):
@@ -558,6 +577,7 @@ class TestAllowlists:
 # Confirmation mode switching
 # ---------------------------------------------------------------------------
 
+
 class TestConfirmationMode:
     def test_yolo_mode_still_confirms_high(self):
         config = SecurityConfig(
@@ -581,7 +601,9 @@ class TestConfirmationMode:
             confirmation=ConfirmationConfig(mode="yolo"),
         )
         engine = PolicyEngine(config)
-        result = engine.assert_tool_allowed("write_file", {"path": str(tmp_path / "other" / "a.txt")})
+        result = engine.assert_tool_allowed(
+            "write_file", {"path": str(tmp_path / "other" / "a.txt")}
+        )
         assert result.decision == PolicyDecision.ALLOW
         assert result.metadata.get("trust_mode") is True
 
@@ -665,6 +687,7 @@ class TestConfirmationMode:
 # resolve_ui_confirm with extended decisions
 # ---------------------------------------------------------------------------
 
+
 class TestResolveUIConfirm:
     def test_allow_once_scope(self, engine):
         engine.store_ui_pending("t1", "run_shell", {"command": "npm test"})
@@ -729,14 +752,14 @@ class TestResolveUIConfirm:
         )
         # 并且副作用要生效：session allowlist 里应该有东西
         assert len(engine._session_allowlist) > 0, (
-            "resolve_ui_confirm 副作用失效：mark_confirmed 没被调用；"
-            "意味着老版本定义被新版本覆盖了"
+            "resolve_ui_confirm 副作用失效：mark_confirmed 没被调用；意味着老版本定义被新版本覆盖了"
         )
 
 
 # ---------------------------------------------------------------------------
 # Death switch with configurable multiplier
 # ---------------------------------------------------------------------------
+
 
 class TestDeathSwitchMultiplier:
     def test_total_multiplier(self, tmp_workspace):
@@ -756,18 +779,23 @@ class TestDeathSwitchMultiplier:
         engine = PolicyEngine(config)
         # Allow some in between to reset consecutive counter
         for _ in range(4):
-            engine.assert_tool_allowed("write_file", {"path": str(tmp_workspace / "protected" / "x")})
+            engine.assert_tool_allowed(
+                "write_file", {"path": str(tmp_workspace / "protected" / "x")}
+            )
         assert not engine.readonly_mode
         engine._on_allow("read_file")  # reset consecutive counter
         # Still accumulating total
         for _ in range(6):
-            engine.assert_tool_allowed("write_file", {"path": str(tmp_workspace / "protected" / "y")})
+            engine.assert_tool_allowed(
+                "write_file", {"path": str(tmp_workspace / "protected" / "y")}
+            )
         assert engine.readonly_mode
 
 
 # ---------------------------------------------------------------------------
 # YAML loading with new fields
 # ---------------------------------------------------------------------------
+
 
 class TestYAMLNewFields:
     def test_default_frontend_mode_matches_trust_mode(self):
@@ -778,12 +806,15 @@ class TestYAMLNewFields:
 
     def test_load_confirmation_mode(self, tmp_path):
         yaml_path = tmp_path / "POLICIES.yaml"
-        yaml_path.write_text("""
+        yaml_path.write_text(
+            """
 security:
   confirmation:
     mode: yolo
     confirm_ttl: 300
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         engine = PolicyEngine()
         engine.load_from_yaml(yaml_path)
         assert engine.config.confirmation.mode == "yolo"
@@ -792,18 +823,22 @@ security:
 
     def test_auto_confirm_backward_compat(self, tmp_path):
         yaml_path = tmp_path / "POLICIES.yaml"
-        yaml_path.write_text("""
+        yaml_path.write_text(
+            """
 security:
   confirmation:
     auto_confirm: true
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         engine = PolicyEngine()
         engine.load_from_yaml(yaml_path)
         assert engine.config.confirmation.mode == "yolo"
 
     def test_user_allowlist_loaded(self, tmp_path):
         yaml_path = tmp_path / "POLICIES.yaml"
-        yaml_path.write_text("""
+        yaml_path.write_text(
+            """
 security:
   user_allowlist:
     commands:
@@ -812,7 +847,9 @@ security:
     tools:
       - name: write_file
         zone: workspace
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         engine = PolicyEngine()
         engine.load_from_yaml(yaml_path)
         assert len(engine.config.user_allowlist.commands) == 1
@@ -820,12 +857,15 @@ security:
 
     def test_death_switch_total_multiplier_loaded(self, tmp_path):
         yaml_path = tmp_path / "POLICIES.yaml"
-        yaml_path.write_text("""
+        yaml_path.write_text(
+            """
 security:
   self_protection:
     death_switch_threshold: 5
     death_switch_total_multiplier: 4
-""", encoding="utf-8")
+""",
+            encoding="utf-8",
+        )
         engine = PolicyEngine()
         engine.load_from_yaml(yaml_path)
         assert engine.config.self_protection.death_switch_total_multiplier == 4

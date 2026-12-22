@@ -161,8 +161,11 @@ class TestBenchmarkEngine:
 
         engine = BenchmarkEngine(task_runner=slow_runner, token_counter=lambda a: 0)
         task = BenchmarkTask(
-            id="timeout-test", description="slow", category="test",
-            expected_outcome="", timeout_seconds=1,
+            id="timeout-test",
+            description="slow",
+            category="test",
+            expected_outcome="",
+            timeout_seconds=1,
         )
         result = await engine._run_single(MagicMock(), task)
         assert result.success is False
@@ -173,7 +176,9 @@ class TestBenchmarkEngine:
     async def test_verify_outcome_keyword_match(self):
         engine = BenchmarkEngine()
         task = BenchmarkTask(
-            id="v1", description="", category="test",
+            id="v1",
+            description="",
+            category="test",
             expected_outcome="输出结果为 '4950'",
         )
         ok, _ = engine._verify_outcome(task, "计算结果是 4950，完成")
@@ -190,8 +195,11 @@ class TestBenchmarkEngine:
 
         engine = BenchmarkEngine(task_runner=fake_runner, token_counter=lambda a: 0)
         task = BenchmarkTask(
-            id="fp-test", description="test", category="test",
-            expected_outcome="输出 'BenchMark2026'", timeout_seconds=5,
+            id="fp-test",
+            description="test",
+            category="test",
+            expected_outcome="输出 'BenchMark2026'",
+            timeout_seconds=5,
         )
         result = await engine._run_single(MagicMock(), task)
         assert result.success is False
@@ -207,10 +215,13 @@ class TestBenchmarkEngine:
             await asyncio.sleep(0.3)
             return MagicMock(success=True, data="ok", iterations=1)
 
-        engine = BenchmarkEngine(task_runner=slow_runner, token_counter=lambda a: 0, max_concurrent=3)
+        engine = BenchmarkEngine(
+            task_runner=slow_runner, token_counter=lambda a: 0, max_concurrent=3
+        )
         tasks = [
-            BenchmarkTask(id=f"c{i}", description="", category="test",
-                          expected_outcome="", timeout_seconds=5)
+            BenchmarkTask(
+                id=f"c{i}", description="", category="test", expected_outcome="", timeout_seconds=5
+            )
             for i in range(3)
         ]
         t0 = asyncio.get_event_loop().time()
@@ -233,8 +244,13 @@ class TestBenchmarkEngine:
         )
         assert engine._load_latest_baseline() is None
         tasks = [
-            BenchmarkTask(id=f"auto-{i}", description="test", category="test",
-                          expected_outcome="", timeout_seconds=5)
+            BenchmarkTask(
+                id=f"auto-{i}",
+                description="test",
+                category="test",
+                expected_outcome="",
+                timeout_seconds=5,
+            )
             for i in range(3)
         ]
         report = _aio.run(engine.run_suite(MagicMock(), tasks))
@@ -253,8 +269,15 @@ class TestBenchmarkEngine:
             return MagicMock(success=True, data="custom", iterations=0)
 
         engine = BenchmarkEngine(task_runner=my_runner, token_counter=lambda a: 0)
-        tasks = [BenchmarkTask(id="cr", description="hello", category="test",
-                               expected_outcome="", timeout_seconds=5)]
+        tasks = [
+            BenchmarkTask(
+                id="cr",
+                description="hello",
+                category="test",
+                expected_outcome="",
+                timeout_seconds=5,
+            )
+        ]
         _aio.run(engine.run_suite(MagicMock(), tasks))
         assert called_with == ["hello"]
 
@@ -271,8 +294,11 @@ class TestBenchmarkEngine:
             return len(counter_calls) * 500
 
         engine = BenchmarkEngine(task_runner=runner, token_counter=my_counter)
-        tasks = [BenchmarkTask(id="tc", description="", category="test",
-                               expected_outcome="", timeout_seconds=5)]
+        tasks = [
+            BenchmarkTask(
+                id="tc", description="", category="test", expected_outcome="", timeout_seconds=5
+            )
+        ]
         report = _aio.run(engine.run_suite(MagicMock(), tasks))
         assert len(counter_calls) == 2
         assert report.results[0].tokens_used == 500
@@ -359,7 +385,9 @@ class TestExperimentLoopSafety:
 
     def test_fuzzy_match_no_match(self):
         original = "hello world"
-        result, err = ExperimentLoop._fuzzy_match_and_replace(original, "completely different text here", "x")
+        result, err = ExperimentLoop._fuzzy_match_and_replace(
+            original, "completely different text here", "x"
+        )
         assert result is None
         assert "无法匹配" in err
 
@@ -396,6 +424,7 @@ class TestExperimentLoopSafety:
         old_backup = backups / "backup_old_123"
         old_backup.write_text("old", encoding="utf-8")
         import os
+
         os.utime(old_backup, (0, 0))
         recent_backup = backups / "backup_recent_456"
         recent_backup.write_text("recent", encoding="utf-8")
@@ -416,6 +445,7 @@ class TestExperimentLoopSafety:
             )
 
         from openakita.evolution.benchmark import BenchmarkEngine
+
         with patch.object(BenchmarkEngine, "run_suite", side_effect=fake_suite):
             loop = ExperimentLoop(mock_agent, data_dir=tmp_path / "exp", project_root=tmp_path)
             loop._brain = None
@@ -435,7 +465,9 @@ class TestResearchOrgSafety:
             agent_role="prompt_engineer",
             description="test",
             target="src/openakita/core/brain.py",
-            content=json.dumps({"section": "src/openakita/core/brain.py", "original": "a", "proposed": "b"}),
+            content=json.dumps(
+                {"section": "src/openakita/core/brain.py", "original": "a", "proposed": "b"}
+            ),
         )
         success, _ = await org._apply_prompt_change(proposal, {})
         assert success is False
@@ -512,10 +544,12 @@ class TestPatternLearner:
         data = {
             "iterations": [
                 {"tool_name": "read_file", "result": "ok"},
-                {"tool_calls": [
-                    {"name": "grep", "tool_input": {"q": "x"}, "tool_call_id": "1"},
-                    {"name": "edit_file", "arguments": {}, "tool_call_id": "2"},
-                ]},
+                {
+                    "tool_calls": [
+                        {"name": "grep", "tool_input": {"q": "x"}, "tool_call_id": "1"},
+                        {"name": "edit_file", "arguments": {}, "tool_call_id": "2"},
+                    ]
+                },
                 {"metadata": {"tool": "run_shell"}},
             ]
         }
@@ -532,6 +566,7 @@ class TestPatternLearner:
 
     def test_efficient_cluster_uses_median(self):
         from openakita.evolution.pattern_learner import ToolSequence as TS  # noqa: N817
+
         seqs = [
             TS(task_category="test", tools=["a"], tokens_used=100, success=True, time_seconds=1),
             TS(task_category="test", tools=["b"], tokens_used=500, success=True, time_seconds=2),
@@ -559,8 +594,18 @@ class TestPatternLearner:
     def test_jaccard_dedup(self, tmp_path):
         learner = PatternLearner(MagicMock(), data_dir=tmp_path)
         patterns = [
-            ToolPattern(category="a", pattern="grep read_file edit_file run_shell check", confidence=0.9, evidence_count=10),
-            ToolPattern(category="b", pattern="grep edit_file read_file run_shell check lints", confidence=0.7, evidence_count=5),
+            ToolPattern(
+                category="a",
+                pattern="grep read_file edit_file run_shell check",
+                confidence=0.9,
+                evidence_count=10,
+            ),
+            ToolPattern(
+                category="b",
+                pattern="grep edit_file read_file run_shell check lints",
+                confidence=0.7,
+                evidence_count=5,
+            ),
         ]
         result = learner._deduplicate_patterns(patterns)
         assert len(result) == 1

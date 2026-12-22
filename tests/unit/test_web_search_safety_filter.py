@@ -91,6 +91,7 @@ async def test_web_search_attempt_timeout_is_soft_guidance(monkeypatch):
 
     import sys
     from unittest.mock import MagicMock
+
     mock_ddgs = MagicMock()
     mock_ddgs.DDGS = MagicMock
     sys.modules["ddgs"] = mock_ddgs

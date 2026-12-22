@@ -1,4 +1,5 @@
 """健康检查重试优化验证"""
+
 from __future__ import annotations
 
 import asyncio
@@ -37,7 +38,7 @@ def test_source_has_retry():
     src_path = Path(__file__).parent.parent.parent / "src" / "openakita" / "llm" / "client.py"
     src = src_path.read_text(encoding="utf-8")
     idx = src.index("def startup_health_check")
-    func_src = src[idx:idx + 3000]
+    func_src = src[idx : idx + 3000]
 
     check("for _attempt in range(2)", "for _attempt in range(2)" in func_src)
     check("content empty 时 continue 重试", "continue" in func_src)
@@ -52,6 +53,7 @@ def test_lmstudio_health_check_live():
 
     try:
         import urllib.request
+
         req = urllib.request.Request(f"{LMSTUDIO_BASE}/models")
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
@@ -64,14 +66,20 @@ def test_lmstudio_health_check_live():
         return
 
     import urllib.request
-    payload = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": "hi"}],
-        "max_tokens": 5, "temperature": 0, "stream": False,
-    }).encode("utf-8")
+
+    payload = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": "hi"}],
+            "max_tokens": 5,
+            "temperature": 0,
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(
         f"{LMSTUDIO_BASE}/chat/completions",
-        data=payload, headers={"Content-Type": "application/json"},
+        data=payload,
+        headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=15) as resp:
         result = json.loads(resp.read())
@@ -80,8 +88,11 @@ def test_lmstudio_health_check_live():
     usage = result.get("usage", {})
     output_tokens = usage.get("completion_tokens", 0)
     print(f"  response: content='{content}', output_tokens={output_tokens}")
-    check("LLM 健康检查返回内容", len(content.strip()) > 0 or output_tokens == 0,
-          f"content='{content}', tokens={output_tokens}")
+    check(
+        "LLM 健康检查返回内容",
+        len(content.strip()) > 0 or output_tokens == 0,
+        f"content='{content}', tokens={output_tokens}",
+    )
 
 
 def main():

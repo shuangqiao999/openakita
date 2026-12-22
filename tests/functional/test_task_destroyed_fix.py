@@ -1,4 +1,5 @@
 """asyncio TaskDestroyed 修复验证 (含 LMStudio 实测)"""
+
 from __future__ import annotations
 
 import asyncio
@@ -41,6 +42,7 @@ def check(name, cond, detail=""):
 def lmstudio_available() -> bool:
     try:
         import urllib.request
+
         req = urllib.request.Request(f"{LMSTUDIO_BASE}/models")
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
@@ -51,14 +53,20 @@ def lmstudio_available() -> bool:
 
 def _llm_chat(prompt, max_tokens=256):
     import urllib.request
-    payload = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0, "max_tokens": max_tokens, "stream": False,
-    }).encode("utf-8")
+
+    payload = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(
         f"{LMSTUDIO_BASE}/chat/completions",
-        data=payload, headers={"Content-Type": "application/json"},
+        data=payload,
+        headers={"Content-Type": "application/json"},
     )
     with urllib.request.urlopen(req, timeout=30) as resp:
         return json.loads(resp.read())["choices"][0]["message"]["content"]
@@ -73,7 +81,7 @@ def test_1_source_cleanup():
 
     src = (_project_root / "src" / "openakita" / "core" / "reasoning_engine.py").read_text("utf-8")
     idx = src.index("cancel_task = asyncio.create_task(_cancel_watcher())")
-    region = src[idx:idx + 2000]
+    region = src[idx : idx + 2000]
 
     check("不再裸 cancel hb_task", "hb_task.cancel()\n" not in region)
     check("不再裸 cancel cancel_task", "cancel_task.cancel()\n" not in region)
@@ -90,10 +98,12 @@ def test_2_no_dup_warmup():
     print("2. executor 无重复 warmup (源码)")
 
     from openakita.scheduler.executor import TaskExecutor
+
     src = inspect.getsource(TaskExecutor._system_benchmark_evolve_inner)
     check("executor warmup 调用 = 0", src.count("_warmup") == 0)
 
     from openakita.evolution.benchmark import BenchmarkEngine
+
     check("run_suite 保留 warmup", "_warmup" in inspect.getsource(BenchmarkEngine.run_suite))
 
 
@@ -180,13 +190,16 @@ def test_4_llm_no_leak():
         await asyncio.sleep(0.1)
 
         tasks_after = len(asyncio.all_tasks())
-        check(f"无 task 泄漏 (before={tasks_before}, after={tasks_after})",
-              tasks_after <= tasks_before + 1)
+        check(
+            f"无 task 泄漏 (before={tasks_before}, after={tasks_after})",
+            tasks_after <= tasks_before + 1,
+        )
 
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
-    check(f"无 TaskDestroyed 警告 ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:3]))
+    check(
+        f"无 TaskDestroyed 警告 ({len(destroyed)}条)", len(destroyed) == 0, "; ".join(destroyed[:3])
+    )
 
 
 # ====================================================================
@@ -237,12 +250,19 @@ def test_5_benchmark_no_leak():
         from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkTask
 
         engine = BenchmarkEngine(
-            data_dir=str(test_dir), task_runner=_runner, token_counter=_counter,
+            data_dir=str(test_dir),
+            task_runner=_runner,
+            token_counter=_counter,
         )
-        tasks = [BenchmarkTask(
-            id="leak-test", description="用中文回答: 1+1等于几? 只回答数字。",
-            category="test", expected_outcome="", timeout_seconds=30,
-        )]
+        tasks = [
+            BenchmarkTask(
+                id="leak-test",
+                description="用中文回答: 1+1等于几? 只回答数字。",
+                category="test",
+                expected_outcome="",
+                timeout_seconds=30,
+            )
+        ]
 
         tasks_before = len(asyncio.all_tasks())
         print(f"  运行 1 个 benchmark 任务...")
@@ -258,13 +278,16 @@ def test_5_benchmark_no_leak():
         await asyncio.sleep(0.2)
 
         tasks_after = len(asyncio.all_tasks())
-        check(f"无 task 泄漏 (before={tasks_before}, after={tasks_after})",
-              tasks_after <= tasks_before + 1)
+        check(
+            f"无 task 泄漏 (before={tasks_before}, after={tasks_after})",
+            tasks_after <= tasks_before + 1,
+        )
 
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
-    check(f"无 TaskDestroyed 警告 ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:3]))
+    check(
+        f"无 TaskDestroyed 警告 ({len(destroyed)}条)", len(destroyed) == 0, "; ".join(destroyed[:3])
+    )
 
     if test_dir.exists():
         shutil.rmtree(str(test_dir))

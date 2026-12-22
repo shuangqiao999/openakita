@@ -238,6 +238,7 @@ class RelationalMemoryStore:
         if not text:
             return ""
         from openakita.core.tokenizer import segment_text
+
         return segment_text(text)
 
     def _sync_fts(self, node_id: str, content: str, action_verb: str) -> None:

@@ -554,7 +554,8 @@ class ResponseHandler:
         # expects_artifact=True，避免 coordinator 收到子节点 markdown 后忘
         # deliver_artifacts 又被 trust-but-verify INSUFFICIENT 兜到 LLM 复核。
         _has_produced_files = bool(delivery_receipts) or any(
-            (tr.get("tool_name") or tr.get("name") or "") in {"write_file", "auto_persist_node_final_answer"}
+            (tr.get("tool_name") or tr.get("name") or "")
+            in {"write_file", "auto_persist_node_final_answer"}
             for tr in (tool_results or [])
             if isinstance(tr, dict) and not tr.get("is_error")
         )
@@ -585,7 +586,8 @@ class ResponseHandler:
                 for tr in tool_results_list:
                     name = tr.get("tool_name") or tr.get("name") or ""
                     if name not in (
-                        "org_submit_deliverable", "deliver_artifacts",
+                        "org_submit_deliverable",
+                        "deliver_artifacts",
                     ):
                         continue
                     if tr.get("is_error"):
@@ -618,9 +620,7 @@ class ResponseHandler:
                 if expects_artifact:
                     pass_ok = submit_ok_run and attachments_count >= 1
                 else:
-                    pass_ok = submit_ok_run and (
-                        deliverable_len >= 200 or attachments_count >= 1
-                    )
+                    pass_ok = submit_ok_run and (deliverable_len >= 200 or attachments_count >= 1)
 
                 if expects_artifact and deliver_artifacts_ok and failed_receipts:
                     logger.info(
@@ -632,7 +632,9 @@ class ResponseHandler:
                         "[TaskVerify] trust-but-verify PASS: "
                         "submit_deliverable executed, deliverable_len=%d files=%d "
                         "expects_artifact=%s",
-                        deliverable_len, attachments_count, expects_artifact,
+                        deliverable_len,
+                        attachments_count,
+                        expects_artifact,
                     )
                     return True
                 if expects_artifact and deliver_artifacts_ok and delivery_receipts:
@@ -646,11 +648,14 @@ class ResponseHandler:
                         "[TaskVerify] trust-but-verify INSUFFICIENT: "
                         "deliverable_len=%d files=%d expects_artifact=%s "
                         "→ fall back to LLM verify",
-                        deliverable_len, attachments_count, expects_artifact,
+                        deliverable_len,
+                        attachments_count,
+                        expects_artifact,
                     )
         except Exception as exc:
             logger.debug(
-                "[TaskVerify] trust-but-verify gate skipped: %s", exc,
+                "[TaskVerify] trust-but-verify gate skipped: %s",
+                exc,
             )
 
         # 宣称已交付但无证据
@@ -876,9 +881,7 @@ NEXT: 建议的下一步"""
                         importance_score=0.7,
                         scope=MemoryScope.AGENT,
                     )
-                    self._memory_manager.add_memory(
-                        memory, scope=MemoryScope.AGENT
-                    )
+                    self._memory_manager.add_memory(memory, scope=MemoryScope.AGENT)
                 except Exception as e:
                     logger.warning(f"Failed to save retrospect to memory: {e}")
 
@@ -985,6 +988,7 @@ def verify_response_hallucination(
         return response_text, False
 
     import re
+
     fact_pattern = re.compile(
         r"\d{4}年\d{1,2}月\d{1,2}日"
         r"|\d{1,2}月\d{1,2}日"
@@ -1009,13 +1013,12 @@ def verify_response_hallucination(
     if not unverified:
         return response_text, False
 
-    logger.warning(
-        "[HallucinationRisk] Unverified facts in response: %s", unverified[:5]
-    )
+    logger.warning("[HallucinationRisk] Unverified facts in response: %s", unverified[:5])
     try:
         import json
         import time
         from pathlib import Path
+
         save_dir = Path("data") / "hallucination_candidates"
         save_dir.mkdir(parents=True, exist_ok=True)
         entry = {
@@ -1025,7 +1028,8 @@ def verify_response_hallucination(
             "search_reliable": search_reliable,
         }
         (save_dir / f"hc_{int(time.time())}.json").write_text(
-            json.dumps(entry, ensure_ascii=False, indent=2), encoding="utf-8",
+            json.dumps(entry, ensure_ascii=False, indent=2),
+            encoding="utf-8",
         )
     except Exception:
         pass
@@ -1036,4 +1040,3 @@ def verify_response_hallucination(
         + "。以下是我找到的相关结果（如有）。"
     )
     return safe_prefix, True
-

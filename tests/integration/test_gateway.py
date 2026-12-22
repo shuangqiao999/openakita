@@ -82,9 +82,15 @@ class TestMediaFile:
 class TestMessageTypes:
     def test_all_message_types(self):
         types = [
-            MessageType.TEXT, MessageType.IMAGE, MessageType.VOICE,
-            MessageType.FILE, MessageType.VIDEO, MessageType.LOCATION,
-            MessageType.STICKER, MessageType.MIXED, MessageType.COMMAND,
+            MessageType.TEXT,
+            MessageType.IMAGE,
+            MessageType.VOICE,
+            MessageType.FILE,
+            MessageType.VIDEO,
+            MessageType.LOCATION,
+            MessageType.STICKER,
+            MessageType.MIXED,
+            MessageType.COMMAND,
             MessageType.UNKNOWN,
         ]
         assert len(types) == 10
@@ -389,4 +395,3 @@ class TestMessageGatewayAgentTimeout:
         assert streamed_ok is True
         adapter.stream_token.assert_awaited_once()
         adapter.finalize_stream.assert_awaited_once()
-

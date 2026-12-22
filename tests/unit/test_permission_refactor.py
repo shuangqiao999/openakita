@@ -45,7 +45,9 @@ def test_permission_fail_closed_for_risky_tools(monkeypatch: pytest.MonkeyPatch)
     assert "安全策略暂时不可用" in result.reason
 
 
-def test_permission_still_allows_safe_reads_when_policy_unavailable(monkeypatch: pytest.MonkeyPatch):
+def test_permission_still_allows_safe_reads_when_policy_unavailable(
+    monkeypatch: pytest.MonkeyPatch,
+):
     def _boom():
         raise RuntimeError("policy unavailable")
 
@@ -55,7 +57,9 @@ def test_permission_still_allows_safe_reads_when_policy_unavailable(monkeypatch:
 
 
 @pytest.mark.asyncio
-async def test_execute_batch_only_runs_policy_once_in_non_agent_mode(monkeypatch: pytest.MonkeyPatch):
+async def test_execute_batch_only_runs_policy_once_in_non_agent_mode(
+    monkeypatch: pytest.MonkeyPatch,
+):
     engine = _CountingPolicyEngine()
     monkeypatch.setattr("openakita.core.policy.get_policy_engine", lambda: engine)
 

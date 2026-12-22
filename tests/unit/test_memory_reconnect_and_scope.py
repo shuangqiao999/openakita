@@ -97,7 +97,12 @@ def populated_storage(storage):
 class TestEnsureConnAutoReconnect:
     def test_reconnects_when_conn_is_none(self, storage):
         storage.save_memory(
-            {"id": "test-1", "content": "hello", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "test-1",
+                "content": "hello",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage._conn.close()
         storage._conn = None
@@ -109,7 +114,12 @@ class TestEnsureConnAutoReconnect:
 
     def test_reconnects_when_conn_is_stale(self, storage):
         storage.save_memory(
-            {"id": "test-2", "content": "world", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "test-2",
+                "content": "world",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage._conn.close()
         storage._last_probe_ts = 0
@@ -120,7 +130,12 @@ class TestEnsureConnAutoReconnect:
 
     def test_no_reconnect_when_closed_intentionally(self, storage):
         storage.save_memory(
-            {"id": "test-3", "content": "data", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "test-3",
+                "content": "data",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage.close()
 
@@ -129,7 +144,12 @@ class TestEnsureConnAutoReconnect:
 
     def test_probe_interval_skips_redundant_checks(self, storage):
         storage.save_memory(
-            {"id": "test-4", "content": "fast", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "test-4",
+                "content": "fast",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage._last_probe_ts = time.monotonic()
 
@@ -141,7 +161,12 @@ class TestEnsureConnAutoReconnect:
 class TestReconnectClosesBrokenConnection:
     def test_reconnect_replaces_broken_conn(self, storage):
         storage.save_memory(
-            {"id": "rc-1", "content": "reconnect test", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "rc-1",
+                "content": "reconnect test",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         old_conn = storage._conn
         old_conn.close()
@@ -157,7 +182,12 @@ class TestReconnectClosesBrokenConnection:
 
     def test_retry_in_load_all_reconnects(self, storage):
         storage.save_memory(
-            {"id": "rc-2", "content": "retry data", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "rc-2",
+                "content": "retry data",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage._conn.close()
         storage._last_probe_ts = time.monotonic() + 999
@@ -168,7 +198,12 @@ class TestReconnectClosesBrokenConnection:
 
     def test_retry_in_query_paged_reconnects(self, storage):
         storage.save_memory(
-            {"id": "rc-3", "content": "paged data", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "rc-3",
+                "content": "paged data",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage._conn.close()
         storage._last_probe_ts = time.monotonic() + 999
@@ -242,7 +277,12 @@ class TestThreadSafety:
         db_path = tmp_path / "concurrent.db"
         storage = MemoryStorage(db_path)
         storage.save_memory(
-            {"id": "t-1", "content": "thread test", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "t-1",
+                "content": "thread test",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         storage._conn.close()
         storage._conn = None
@@ -274,7 +314,12 @@ class TestGetSharedStorageReconnect:
         db_path = tmp_path / "shared.db"
         s1 = get_shared_storage(db_path)
         s1.save_memory(
-            {"id": "s-1", "content": "shared", "type": "FACT", "created_at": datetime.now().isoformat()}
+            {
+                "id": "s-1",
+                "content": "shared",
+                "type": "FACT",
+                "created_at": datetime.now().isoformat(),
+            }
         )
         s1.close()
 

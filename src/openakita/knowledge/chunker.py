@@ -35,7 +35,10 @@ class TextChunker:
         "\uff0c",  # ，
         "\u3001",  # 、
         "\uff1a",  # ：
-        ".", "!", "?", ";",
+        ".",
+        "!",
+        "?",
+        ";",
         " ",
         "",
     ]
@@ -87,11 +90,13 @@ class TextChunker:
             end = min(start + self.chunk_size, len(text))
             chunk_text = text[start:end]
             if chunk_text.strip():
-                chunks.append(ChunkResult(
-                    index=i,
-                    content=chunk_text,
-                    token_estimate=_estimate_tokens(chunk_text),
-                ))
+                chunks.append(
+                    ChunkResult(
+                        index=i,
+                        content=chunk_text,
+                        token_estimate=_estimate_tokens(chunk_text),
+                    )
+                )
                 i += 1
             start += step
         return chunks
@@ -106,11 +111,13 @@ class TextChunker:
         for piece in self._split_recursive(text, self._CN_SEPARATORS):
             piece = piece.strip()
             if piece:
-                chunks.append(ChunkResult(
-                    index=i,
-                    content=piece,
-                    token_estimate=_estimate_tokens(piece),
-                ))
+                chunks.append(
+                    ChunkResult(
+                        index=i,
+                        content=piece,
+                        token_estimate=_estimate_tokens(piece),
+                    )
+                )
                 i += 1
         return chunks
 
@@ -138,7 +145,7 @@ class TextChunker:
         result: list[str] = []
         pos = 0
         while pos < len(text):
-            result.append(text[pos:pos + self.max_chunk_size])
+            result.append(text[pos : pos + self.max_chunk_size])
             pos += self.max_chunk_size
         return result
 
@@ -157,22 +164,26 @@ class TextChunker:
             if not section:
                 continue
             if len(section) <= self.max_chunk_size:
-                chunks.append(ChunkResult(
-                    index=i,
-                    content=section,
-                    token_estimate=_estimate_tokens(section),
-                ))
+                chunks.append(
+                    ChunkResult(
+                        index=i,
+                        content=section,
+                        token_estimate=_estimate_tokens(section),
+                    )
+                )
                 i += 1
             else:
                 subs = self._chunk_section_with_protected_blocks(section)
                 for sub in subs:
                     sub = sub.strip()
                     if sub:
-                        chunks.append(ChunkResult(
-                            index=i,
-                            content=sub,
-                            token_estimate=_estimate_tokens(sub),
-                        ))
+                        chunks.append(
+                            ChunkResult(
+                                index=i,
+                                content=sub,
+                                token_estimate=_estimate_tokens(sub),
+                            )
+                        )
                         i += 1
         return chunks
 
@@ -315,11 +326,13 @@ class TextChunker:
             if len(c.content) + ov <= self.max_chunk_size:
                 overlap_text = prev_tail[-ov:]
                 new_content = overlap_text + "\n" + c.content
-                result.append(ChunkResult(
-                    index=i,
-                    content=new_content,
-                    token_estimate=_estimate_tokens(new_content),
-                ))
+                result.append(
+                    ChunkResult(
+                        index=i,
+                        content=new_content,
+                        token_estimate=_estimate_tokens(new_content),
+                    )
+                )
             else:
                 result.append(c)
 

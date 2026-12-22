@@ -51,8 +51,8 @@ class RetrievalEngine:
 
     # 排序权重
     W_RELEVANCE = 0.40
-    W_RECENCY = 0.10    # Reduced from 0.20 — long-term recall benefits
-    W_IMPORTANCE = 0.30 # Increased from 0.20 — prioritize high-value memories
+    W_RECENCY = 0.10  # Reduced from 0.20 — long-term recall benefits
+    W_IMPORTANCE = 0.30  # Increased from 0.20 — prioritize high-value memories
     W_ACCESS = 0.20
 
     MIN_RERANK_SCORE = 0.35
@@ -82,9 +82,7 @@ class RetrievalEngine:
         # ~950ms，直接推迟首字(TTFT)——而语义召回用的是查询向量、并不依赖这些
         # 关键词，收益极低。需要时可用 set_llm_decompose(True) 显式开启。
         self._llm_decompose_enabled = False
-        self._scope_pairs: list[tuple[str, str, str, str]] = [
-            ("user", "", "default", "default")
-        ]
+        self._scope_pairs: list[tuple[str, str, str, str]] = [("user", "", "default", "default")]
 
     def set_llm_decompose(self, enabled: bool) -> None:
         """开启/关闭检索时的 LLM 查询拆解（默认关，以保证交互低延迟）。"""
@@ -264,7 +262,6 @@ class RetrievalEngine:
     # Multi-way Recall
     # ==================================================================
 
-
     def _bump_ranked(self, ranked: list) -> None:
         # Intentionally a no-op. Previously this bumped access_count for EVERY
         # retrieved candidate on every retrieval, creating a self-reinforcing
@@ -312,7 +309,11 @@ class RetrievalEngine:
     def _search_episodes(self, query: str, limit: int = 5) -> list[RetrievalCandidate]:
         entities = self._extract_query_entities(query)
         episodes: list[Episode] = []
-        session_ids = [owner for scope, owner, _user, _workspace in self._scope_pairs if scope == "session" and owner]
+        session_ids = [
+            owner
+            for scope, owner, _user, _workspace in self._scope_pairs
+            if scope == "session" and owner
+        ]
 
         for entity in entities[:3]:
             if session_ids:
@@ -357,6 +358,7 @@ class RetrievalEngine:
         query_tokens = set()
         if query:
             from openakita.core.tokenizer import tokenize_words
+
             query_tokens = tokenize_words(query)
         candidates = []
         seen: set[str] = set()
@@ -557,6 +559,7 @@ class RetrievalEngine:
 
         if not terms:
             from openakita.core.tokenizer import tokenize_words
+
             for token in tokenize_words(raw_query):
                 if _is_valid(token):
                     terms.append(token)
@@ -783,6 +786,7 @@ class RetrievalEngine:
             keywords.append(m.group(0))
 
         from openakita.core.tokenizer import tokenize_words
+
         for token in tokenize_words(query):
             if token and token not in _STOP and len(token) >= 2:
                 keywords.append(token)
@@ -831,6 +835,7 @@ class RetrievalEngine:
         for m in re.finditer(r"[\w-]+\.(?:py|js|ts|md|json|yaml|toml)\b", query):
             entities.append(m.group(0))
         from openakita.core.tokenizer import extract_keywords
+
         entities.extend(extract_keywords(query, top_k=5))
         return entities
 
@@ -900,11 +905,7 @@ class RetrievalEngine:
         ranked = sorted(candidates, key=lambda c: c.score, reverse=True)
         # 冷启动豁免：刚写入 1 小时内的记忆（recency_score >= 0.99 ≈ 1 小时），
         # 即便综合分低于 MIN_RERANK_SCORE 也保留，避免新加事实被一刀切。
-        return [
-            c
-            for c in ranked
-            if c.score >= self.MIN_RERANK_SCORE or c.recency_score >= 0.99
-        ]
+        return [c for c in ranked if c.score >= self.MIN_RERANK_SCORE or c.recency_score >= 0.99]
 
     # ==================================================================
     # Scoring Helpers
@@ -1082,7 +1083,10 @@ class RetrievalEngine:
         episode_count = self.store.count_episodes()
         logger.info(
             "[Recall] query='%.60s' time_hint=%r days=%d episode_count=%d",
-            query, time_hint, days, episode_count,
+            query,
+            time_hint,
+            days,
+            episode_count,
         )
         if episode_count == 0:
             logger.info("[Recall] Episode table empty, falling back to turns")
@@ -1112,9 +1116,7 @@ class RetrievalEngine:
         fts_hits = 0
         if query and query.strip():
             try:
-                fts_results = self.store.search_episodes_fts(
-                    query, days_back=days, limit=10
-                )
+                fts_results = self.store.search_episodes_fts(query, days_back=days, limit=10)
                 for ep in fts_results:
                     ep_id = getattr(ep, "id", "")
                     if ep_id and ep_id not in matches:
@@ -1160,7 +1162,8 @@ class RetrievalEngine:
                 filtered[ep_id] = item  # keep if quality check fails
         logger.info(
             "[Recall] after quality filter (>=0.3): %d/%d episodes",
-            len(filtered), len(matches),
+            len(filtered),
+            len(matches),
         )
         if not filtered:
             return self._recall_fallback_from_turns(days)
@@ -1172,7 +1175,9 @@ class RetrievalEngine:
             reverse=True,
         )
         output = self._format_recall_output(sorted_eps[:15], days)
-        logger.info("[Recall] output: %d episodes, ~%d chars", min(len(sorted_eps), 15), len(output))
+        logger.info(
+            "[Recall] output: %d episodes, ~%d chars", min(len(sorted_eps), 15), len(output)
+        )
         return output
 
     def _recall_fallback_from_turns(self, days: int) -> str:
@@ -1200,9 +1205,7 @@ class RetrievalEngine:
         lines = [f"[最近 {days} 天内的对话话题，共 {len(sessions)} 个会话]"]
         for sid, sess_turns in list(sessions.items())[:10]:
             user_msgs = [
-                t.get("content_preview", "")[:80]
-                for t in sess_turns
-                if t.get("role") == "user"
+                t.get("content_preview", "")[:80] for t in sess_turns if t.get("role") == "user"
             ]
             topic = user_msgs[0] if user_msgs else "(无用户消息)"
             short_id = sid[:8]
@@ -1254,9 +1257,18 @@ class RetrievalEngine:
 
 _TIME_PATTERNS: list[tuple[str, object]] = [
     #      day/week/month patterns with flexible suffix. "半" handled specially.
-    (r"([一二两三四五六七八九十]+|\d+)\s*天(?:[前内以来]|左右|之久)?", lambda m: _parse_chinese_or_int(m.group(1))),
-    (r"([一二两三四五六七八九十]+|\d+)\s*(?:个)?(?:星期|周)(?:[前内以来]|左右|之久)?", lambda m: _parse_chinese_or_int(m.group(1)) * 7),
-    (r"([一二两三四五六七八九十]+|\d+)\s*(?:个)?月(?:[前内以来]|左右|之久)?", lambda m: _parse_chinese_or_int(m.group(1)) * 30),
+    (
+        r"([一二两三四五六七八九十]+|\d+)\s*天(?:[前内以来]|左右|之久)?",
+        lambda m: _parse_chinese_or_int(m.group(1)),
+    ),
+    (
+        r"([一二两三四五六七八九十]+|\d+)\s*(?:个)?(?:星期|周)(?:[前内以来]|左右|之久)?",
+        lambda m: _parse_chinese_or_int(m.group(1)) * 7,
+    ),
+    (
+        r"([一二两三四五六七八九十]+|\d+)\s*(?:个)?月(?:[前内以来]|左右|之久)?",
+        lambda m: _parse_chinese_or_int(m.group(1)) * 30,
+    ),
     (r"(\d+)\s*年(?:[前内以来]|左右|之久)?", lambda m: int(m.group(1)) * 365),
     # "半" as standalone quantifier — treated as fraction, handled in lambda
     (r"半\s*(?:个)?天(?:[前内以来]|左右|之久)?", 1),
@@ -1285,9 +1297,21 @@ _TIME_PATTERNS: list[tuple[str, object]] = [
 
 
 _CN_NUM_FULL: dict[str, int] = {
-    "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
-    "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10,
-    "百": 100, "千": 1000, "万": 10000,
+    "零": 0,
+    "一": 1,
+    "二": 2,
+    "两": 2,
+    "三": 3,
+    "四": 4,
+    "五": 5,
+    "六": 6,
+    "七": 7,
+    "八": 8,
+    "九": 9,
+    "十": 10,
+    "百": 100,
+    "千": 1000,
+    "万": 10000,
 }
 
 
@@ -1329,6 +1353,7 @@ def _parse_days_from_hint(time_hint: str = "", default_days: int = 7) -> int:
 
 def _days_this_year(_m=None) -> int:
     from datetime import datetime
+
     return (datetime.now() - datetime(datetime.now().year, 1, 1)).days
 
 
@@ -1341,12 +1366,11 @@ def _episode_quality(ep: object) -> float:
         except (TypeError, ValueError):
             pass
     from .extractor import _assess_episode_quality  # noqa: PLC0415
+
     return _assess_episode_quality(ep)
 
 
-def retrieve_truncated_context(
-    session_id: str, current_turn: int = 0
-) -> str | None:
+def retrieve_truncated_context(session_id: str, current_turn: int = 0) -> str | None:
     """检索与会话相关的硬截断上下文存档。
 
     自动搜索 data/truncated_contexts/ 目录下以 session_id 命名的

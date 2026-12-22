@@ -27,6 +27,7 @@ LMSTUDIO_TIMEOUT = 30
 
 # ── LMStudio API 客户端 ──
 
+
 def _http_post(url: str, payload: dict, timeout: int = LMSTUDIO_TIMEOUT) -> dict:
     import urllib.error
     import urllib.request
@@ -64,6 +65,7 @@ def lmstudio_available() -> bool:
 
 
 # ── 测试 ──_
+
 
 @pytest.mark.skipif(not lmstudio_available(), reason="LMStudio 不可用")
 class TestLMStudioConnectivity:
@@ -112,7 +114,9 @@ class TestBenchmarkEngineUnit:
 
         engine = BenchmarkEngine()
         task = BenchmarkTask(
-            id="test", description="", category="test",
+            id="test",
+            description="",
+            category="test",
             expected_outcome="输出 '4950' 结果正确",
         )
         ok, _ = engine._verify_outcome(task, "计算结果为 4950，验证通过")
@@ -168,9 +172,7 @@ class TestPatternLearnerUnit:
         data = {
             "iterations": [
                 {"tool_name": "read_file"},
-                {"tool_calls": [
-                    {"name": "grep", "tool_input": {}, "tool_call_id": "1"}
-                ]},
+                {"tool_calls": [{"name": "grep", "tool_input": {}, "tool_call_id": "1"}]},
             ]
         }
         tools = PatternLearner._extract_tool_names(data["iterations"])
@@ -182,8 +184,18 @@ class TestPatternLearnerUnit:
 
         learner = PatternLearner(MagicMock(), data_dir=tmp_path)
         patterns = [
-            ToolPattern(category="a", pattern="grep read_file edit_file check", confidence=0.9, evidence_count=10),
-            ToolPattern(category="b", pattern="grep edit_file read_file check lints", confidence=0.7, evidence_count=5),
+            ToolPattern(
+                category="a",
+                pattern="grep read_file edit_file check",
+                confidence=0.9,
+                evidence_count=10,
+            ),
+            ToolPattern(
+                category="b",
+                pattern="grep edit_file read_file check lints",
+                confidence=0.7,
+                evidence_count=5,
+            ),
         ]
         result = learner._deduplicate_patterns(patterns)
         assert len(result) == 1
@@ -205,7 +217,10 @@ class TestAutoEvolverUnit:
         mock_skill_gen = MagicMock()
         mock_analyzer = MagicMock()
         evolver = AutoEvolver(
-            MagicMock(), installer=mock_installer, skill_gen=mock_skill_gen, need_analyzer=mock_analyzer,
+            MagicMock(),
+            installer=mock_installer,
+            skill_gen=mock_skill_gen,
+            need_analyzer=mock_analyzer,
         )
         assert evolver._get_installer() is mock_installer
         assert evolver._get_analyzer() is mock_analyzer
@@ -231,8 +246,8 @@ class TestLMStudioLLMIntegration:
     def test_llm_summarize_pattern(self):
         """验证 LLM 能总结工具调用模式"""
         prompt = (
-            '工具序列: read_file → grep → edit_file → read_file\n'
-            '总结为一句话 best practice（不要加引号）: 在修改代码文件时，应该'
+            "工具序列: read_file → grep → edit_file → read_file\n"
+            "总结为一句话 best practice（不要加引号）: 在修改代码文件时，应该"
         )
         response = lmstudio_chat_simple(prompt, max_tokens=50)
         assert len(response) > 5
@@ -241,10 +256,10 @@ class TestLMStudioLLMIntegration:
     def test_llm_propose_analysis(self):
         """验证 LLM 能分析性能数据"""
         prompt = (
-            '性能: 成功率 80%, 平均 token 5000\n'
-            '失败: web_search 超时\n'
+            "性能: 成功率 80%, 平均 token 5000\n"
+            "失败: web_search 超时\n"
             '输出JSON: [{"opportunity": "描述", "priority": 8, "category": "tool"}]\n'
-            '只输出 JSON 数组，不要解释。'
+            "只输出 JSON 数组，不要解释。"
         )
         response = lmstudio_chat_simple(prompt, max_tokens=200)
         from openakita.evolution import strip_json_fences
@@ -259,7 +274,7 @@ class TestLMStudioLLMIntegration:
     def test_llm_audit_proposal(self):
         """验证 LLM 能审计提案"""
         prompt = (
-            '修改方案: 修改 identity/AGENT.md 中的工具使用指南\n'
+            "修改方案: 修改 identity/AGENT.md 中的工具使用指南\n"
             '请检查安全性。输出 JSON: {"approved": true, "reason": "安全", "risk_level": "low"}'
         )
         response = lmstudio_chat_simple(prompt, max_tokens=100)
@@ -275,8 +290,8 @@ class TestLMStudioLLMIntegration:
     def test_llm_generate_hypothesis(self):
         """验证 LLM 能生成实验假设"""
         prompt = (
-            'Agent 成功率 80%，token 消耗偏高。\n'
-            '可修改 prompt 减少 token。\n'
+            "Agent 成功率 80%，token 消耗偏高。\n"
+            "可修改 prompt 减少 token。\n"
             '输出 JSON: {"target": "identity/AGENT.md", "description": "...", '
             '"rationale": "...", "proposed_change": "...", "original_fragment": "..."}'
         )

@@ -163,9 +163,7 @@ class GoogleSheetsAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "GoogleSheetsAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("GoogleSheetsAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 class TencentDocsAdapter(BaseAPIAdapter):
@@ -277,9 +275,7 @@ class TencentDocsAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "TencentDocsAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("TencentDocsAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 # 工厂函数

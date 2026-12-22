@@ -56,12 +56,12 @@ def _safe_int(val: str, default: int) -> int:
 
 
 _VIRTUAL_PREFIXES = (
-    "26.",       # Radmin VPN
-    "25.",       # Hamachi
-    "100.64.",   # CGNAT / Tailscale
-    "172.17.",   # Docker default bridge
-    "172.18.",   # Docker user-defined
-    "172.19.",   # Docker user-defined
+    "26.",  # Radmin VPN
+    "25.",  # Hamachi
+    "100.64.",  # CGNAT / Tailscale
+    "172.17.",  # Docker default bridge
+    "172.18.",  # Docker user-defined
+    "172.19.",  # Docker user-defined
 )
 
 

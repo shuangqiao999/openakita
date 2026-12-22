@@ -67,6 +67,7 @@ def segment_text(text: str) -> str:
     保证查询词与索引词同一切分策略。
     """
     from openakita.core.tokenizer import segment_text as _seg
+
     return _seg(text)
 
 
@@ -155,9 +156,7 @@ def create_search_backend(
     """Create a search backend by type, with automatic fallback to FTS5."""
 
     if backend_type in ("api_embedding", "chromadb"):
-        logger.warning(
-            "[SearchBackend] '%s' is retired; using LanceDB backend", backend_type
-        )
+        logger.warning("[SearchBackend] '%s' is retired; using LanceDB backend", backend_type)
         backend_type = "lancedb"
 
     if backend_type == "lancedb":

@@ -123,4 +123,3 @@ class StopHook:
             f"Stop hook intercepted exit attempt #{self.intercepted_count} for task {self.task.id}"
         )
         return True
-

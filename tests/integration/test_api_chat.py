@@ -156,7 +156,9 @@ class TestChatEndpoint:
         assert "聊天服务" in data["message"]
         assert "agent pool unavailable" in data["detail"]
 
-    async def test_generate_title_thinking_only_response_falls_back(self, client, mock_agent, monkeypatch):
+    async def test_generate_title_thinking_only_response_falls_back(
+        self, client, mock_agent, monkeypatch
+    ):
         from openakita.api.routes import chat as chat_routes
 
         monkeypatch.setattr(chat_routes, "_resolve_agent", lambda agent: mock_agent)
@@ -213,4 +215,3 @@ class TestShutdownEndpoint:
         data = resp.json()
         assert data["status"] == "shutting_down"
         assert app.state.shutdown_event.is_set()
-

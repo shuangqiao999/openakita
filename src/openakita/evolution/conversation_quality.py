@@ -142,7 +142,9 @@ JSON:
             if abs(new_weight - current_weight) > 0.001:
                 logger.info(
                     "[QualityEval] 权重调整: %.2f→%.2f (匹配率=%.2f)",
-                    current_weight, new_weight, correlation,
+                    current_weight,
+                    new_weight,
+                    correlation,
                 )
             return new_weight
         except Exception:
@@ -164,7 +166,9 @@ JSON:
             if abs(new_weight - current_weight) > 0.001:
                 logger.info(
                     "[QualityEval] 趋势自调: %.2f→%.2f (质量均值=%.3f)",
-                    current_weight, new_weight, avg,
+                    current_weight,
+                    new_weight,
+                    avg,
                 )
             return new_weight
         except Exception:

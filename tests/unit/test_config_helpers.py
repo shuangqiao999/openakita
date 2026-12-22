@@ -20,12 +20,36 @@ def test_int_float_values():
 
 
 def test_string_true_values():
-    for v in ("true", "True", "TRUE", "1", "yes", "YES", "on", "ON", "enabled", "ENABLED", "enable"):
+    for v in (
+        "true",
+        "True",
+        "TRUE",
+        "1",
+        "yes",
+        "YES",
+        "on",
+        "ON",
+        "enabled",
+        "ENABLED",
+        "enable",
+    ):
         assert parse_bool(v) is True, f"parse_bool({v!r}) != True"
 
 
 def test_string_false_values():
-    for v in ("false", "False", "FALSE", "0", "no", "NO", "off", "OFF", "disabled", "DISABLED", "disable"):
+    for v in (
+        "false",
+        "False",
+        "FALSE",
+        "0",
+        "no",
+        "NO",
+        "off",
+        "OFF",
+        "disabled",
+        "DISABLED",
+        "disable",
+    ):
         assert parse_bool(v) is False, f"parse_bool({v!r}) != False"
 
 

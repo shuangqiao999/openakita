@@ -109,24 +109,37 @@ def test_lmstudio_embeddings_live():
 def test_lancedb_scope_where_isolation(tmp_path):
     backend = _make_lance_backend(tmp_path)
     meta = lambda uid: {  # noqa: E731
-        "type": "fact", "scope": "global", "scope_owner": "",
-        "user_id": uid, "workspace_id": "default",
+        "type": "fact",
+        "scope": "global",
+        "scope_owner": "",
+        "user_id": uid,
+        "workspace_id": "default",
     }
     assert backend.add("alice1", "用户喜欢深色主题界面", meta("alice"))
     assert backend.add("bob1", "用户喜欢深色主题界面", meta("bob"))
 
     # alice's search must NEVER return bob's row (pre-filtered by .where()).
     res = backend.search(
-        "深色主题", limit=10, scope="global", scope_owner="",
-        user_id="alice", workspace_id="default", hybrid=False,
+        "深色主题",
+        limit=10,
+        scope="global",
+        scope_owner="",
+        user_id="alice",
+        workspace_id="default",
+        hybrid=False,
     )
     ids = {r[0] for r in res}
     assert ids == {"alice1"}, f"vector-layer tenant isolation failed: {ids}"
 
     # bob's search returns only bob's row.
     res_b = backend.search(
-        "深色主题", limit=10, scope="global", scope_owner="",
-        user_id="bob", workspace_id="default", hybrid=False,
+        "深色主题",
+        limit=10,
+        scope="global",
+        scope_owner="",
+        user_id="bob",
+        workspace_id="default",
+        hybrid=False,
     )
     assert {r[0] for r in res_b} == {"bob1"}
 
@@ -156,16 +169,10 @@ def test_unified_store_semantic_fullflow(tmp_path):
         )
 
     # alice's memories
-    id_dark = store.save_semantic(
-        _mem("用户喜欢使用深色主题界面"), scope="global", user_id="alice"
-    )
-    store.save_semantic(
-        _mem("用户的母语是中文，偏好中文回复"), scope="global", user_id="alice"
-    )
+    id_dark = store.save_semantic(_mem("用户喜欢使用深色主题界面"), scope="global", user_id="alice")
+    store.save_semantic(_mem("用户的母语是中文，偏好中文回复"), scope="global", user_id="alice")
     # bob's memory (must never surface for alice)
-    store.save_semantic(
-        _mem("用户喜欢浅色主题和英文界面"), scope="global", user_id="bob"
-    )
+    store.save_semantic(_mem("用户喜欢浅色主题和英文界面"), scope="global", user_id="bob")
 
     scored = store.search_semantic_scored(
         "暗色模式 界面偏好",

@@ -527,13 +527,19 @@ class AgentInstancePool:
             return
         try:
             task = loop.create_task(agent.shutdown())
-            task.add_done_callback(lambda t: logger.debug(
-                "Reaper: agent %s shutdown task completed", getattr(agent, "name", "?")
-            ) if not t.exception() else logger.warning(
-                "Reaper: agent %s shutdown task failed: %s",
-                getattr(agent, "name", "?"),
-                t.exception()
-            ))
+            task.add_done_callback(
+                lambda t: (
+                    logger.debug(
+                        "Reaper: agent %s shutdown task completed", getattr(agent, "name", "?")
+                    )
+                    if not t.exception()
+                    else logger.warning(
+                        "Reaper: agent %s shutdown task failed: %s",
+                        getattr(agent, "name", "?"),
+                        t.exception(),
+                    )
+                )
+            )
         except Exception:
             pass
 
@@ -638,7 +644,8 @@ class AgentInstancePool:
             session_entries = [
                 e
                 for e in self._pool.values()
-                if e.session_id == session_id and hasattr(e.agent, "brain")
+                if e.session_id == session_id
+                and hasattr(e.agent, "brain")
                 and e.runtime_config_version >= current_version
             ]
             if session_entries:

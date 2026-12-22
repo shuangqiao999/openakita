@@ -1,6 +1,7 @@
 """
 Test recall context retrieval — Episode FTS5 + fallback to conversation_turns.
 """
+
 from __future__ import annotations
 
 import sqlite3
@@ -119,14 +120,18 @@ class TestRecallContextIntegration:
         now = datetime.now()
         # Recent episode (2 days ago)
         ep1 = build_episode_row(
-            "ep-1", "sess-1", "Recent API talk",
+            "ep-1",
+            "sess-1",
+            "Recent API talk",
             goal="API chat",
             started_at=(now - timedelta(days=2)).isoformat(),
             ended_at=(now - timedelta(days=2, hours=-1)).isoformat(),
         )
         # Old episode (10 days ago)
         ep2 = build_episode_row(
-            "ep-2", "sess-2", "Old API talk",
+            "ep-2",
+            "sess-2",
+            "Old API talk",
             goal="Old API chat",
             started_at=(now - timedelta(days=10)).isoformat(),
             ended_at=(now - timedelta(days=10, hours=-1)).isoformat(),
@@ -169,7 +174,9 @@ class TestRecallContextIntegration:
 
         now = datetime.now()
         ep = build_episode_row(
-            "ep-1", "sess-auth", "OAuth2 login flow implementation",
+            "ep-1",
+            "sess-auth",
+            "OAuth2 login flow implementation",
             goal="Implement OAuth2 login",
             outcome="success",
             started_at=(now - timedelta(days=1)).isoformat(),
@@ -178,6 +185,7 @@ class TestRecallContextIntegration:
         storage.save_episode(ep)
 
         from openakita.memory.unified_store import UnifiedStore
+
         store = UnifiedStore(db_path)
 
         engine = RetrievalEngine(store)

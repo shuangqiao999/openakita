@@ -326,11 +326,7 @@ async def update_org(request: Request, org_id: str):
         raise HTTPException(404, f"Organization not found: {org_id}")
     body = await request.json()
     rt = getattr(request.app.state, "org_runtime", None)
-    live_org = (
-        rt._active_orgs.get(org_id)
-        if rt and hasattr(rt, "_active_orgs")
-        else None
-    )
+    live_org = rt._active_orgs.get(org_id) if rt and hasattr(rt, "_active_orgs") else None
     live_node_state: dict[str, dict] = {}
     if live_org:
         for n in live_org.nodes:
@@ -668,7 +664,10 @@ def _resolve_command_root_id(org: Any, target_node_id: str | None) -> str:
 
 
 def _bridge_persist_user_message(
-    sm, org_id: str, target_node_id: str | None, content: str,
+    sm,
+    org_id: str,
+    target_node_id: str | None,
+    content: str,
 ) -> None:
     """Persist user command to session IMMEDIATELY so it survives even if execution fails."""
     if not sm:
@@ -676,7 +675,9 @@ def _bridge_persist_user_message(
     chat_id = _bridge_session_chat_id(org_id, target_node_id)
     try:
         session = sm.get_session(
-            channel="desktop", chat_id=chat_id, user_id="desktop_user",
+            channel="desktop",
+            chat_id=chat_id,
+            user_id="desktop_user",
             create_if_missing=True,
         )
         if session:
@@ -687,7 +688,10 @@ def _bridge_persist_user_message(
 
 
 def _bridge_persist_result(
-    sm, org_id: str, target_node_id: str | None, result: dict,
+    sm,
+    org_id: str,
+    target_node_id: str | None,
+    result: dict,
 ) -> None:
     """Persist command result (assistant reply or error) to session."""
     if not sm:
@@ -695,7 +699,9 @@ def _bridge_persist_result(
     chat_id = _bridge_session_chat_id(org_id, target_node_id)
     try:
         session = sm.get_session(
-            channel="desktop", chat_id=chat_id, user_id="desktop_user",
+            channel="desktop",
+            chat_id=chat_id,
+            user_id="desktop_user",
             create_if_missing=True,
         )
         if not session:
@@ -759,11 +765,16 @@ async def send_command(request: Request, org_id: str):
 
         try:
             result = await rt.send_command(
-                org_id, target_node, content,
+                org_id,
+                target_node,
+                content,
                 command_id=command_id,
             )
             _update_command_state(
-                command_id, status="done", phase="done", result=result,
+                command_id,
+                status="done",
+                phase="done",
+                result=result,
             )
             _bridge_persist_result(sm, org_id, target_node, result)
             try:
@@ -772,7 +783,8 @@ async def send_command(request: Request, org_id: str):
                     inbox = rt.get_inbox(org_id)
                     result_text = (result or {}).get("result", "")
                     inbox.push_task_complete(
-                        org_id, root_id,
+                        org_id,
+                        root_id,
                         content[:60],
                         result_text[:300] if result_text else "命令已完成",
                     )
@@ -791,7 +803,10 @@ async def send_command(request: Request, org_id: str):
                 logger.warning("[OrgCmd] broadcast org:command_done failed", exc_info=True)
         except Exception as exc:
             _update_command_state(
-                command_id, status="error", phase="error", error=str(exc),
+                command_id,
+                status="error",
+                phase="error",
+                error=str(exc),
             )
             _bridge_persist_result(sm, org_id, target_node, {"error": str(exc)})
             try:
@@ -859,24 +874,28 @@ async def get_command_status(request: Request, org_id: str, command_id: str):
         "cancel_requested_by_user": bool(cmd.get("cancel_requested_by_user")),
     }
     if live:
-        result.update({
-            "root_node_id": live.get("root_node_id") or result["root_node_id"],
-            "tracker_state": live.get("tracker_state"),
-            "root_chain_id": live.get("root_chain_id", ""),
-            "open_chains": live.get("open_chains", []),
-            "open_chain_count": live.get("open_chain_count", 0),
-            "last_progress_elapsed_s": live.get("last_progress_elapsed_s"),
-            "warned_stuck": live.get("warned_stuck", False),
-            "stopped_by_watchdog": live.get("auto_stopped", False),
-            "cancelled_by_user": live.get("user_cancelled", False),
-        })
+        result.update(
+            {
+                "root_node_id": live.get("root_node_id") or result["root_node_id"],
+                "tracker_state": live.get("tracker_state"),
+                "root_chain_id": live.get("root_chain_id", ""),
+                "open_chains": live.get("open_chains", []),
+                "open_chain_count": live.get("open_chain_count", 0),
+                "last_progress_elapsed_s": live.get("last_progress_elapsed_s"),
+                "warned_stuck": live.get("warned_stuck", False),
+                "stopped_by_watchdog": live.get("auto_stopped", False),
+                "cancelled_by_user": live.get("user_cancelled", False),
+            }
+        )
     elif isinstance(cmd.get("result"), dict):
         command_result = cmd["result"]
-        result.update({
-            "warning": command_result.get("warning"),
-            "stopped_by_watchdog": bool(command_result.get("stopped_by_watchdog")),
-            "cancelled_by_user": bool(command_result.get("cancelled_by_user")),
-        })
+        result.update(
+            {
+                "warning": command_result.get("warning"),
+                "stopped_by_watchdog": bool(command_result.get("stopped_by_watchdog")),
+                "cancelled_by_user": bool(command_result.get("cancelled_by_user")),
+            }
+        )
     return result
 
 
@@ -903,9 +922,7 @@ async def cancel_command(request: Request, org_id: str, command_id: str):
 
     rt = _get_runtime(request)
     try:
-        result = await to_engine(
-            rt.cancel_user_command(org_id, command_id)
-        )
+        result = await to_engine(rt.cancel_user_command(org_id, command_id))
     except ValueError as e:
         raise HTTPException(400, str(e))
     except Exception as e:
@@ -918,6 +935,7 @@ async def cancel_command(request: Request, org_id: str, command_id: str):
 
     try:
         from openakita.api.routes.websocket import broadcast_event
+
         await broadcast_event(
             "org:command_cancelled",
             {
@@ -1863,7 +1881,8 @@ async def get_org_stats(request: Request, org_id: str):
             "frozen": n.frozen_by is not None,
             "running_since": round(running_since_ms) if running_since_ms is not None else None,
             "recent_activity_ts": round((now_wall - (now_mono - last_act)) * 1000)
-                if last_act and last_act > 0 else None,
+            if last_act and last_act > 0
+            else None,
             "active_task_count": active_task_count,
         }
         per_node.append(entry)
@@ -1899,6 +1918,7 @@ async def get_org_stats(request: Request, org_id: str):
     # Push new anomalies to inbox with cooldown to avoid spam
     if anomalies and inbox:
         from openakita.orgs.models import InboxPriority
+
         _ANOMALY_COOLDOWN = 600  # 10 min between duplicate pushes
         pushed: dict[str, float] = getattr(rt, "_anomaly_inbox_ts", {})
         if not hasattr(rt, "_anomaly_inbox_ts"):
@@ -1928,7 +1948,9 @@ async def get_org_stats(request: Request, org_id: str):
             entries = bb.read_org(limit=5)
             for e in entries:
                 item: dict = {
-                    "content": (e.content[:_LIM_API] + "…") if len(e.content) > _LIM_API else e.content,
+                    "content": (e.content[:_LIM_API] + "…")
+                    if len(e.content) > _LIM_API
+                    else e.content,
                     "source_node": e.source_node,
                     "memory_type": e.memory_type.value
                     if hasattr(e.memory_type, "value")
@@ -1979,7 +2001,13 @@ async def get_org_stats(request: Request, org_id: str):
             ):
                 continue
             d = evt.get("data", {})
-            _pv = d.get("task") or d.get("content") or d.get("result_preview") or d.get("prompt") or ""
+            _pv = (
+                d.get("task")
+                or d.get("content")
+                or d.get("result_preview")
+                or d.get("prompt")
+                or ""
+            )
             preview = str(_pv)[:_LIM_API]
             recent_tasks.append(
                 {
@@ -2183,9 +2211,11 @@ async def dispatch_task(request: Request, org_id: str, project_id: str, task_id:
         to_engine(runtime.send_command(org_id, target_node_id, prompt, chain_id=chain_id)),
     )
     task.add_done_callback(
-        lambda t: logger.warning("组织任务派发异常: %s", t.exception())
-        if not t.cancelled() and t.exception()
-        else None
+        lambda t: (
+            logger.warning("组织任务派发异常: %s", t.exception())
+            if not t.cancelled() and t.exception()
+            else None
+        )
     )
 
     return {"ok": True, "task_id": task_id, "chain_id": chain_id, "dispatched": True}
@@ -2237,18 +2267,26 @@ async def cancel_dispatched_task(request: Request, org_id: str, project_id: str,
             logger.warning(f"[OrgAPI] cancel_node_task failed: {e}")
             cancel_result = {"ok": False, "error": str(e)}
 
-    store.update_task(project_id, task_id, {
-        "status": TaskStatus.CANCELLED,
-        "chain_id": None,
-    })
+    store.update_task(
+        project_id,
+        task_id,
+        {
+            "status": TaskStatus.CANCELLED,
+            "chain_id": None,
+        },
+    )
 
     try:
         from .websocket import broadcast_event
-        await broadcast_event("org:task_cancelled", {
-            "org_id": org_id,
-            "project_id": project_id,
-            "task_id": task_id,
-        })
+
+        await broadcast_event(
+            "org:task_cancelled",
+            {
+                "org_id": org_id,
+                "project_id": project_id,
+                "task_id": task_id,
+            },
+        )
     except Exception:
         pass
 
@@ -2516,4 +2554,3 @@ async def global_inbox_act(request: Request, msg_id: str):
         if msg:
             return msg.to_dict()
     raise HTTPException(404, "Message not found or not an approval")
-

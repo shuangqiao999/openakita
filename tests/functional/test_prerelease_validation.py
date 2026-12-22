@@ -77,6 +77,7 @@ def clean():
 
 def _http_post(url, payload, timeout=60):
     import urllib.request
+
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -84,10 +85,16 @@ def _http_post(url, payload, timeout=60):
 
 
 def llm_chat(prompt, max_tokens=512):
-    result = _http_post(f"{LMSTUDIO_BASE}/chat/completions", {
-        "model": MODEL, "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.3, "max_tokens": max_tokens, "stream": False,
-    })
+    result = _http_post(
+        f"{LMSTUDIO_BASE}/chat/completions",
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.3,
+            "max_tokens": max_tokens,
+            "stream": False,
+        },
+    )
     return result["choices"][0]["message"]["content"]
 
 
@@ -97,6 +104,7 @@ def llm_chat(prompt, max_tokens=512):
 def test_01_connectivity():
     section(1, "LMStudio 连通性")
     import urllib.request
+
     try:
         req = urllib.request.Request(f"{LMSTUDIO_BASE}/models")
         with urllib.request.urlopen(req, timeout=5) as resp:
@@ -157,14 +165,19 @@ def test_03_fts5():
         ("doc2", "深度 度学 学习 习模 模型 型训 训练"),
     ]
     for doc_id, bigram_text in old_bigram_data:
-        conn.execute("INSERT INTO docs(rowid, content) VALUES (?, ?)", (hash(doc_id) & 0x7FFFFFFF, bigram_text))
+        conn.execute(
+            "INSERT INTO docs(rowid, content) VALUES (?, ?)",
+            (hash(doc_id) & 0x7FFFFFFF, bigram_text),
+        )
 
     jieba_data = [
         ("doc3", segment_text("自然语言处理技术在搜索引擎中的应用")),
         ("doc4", segment_text("Python 数据分析和机器学习实战")),
     ]
     for doc_id, seg_text in jieba_data:
-        conn.execute("INSERT INTO docs(rowid, content) VALUES (?, ?)", (hash(doc_id) & 0x7FFFFFFF, seg_text))
+        conn.execute(
+            "INSERT INTO docs(rowid, content) VALUES (?, ?)", (hash(doc_id) & 0x7FFFFFFF, seg_text)
+        )
     conn.commit()
 
     def fts_search(query):
@@ -212,7 +225,9 @@ def test_04_memory_chain():
     for mid, content in memories:
         seg = segment_text(content)
         conn.execute("INSERT INTO memories VALUES (?,?,?)", (mid, content, seg))
-        conn.execute("INSERT INTO memories_fts(rowid, content) VALUES (?,?)", (hash(mid) & 0x7FFFFFFF, seg))
+        conn.execute(
+            "INSERT INTO memories_fts(rowid, content) VALUES (?,?)", (hash(mid) & 0x7FFFFFFF, seg)
+        )
     conn.commit()
 
     def search_fts(query):
@@ -230,6 +245,7 @@ def test_04_memory_chain():
 
     def search_like(query):
         from openakita.core.tokenizer import segment_text as seg
+
         keywords = seg(query.strip()).split()[:5]
         if not keywords:
             return []
@@ -258,8 +274,11 @@ def test_04_memory_chain():
         like_r = search_like(query)
         kw_r = search_keyword(query)
         any_hit = len(fts_r) > 0 or len(like_r) > 0 or len(kw_r) > 0
-        check(f"查询 '{query}' 至少一种方式命中", any_hit,
-              f"FTS={len(fts_r)}, LIKE={len(like_r)}, KW={len(kw_r)}")
+        check(
+            f"查询 '{query}' 至少一种方式命中",
+            any_hit,
+            f"FTS={len(fts_r)}, LIKE={len(like_r)}, KW={len(kw_r)}",
+        )
 
     bad_r = search_fts("游泳健身跑步")
     check("无关查询不命中", len(bad_r) == 0)
@@ -296,12 +315,14 @@ def test_05_simhash():
 # ====================================================================
 _total_tokens = 0
 
+
 @dataclass
 class _FakeResult:
     success: bool = True
     data: str = ""
     error: str = ""
     iterations: int = 1
+
 
 async def _task_runner(agent, desc):
     global _total_tokens
@@ -312,8 +333,10 @@ async def _task_runner(agent, desc):
     except Exception as e:
         return _FakeResult(success=False, error=str(e))
 
+
 def _token_counter(agent):
     return _total_tokens
+
 
 async def test_06_benchmark(llm_ok):
     section(6, "Benchmark 完整运行 (8 任务 LLM 推理)")
@@ -324,7 +347,9 @@ async def test_06_benchmark(llm_ok):
     from openakita.evolution.benchmark import BenchmarkEngine
 
     bd = OUT_DIR / "benchmarks"
-    engine = BenchmarkEngine(data_dir=str(bd), task_runner=_task_runner, token_counter=_token_counter)
+    engine = BenchmarkEngine(
+        data_dir=str(bd), task_runner=_task_runner, token_counter=_token_counter
+    )
 
     tasks = engine.load_tasks()
     print(f"  运行 {len(tasks)} 个任务 (模型: {MODEL})...")
@@ -333,8 +358,10 @@ async def test_06_benchmark(llm_ok):
     elapsed = time.time() - t0
     m = report.metrics
 
-    print(f"  成功率: {m.success_rate:.0%} ({sum(1 for r in report.results if r.success)}/{len(report.results)}), "
-          f"耗时: {elapsed:.0f}s, 效率分: {m.efficiency_score:.1f}")
+    print(
+        f"  成功率: {m.success_rate:.0%} ({sum(1 for r in report.results if r.success)}/{len(report.results)}), "
+        f"耗时: {elapsed:.0f}s, 效率分: {m.efficiency_score:.1f}"
+    )
     for r in report.results:
         s = "PASS" if r.success else "FAIL"
         vr = f" [{r.verification_reason}]" if r.verification_reason else ""
@@ -367,19 +394,26 @@ async def test_07_verify(llm_ok):
         ("引号中文缺失", "包含'量子计算'", "今天天气很好", False),
         ("数字匹配", "输出 4950", "结果是 4950", True),
         ("数字缺失", "输出 4950", "结果是 5050", False),
-        ("关键词回退匹配", "文件操作步骤权限管理配置方法",
-         "本文档介绍了文件操作步骤和权限管理的配置方法", True),
+        (
+            "关键词回退匹配",
+            "文件操作步骤权限管理配置方法",
+            "本文档介绍了文件操作步骤和权限管理的配置方法",
+            True,
+        ),
         ("关键词回退拒绝", "数据库优化建议", "天气预报显示明天有雨", False),
     ]
     for name, expected, output, want in static:
-        task = BenchmarkTask(id=f"v_{name}", description="t", category="t", expected_outcome=expected)
+        task = BenchmarkTask(
+            id=f"v_{name}", description="t", category="t", expected_outcome=expected
+        )
         ok, reason = engine._verify_outcome(task, output)
         check(f"静态-{name}", ok == want, reason if ok != want else "")
 
     if llm_ok:
         output = await asyncio.to_thread(llm_chat, "编写斐波那契函数计算 fib(10)", 512)
-        task = BenchmarkTask(id="v_llm", description="t", category="coding",
-                             expected_outcome="输出结果为 '55'")
+        task = BenchmarkTask(
+            id="v_llm", description="t", category="coding", expected_outcome="输出结果为 '55'"
+        )
         ok, reason = engine._verify_outcome(task, output)
         check(f"LLM 实测 fibonacci '55'", ok, reason)
 
@@ -396,18 +430,57 @@ def test_08_baseline():
 
     r1 = BenchmarkReport(timestamp="T1", metrics=BenchmarkMetrics(success_rate=0.5))
     engine.save_as_baseline(r1)
-    check("首次 baseline=0.5", abs(json.loads((bd / "baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 0.5) < 0.01)
-    check("首次 original=0.5", abs(json.loads((bd / "original_baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 0.5) < 0.01)
+    check(
+        "首次 baseline=0.5",
+        abs(json.loads((bd / "baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 0.5)
+        < 0.01,
+    )
+    check(
+        "首次 original=0.5",
+        abs(
+            json.loads((bd / "original_baseline.json").read_text("utf-8"))["metrics"][
+                "success_rate"
+            ]
+            - 0.5
+        )
+        < 0.01,
+    )
 
     r2 = BenchmarkReport(timestamp="T2", metrics=BenchmarkMetrics(success_rate=0.6))
     engine.save_as_baseline(r2)
-    check("小幅提升 baseline=0.6", abs(json.loads((bd / "baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 0.6) < 0.01)
-    check("小幅提升 original 不变=0.5 (delta=0.1<0.15)", abs(json.loads((bd / "original_baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 0.5) < 0.01)
+    check(
+        "小幅提升 baseline=0.6",
+        abs(json.loads((bd / "baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 0.6)
+        < 0.01,
+    )
+    check(
+        "小幅提升 original 不变=0.5 (delta=0.1<0.15)",
+        abs(
+            json.loads((bd / "original_baseline.json").read_text("utf-8"))["metrics"][
+                "success_rate"
+            ]
+            - 0.5
+        )
+        < 0.01,
+    )
 
     r3 = BenchmarkReport(timestamp="T3", metrics=BenchmarkMetrics(success_rate=1.0))
     engine.save_as_baseline(r3)
-    check("大幅提升 baseline=1.0", abs(json.loads((bd / "baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 1.0) < 0.01)
-    check("大幅提升 original 加固=1.0 (delta=0.5>0.15)", abs(json.loads((bd / "original_baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 1.0) < 0.01)
+    check(
+        "大幅提升 baseline=1.0",
+        abs(json.loads((bd / "baseline.json").read_text("utf-8"))["metrics"]["success_rate"] - 1.0)
+        < 0.01,
+    )
+    check(
+        "大幅提升 original 加固=1.0 (delta=0.5>0.15)",
+        abs(
+            json.loads((bd / "original_baseline.json").read_text("utf-8"))["metrics"][
+                "success_rate"
+            ]
+            - 1.0
+        )
+        < 0.01,
+    )
 
 
 # ====================================================================
@@ -416,7 +489,9 @@ def test_08_baseline():
 def test_09_regression_guard():
     section(9, "回归围栏 (相对容差 + per-experiment)")
     from openakita.evolution.experiment_loop import (
-        ExperimentLoop, _MAX_REGRESSION_TOLERANCE, _REGRESSION_GUARD_RATIO,
+        ExperimentLoop,
+        _MAX_REGRESSION_TOLERANCE,
+        _REGRESSION_GUARD_RATIO,
     )
 
     check("_REGRESSION_GUARD_RATIO = 0.80", abs(_REGRESSION_GUARD_RATIO - 0.80) < 0.001)
@@ -434,12 +509,24 @@ def test_09_regression_guard():
 
     old = {"success_rate": 0.85, "avg_tokens": 100, "avg_time": 1.0}
     anchor = {"success_rate": 1.0}
-    check("per-exp sr=0.91>anchor-0.10 通过",
-          ExperimentLoop._is_improvement(old, {"success_rate": 0.91, "avg_tokens": 90, "avg_time": 0.9},
-                                          threshold=0.0, anchor_metrics=anchor))
-    check("per-exp sr=0.86<anchor-0.10 拒绝",
-          not ExperimentLoop._is_improvement(old, {"success_rate": 0.86, "avg_tokens": 90, "avg_time": 0.9},
-                                              threshold=0.0, anchor_metrics=anchor))
+    check(
+        "per-exp sr=0.91>anchor-0.10 通过",
+        ExperimentLoop._is_improvement(
+            old,
+            {"success_rate": 0.91, "avg_tokens": 90, "avg_time": 0.9},
+            threshold=0.0,
+            anchor_metrics=anchor,
+        ),
+    )
+    check(
+        "per-exp sr=0.86<anchor-0.10 拒绝",
+        not ExperimentLoop._is_improvement(
+            old,
+            {"success_rate": 0.86, "avg_tokens": 90, "avg_time": 0.9},
+            threshold=0.0,
+            anchor_metrics=anchor,
+        ),
+    )
 
 
 # ====================================================================
@@ -455,6 +542,7 @@ def test_10_concurrency():
 
     import inspect
     from openakita.scheduler.executor import TaskExecutor
+
     src_be = inspect.getsource(TaskExecutor._system_benchmark_evolve)
     src_ro = inspect.getsource(TaskExecutor._system_research_org)
     check("benchmark_evolve 使用信号量", "_get_benchmark_sem" in src_be)
@@ -610,9 +698,11 @@ async def test_17_e2e(llm_ok):
     check("SimHash 区分 LLM 输出 vs 无关内容", h1 != h2)
 
     from openakita.evolution.benchmark import BenchmarkEngine, BenchmarkTask
+
     engine = BenchmarkEngine(data_dir=str(OUT_DIR / "e2e"))
-    task = BenchmarkTask(id="e2e", description="t", category="t",
-                         expected_outcome="'GIL'是Python的全局解释器锁")
+    task = BenchmarkTask(
+        id="e2e", description="t", category="t", expected_outcome="'GIL'是Python的全局解释器锁"
+    )
     ok, reason = engine._verify_outcome(task, output)
     check(f"LLM 输出验证 'GIL'", ok, reason)
 

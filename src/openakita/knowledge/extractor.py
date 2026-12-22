@@ -8,15 +8,70 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 ALLOWED_EXTENSIONS = {
-    ".pdf", ".docx", ".md", ".txt", ".markdown",
-    ".rst", ".org", ".tex", ".html", ".htm", ".csv", ".log",
-    ".py", ".pyi", ".pyx", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
-    ".java", ".kt", ".scala",
-    ".c", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".hh", ".hxx",
-    ".cs", ".go", ".rs", ".rb", ".php", ".swift", ".sql", ".r",
-    ".lua", ".dart", ".nim", ".zig", ".ex", ".exs",
-    ".sh", ".bash", ".zsh", ".ps1", ".psm1", ".bat", ".cmd",
-    ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".xml", ".env", ".properties", ".editorconfig",
+    ".pdf",
+    ".docx",
+    ".md",
+    ".txt",
+    ".markdown",
+    ".rst",
+    ".org",
+    ".tex",
+    ".html",
+    ".htm",
+    ".csv",
+    ".log",
+    ".py",
+    ".pyi",
+    ".pyx",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".mjs",
+    ".cjs",
+    ".java",
+    ".kt",
+    ".scala",
+    ".c",
+    ".cpp",
+    ".cc",
+    ".cxx",
+    ".h",
+    ".hpp",
+    ".hh",
+    ".hxx",
+    ".cs",
+    ".go",
+    ".rs",
+    ".rb",
+    ".php",
+    ".swift",
+    ".sql",
+    ".r",
+    ".lua",
+    ".dart",
+    ".nim",
+    ".zig",
+    ".ex",
+    ".exs",
+    ".sh",
+    ".bash",
+    ".zsh",
+    ".ps1",
+    ".psm1",
+    ".bat",
+    ".cmd",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".xml",
+    ".env",
+    ".properties",
+    ".editorconfig",
 }
 
 
@@ -84,8 +139,7 @@ def _extract_pdf(path: Path) -> str:
         return "\n\n".join(texts).strip()
     except ImportError:
         raise RuntimeError(
-            "需要安装 pypdf 或 pdfplumber 来解析 PDF 文件。"
-            "请运行: pip install pypdf"
+            "需要安装 pypdf 或 pdfplumber 来解析 PDF 文件。请运行: pip install pypdf"
         )
     except Exception as e:
         raise RuntimeError(f"PDF 解析失败: {e}")
@@ -100,10 +154,7 @@ def _extract_docx(path: Path) -> str:
         paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
         return "\n\n".join(paragraphs)
     except ImportError:
-        raise RuntimeError(
-            "需要安装 python-docx 来解析 Word 文件。"
-            "请运行: pip install python-docx"
-        )
+        raise RuntimeError("需要安装 python-docx 来解析 Word 文件。请运行: pip install python-docx")
     except Exception as e:
         raise RuntimeError(f"Word 文档解析失败: {e}")
 

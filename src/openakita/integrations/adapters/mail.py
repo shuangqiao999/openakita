@@ -140,9 +140,7 @@ class SendGridAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "SendGridAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("SendGridAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 class AliyunMailAdapter(BaseAPIAdapter):
@@ -289,9 +287,7 @@ class AliyunMailAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "AliyunMailAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("AliyunMailAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 # 工厂函数

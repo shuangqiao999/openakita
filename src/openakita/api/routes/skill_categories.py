@@ -73,9 +73,7 @@ def _safe_join(root: Path, rel: str) -> Path:
     try:
         candidate.relative_to(root.resolve())
     except ValueError as e:
-        raise HTTPException(
-            status_code=400, detail=f"非法路径（疑似路径穿越）: {rel}"
-        ) from e
+        raise HTTPException(status_code=400, detail=f"非法路径（疑似路径穿越）: {rel}") from e
     return candidate
 
 
@@ -237,9 +235,7 @@ async def patch_category(name: str, request: Request):
                 encoding="utf-8",
             )
         except OSError as e:
-            raise HTTPException(
-                status_code=500, detail=f"写 DESCRIPTION.md 失败: {e}"
-            ) from e
+            raise HTTPException(status_code=500, detail=f"写 DESCRIPTION.md 失败: {e}") from e
 
     await _propagate(request, "category_patch", rescan=True)
     return {"status": "ok", "name": final_name, "path": str(final_dir)}
@@ -264,6 +260,7 @@ async def _scan_external_ids_in_category(
 
     try:
         from openakita.config import settings
+
         base_path = Path(settings.project_root)
     except Exception:
         base_path = Path.cwd()
@@ -292,6 +289,7 @@ def _ensure_skills_cache_invalidated() -> None:
     """
     try:
         from openakita.api.routes.skills import _invalidate_skills_cache
+
         _invalidate_skills_cache()
     except Exception:
         pass
@@ -313,19 +311,26 @@ async def enable_category(name: str, request: Request):
     target_ids, system_count = await _scan_external_ids_in_category(name)
     logger.info(
         "[category/enable] category=%r  external=%d  system=%d  ids=%s",
-        name, len(target_ids), system_count, sorted(target_ids)[:5],
+        name,
+        len(target_ids),
+        system_count,
+        sorted(target_ids)[:5],
     )
     if not target_ids:
         return {
-            "status": "ok", "name": name, "added": 0,
+            "status": "ok",
+            "name": name,
+            "added": 0,
             "system_count": system_count,
         }
 
     _, declared = read_allowlist()
     if declared is None:
         from openakita.skills.loader import SkillLoader
+
         try:
             from openakita.config import settings
+
             base_path = Path(settings.project_root)
         except Exception:
             base_path = Path.cwd()
@@ -365,19 +370,26 @@ async def disable_category(name: str, request: Request):
     target_ids, system_count = await _scan_external_ids_in_category(name)
     logger.info(
         "[category/disable] category=%r  external=%d  system=%d  ids=%s",
-        name, len(target_ids), system_count, sorted(target_ids)[:5],
+        name,
+        len(target_ids),
+        system_count,
+        sorted(target_ids)[:5],
     )
     if not target_ids:
         return {
-            "status": "ok", "name": name, "removed": 0,
+            "status": "ok",
+            "name": name,
+            "removed": 0,
             "system_count": system_count,
         }
 
     _, declared = read_allowlist()
     if declared is None:
         from openakita.skills.loader import SkillLoader
+
         try:
             from openakita.config import settings
+
             base_path = Path(settings.project_root)
         except Exception:
             base_path = Path.cwd()
@@ -446,9 +458,7 @@ async def move_skill(request: Request):
     try:
         src_dir.relative_to(root)
     except ValueError as e:
-        raise HTTPException(
-            status_code=409, detail="只读源（非用户可写根下）不可移动"
-        ) from e
+        raise HTTPException(status_code=409, detail="只读源（非用户可写根下）不可移动") from e
 
     if target_category:
         target_root = _safe_join(root, target_category)
@@ -474,4 +484,3 @@ async def move_skill(request: Request):
         "moved": True,
         "target": str(dst_dir),
     }
-

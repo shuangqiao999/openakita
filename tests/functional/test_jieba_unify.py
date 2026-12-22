@@ -96,9 +96,9 @@ def test_simhash_fix():
     check("相同中文描述哈希相同", h1 == h3)
     check("中文描述哈希非空串哈希", h1 != h_empty, f"h1={h1}")
 
-    src_exec = (
-        _project_root / "src" / "openakita" / "scheduler" / "executor.py"
-    ).read_text(encoding="utf-8")
+    src_exec = (_project_root / "src" / "openakita" / "scheduler" / "executor.py").read_text(
+        encoding="utf-8"
+    )
     check("executor.py 不再使用 \\b\\w+\\b", r"\b\w+\b" not in src_exec)
 
     src_dyn = (
@@ -111,9 +111,9 @@ def test_retrieval_tokenize():
     print("\n" + "=" * 60)
     print("3-5. memory/retrieval.py 中文分词")
 
-    src = (
-        _project_root / "src" / "openakita" / "memory" / "retrieval.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "memory" / "retrieval.py").read_text(
+        encoding="utf-8"
+    )
     check("retrieval.py 使用 tokenize_words", "tokenize_words" in src)
     check("retrieval.py 使用 extract_keywords", "extract_keywords" in src)
     split_count = src.count("query.lower().split()")
@@ -128,9 +128,9 @@ def test_storage_segment():
     print("\n" + "=" * 60)
     print("6. memory/storage.py FTS5 分词")
 
-    src = (
-        _project_root / "src" / "openakita" / "memory" / "storage.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "memory" / "storage.py").read_text(
+        encoding="utf-8"
+    )
     check("storage.py 使用 segment_text", "segment_text" in src)
 
 
@@ -138,9 +138,9 @@ def test_manager_keyword_search():
     print("\n" + "=" * 60)
     print("7. memory/manager.py _keyword_search")
 
-    src = (
-        _project_root / "src" / "openakita" / "memory" / "manager.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "memory" / "manager.py").read_text(
+        encoding="utf-8"
+    )
     check("manager.py 使用 tokenize_words", "tokenize_words" in src)
 
     from openakita.core.tokenizer import tokenize_words
@@ -156,9 +156,7 @@ def test_jaccard_similarity():
 
     from openakita.evolution.pattern_learner import PatternLearner
 
-    j1 = PatternLearner._jaccard_similarity(
-        "使用搜索引擎查找信息", "调用搜索工具查找相关数据"
-    )
+    j1 = PatternLearner._jaccard_similarity("使用搜索引擎查找信息", "调用搜索工具查找相关数据")
     check("中文 Jaccard > 0", j1 > 0, f"实际: {j1:.3f}")
 
     j_old_bug = PatternLearner._jaccard_similarity("纯中文无空格", "另一段纯中文")
@@ -169,9 +167,9 @@ def test_search_scoring():
     print("\n" + "=" * 60)
     print("9. search/engines.py 搜索评分")
 
-    src = (
-        _project_root / "src" / "openakita" / "search" / "engines.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "search" / "engines.py").read_text(
+        encoding="utf-8"
+    )
     check("engines.py 使用 tokenize_words", "tokenize_words" in src)
 
 
@@ -179,9 +177,9 @@ def test_tool_handler_match():
     print("\n" + "=" * 60)
     print("10. orgs/tool_handler.py 节点匹配")
 
-    src = (
-        _project_root / "src" / "openakita" / "orgs" / "tool_handler.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "orgs" / "tool_handler.py").read_text(
+        encoding="utf-8"
+    )
     check("tool_handler.py 使用 tokenize_words", "tokenize_words" in src)
     check("不再使用 need.split()", "need.split()" not in src)
 
@@ -190,9 +188,9 @@ def test_lifecycle_cluster():
     print("\n" + "=" * 60)
     print("11. memory/lifecycle.py 聚类分词")
 
-    src = (
-        _project_root / "src" / "openakita" / "memory" / "lifecycle.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "memory" / "lifecycle.py").read_text(
+        encoding="utf-8"
+    )
     cluster_func = src[src.index("def _cluster_similar_memories") :]
     cluster_func = cluster_func[: cluster_func.index("\n    def ") + 1]
     check(
@@ -209,9 +207,7 @@ def test_agent_keywords():
     print("\n" + "=" * 60)
     print("12. core/agent.py 关键词提取")
 
-    src = (
-        _project_root / "src" / "openakita" / "core" / "agent.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "core" / "agent.py").read_text(encoding="utf-8")
     idx = src.index("def _extract_to_memory_keywords")
     func = src[idx : src.index("\n    async def", idx)]
     check("使用 extract_keywords", "extract_keywords" in func)
@@ -234,9 +230,9 @@ def test_context_manager_entities():
     print("\n" + "=" * 60)
     print("14. core/context_manager.py 实体提取")
 
-    src = (
-        _project_root / "src" / "openakita" / "core" / "context_manager.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "core" / "context_manager.py").read_text(
+        encoding="utf-8"
+    )
     check("使用 segment_text 分词", "segment_text" in src)
 
 
@@ -257,14 +253,10 @@ def test_memory_overlap():
 
     from openakita.tools.handlers.memory import MemoryHandler
 
-    ok1 = MemoryHandler._has_meaningful_overlap(
-        "用户喜欢吃苹果", "用户偏好苹果水果"
-    )
+    ok1 = MemoryHandler._has_meaningful_overlap("用户喜欢吃苹果", "用户偏好苹果水果")
     check("中文内存重叠检测", ok1)
 
-    ok2 = MemoryHandler._has_meaningful_overlap(
-        "用户喜欢Python", "完全不相关的内容"
-    )
+    ok2 = MemoryHandler._has_meaningful_overlap("用户喜欢Python", "完全不相关的内容")
     check("无关内容不重叠", not ok2)
 
 
@@ -306,16 +298,14 @@ def test_encoder_similarity():
     print("\n" + "=" * 60)
     print("20. memory/relational/encoder.py 文本相似度")
 
-    src = (
-        _project_root / "src" / "openakita" / "memory" / "relational" / "encoder.py"
-    ).read_text(encoding="utf-8")
+    src = (_project_root / "src" / "openakita" / "memory" / "relational" / "encoder.py").read_text(
+        encoding="utf-8"
+    )
     check("encoder 使用 tokenize_words", "tokenize_words" in src)
 
     from openakita.memory.relational.encoder import MemoryEncoder
 
-    sim = MemoryEncoder._text_similarity(
-        "用户喜欢Python编程", "用户热爱Python开发"
-    )
+    sim = MemoryEncoder._text_similarity("用户喜欢Python编程", "用户热爱Python开发")
     check("中文文本相似度检测", sim)
 
 
@@ -323,33 +313,33 @@ def test_unified_implementations():
     print("\n" + "=" * 60)
     print("统一验证: 分散实现已委托共享模块")
 
-    src_bench = (
-        _project_root / "src" / "openakita" / "evolution" / "benchmark.py"
-    ).read_text(encoding="utf-8")
+    src_bench = (_project_root / "src" / "openakita" / "evolution" / "benchmark.py").read_text(
+        encoding="utf-8"
+    )
     check(
         "benchmark.py 委托 core.tokenizer",
         "from openakita.core.tokenizer import" in src_bench,
     )
 
-    src_life = (
-        _project_root / "src" / "openakita" / "memory" / "lifecycle.py"
-    ).read_text(encoding="utf-8")
+    src_life = (_project_root / "src" / "openakita" / "memory" / "lifecycle.py").read_text(
+        encoding="utf-8"
+    )
     check(
         "lifecycle.py 委托 core.tokenizer",
         "from openakita.core.tokenizer import" in src_life,
     )
 
-    src_sb = (
-        _project_root / "src" / "openakita" / "memory" / "search_backends.py"
-    ).read_text(encoding="utf-8")
+    src_sb = (_project_root / "src" / "openakita" / "memory" / "search_backends.py").read_text(
+        encoding="utf-8"
+    )
     check(
         "search_backends.py 委托 core.tokenizer",
         "from openakita.core.tokenizer import" in src_sb,
     )
 
-    src_km = (
-        _project_root / "src" / "openakita" / "knowledge" / "manager.py"
-    ).read_text(encoding="utf-8")
+    src_km = (_project_root / "src" / "openakita" / "knowledge" / "manager.py").read_text(
+        encoding="utf-8"
+    )
     check(
         "knowledge/manager.py 委托 core.tokenizer",
         "from openakita.core.tokenizer import" in src_km,

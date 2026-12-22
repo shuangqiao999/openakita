@@ -1,4 +1,5 @@
 """baseline 覆盖 bug 修复验证"""
+
 from __future__ import annotations
 
 import inspect

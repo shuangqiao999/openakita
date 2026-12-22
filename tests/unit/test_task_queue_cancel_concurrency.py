@@ -18,6 +18,7 @@ def task_queue():
 # Cancel queued tasks (not yet started)
 # ═══════════════════════════════════════════════════════════════════
 
+
 class TestCancelQueuedTasks:
     @pytest.mark.asyncio
     async def test_cancel_before_execution(self, task_queue):
@@ -67,11 +68,15 @@ class TestCancelQueuedTasks:
 
         await task_queue.enqueue_task(
             factory=lambda: _factory("a", executed_a),
-            org_id="org1", node_id="n1", max_concurrent=1,
+            org_id="org1",
+            node_id="n1",
+            max_concurrent=1,
         )
         f_b = await task_queue.enqueue_task(
             factory=lambda: _factory("b", executed_b),
-            org_id="org1", node_id="n2", max_concurrent=1,
+            org_id="org1",
+            node_id="n2",
+            max_concurrent=1,
         )
 
         await asyncio.sleep(0.01)
@@ -85,11 +90,15 @@ class TestCancelQueuedTasks:
     @pytest.mark.asyncio
     async def test_cancel_already_completed_noop(self, task_queue):
         """Cancelling already-completed tasks is a no-op (no exception)."""
+
         async def _factory():
             return "done"
 
         f = await task_queue.enqueue_task(
-            factory=_factory, org_id="org1", node_id="n1", max_concurrent=1,
+            factory=_factory,
+            org_id="org1",
+            node_id="n1",
+            max_concurrent=1,
         )
         await asyncio.wait_for(f, timeout=2)
         assert await f == "done"
@@ -102,6 +111,7 @@ class TestCancelQueuedTasks:
 # ═══════════════════════════════════════════════════════════════════
 # Per-node concurrency limits
 # ═══════════════════════════════════════════════════════════════════
+
 
 class TestPerNodeConcurrency:
     @pytest.mark.asyncio
@@ -125,7 +135,9 @@ class TestPerNodeConcurrency:
         for i in range(5):
             f = await task_queue.enqueue_task(
                 factory=lambda n=i: _factory(n),
-                org_id="org1", node_id="n1", max_concurrent=2,
+                org_id="org1",
+                node_id="n1",
+                max_concurrent=2,
             )
             futures.append(f)
 
@@ -157,13 +169,17 @@ class TestPerNodeConcurrency:
         for i in range(3):
             f = await task_queue.enqueue_task(
                 factory=lambda n=i, aa=a_active, am=a_max: _factory(n, aa, am),
-                org_id="org1", node_id="n1", max_concurrent=2,
+                org_id="org1",
+                node_id="n1",
+                max_concurrent=2,
             )
             futures.append(f)
         for i in range(3):
             f = await task_queue.enqueue_task(
                 factory=lambda n=i, ba=b_active, bm=b_max: _factory(n, ba, bm),
-                org_id="org1", node_id="n2", max_concurrent=1,
+                org_id="org1",
+                node_id="n2",
+                max_concurrent=1,
             )
             futures.append(f)
 
@@ -189,7 +205,9 @@ class TestPerNodeConcurrency:
         for i in range(3):
             f = await task_queue.enqueue_task(
                 factory=lambda n=i: _factory(n),
-                org_id="org1", node_id="n1", max_concurrent=1,
+                org_id="org1",
+                node_id="n1",
+                max_concurrent=1,
             )
             futures.append(f)
 
@@ -203,6 +221,7 @@ class TestPerNodeConcurrency:
 # Org-level cancel all tasks
 # ═══════════════════════════════════════════════════════════════════
 
+
 class TestCancelOrgTasks:
     @pytest.mark.asyncio
     async def test_cancel_org_cancels_all_nodes(self, task_queue):
@@ -215,13 +234,22 @@ class TestCancelOrgTasks:
             return name
 
         await task_queue.enqueue_task(
-            factory=lambda: _factory("n1"), org_id="org1", node_id="n1", max_concurrent=1,
+            factory=lambda: _factory("n1"),
+            org_id="org1",
+            node_id="n1",
+            max_concurrent=1,
         )
         await task_queue.enqueue_task(
-            factory=lambda: _factory("n2"), org_id="org1", node_id="n2", max_concurrent=1,
+            factory=lambda: _factory("n2"),
+            org_id="org1",
+            node_id="n2",
+            max_concurrent=1,
         )
         f3 = await task_queue.enqueue_task(
-            factory=lambda: _factory("n3"), org_id="org2", node_id="n1", max_concurrent=1,
+            factory=lambda: _factory("n3"),
+            org_id="org2",
+            node_id="n1",
+            max_concurrent=1,
         )
 
         await asyncio.sleep(0.02)
@@ -240,7 +268,9 @@ class TestCancelOrgTasks:
             for node in ["n1", "n2"]:
                 f = await task_queue.enqueue_task(
                     factory=lambda n=i: asyncio.sleep(0.1) or n,
-                    org_id="org1", node_id=node, max_concurrent=1,
+                    org_id="org1",
+                    node_id=node,
+                    max_concurrent=1,
                 )
                 futures.append(f)
 
@@ -255,6 +285,7 @@ class TestCancelOrgTasks:
 # ═══════════════════════════════════════════════════════════════════
 # Cancellation error handling
 # ═══════════════════════════════════════════════════════════════════
+
 
 class TestCancellationErrorHandling:
     @pytest.mark.asyncio
@@ -273,7 +304,10 @@ class TestCancellationErrorHandling:
             return "done"
 
         await task_queue.enqueue_task(
-            factory=_factory, org_id="org1", node_id="n1", max_concurrent=1,
+            factory=_factory,
+            org_id="org1",
+            node_id="n1",
+            max_concurrent=1,
         )
 
         await asyncio.sleep(0.03)
@@ -301,12 +335,16 @@ class TestCancellationErrorHandling:
     @pytest.mark.asyncio
     async def test_enqueue_task_id_tracked(self, task_queue):
         """Task IDs are tracked in _registered and _index."""
+
         async def _factory():
             await asyncio.sleep(0.02)
             return "ok"
 
         f = await task_queue.enqueue_task(
-            factory=_factory, org_id="org1", node_id="n1", max_concurrent=1,
+            factory=_factory,
+            org_id="org1",
+            node_id="n1",
+            max_concurrent=1,
         )
         await asyncio.wait_for(f, timeout=2)
 

@@ -57,6 +57,7 @@ def clean():
 def lmstudio_available() -> bool:
     try:
         import urllib.request
+
         req = urllib.request.Request(f"{LMSTUDIO_BASE}/models")
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read())
@@ -68,13 +69,16 @@ def lmstudio_available() -> bool:
 
 def _llm_chat(prompt: str, max_tokens: int = 2048) -> str:
     import urllib.request
-    payload = json.dumps({
-        "model": MODEL,
-        "messages": [{"role": "user", "content": prompt}],
-        "temperature": 0.3,
-        "max_tokens": max_tokens,
-        "stream": False,
-    }).encode("utf-8")
+
+    payload = json.dumps(
+        {
+            "model": MODEL,
+            "messages": [{"role": "user", "content": prompt}],
+            "temperature": 0.3,
+            "max_tokens": max_tokens,
+            "stream": False,
+        }
+    ).encode("utf-8")
     req = urllib.request.Request(
         f"{LMSTUDIO_BASE}/chat/completions",
         data=payload,
@@ -137,7 +141,9 @@ async def run_full_benchmark():
 
     m = report.metrics
     print(f"  === 指标 ===")
-    print(f"  成功率:   {m.success_rate:.0%} ({sum(1 for r in report.results if r.success)}/{len(report.results)})")
+    print(
+        f"  成功率:   {m.success_rate:.0%} ({sum(1 for r in report.results if r.success)}/{len(report.results)})"
+    )
     print(f"  平均耗时: {m.avg_time:.1f}s")
     print(f"  效率分:   {m.efficiency_score:.1f}")
     print(f"  分类:")
@@ -261,8 +267,10 @@ async def check_verify_outcome_live(engine):
             output = await asyncio.to_thread(_llm_chat, prompt, 512)
             print(f"    LLM 输出: {output[:80]}...")
             task = BenchmarkTask(
-                id=f"live_{name}", description=prompt,
-                category="coding", expected_outcome=expected_outcome,
+                id=f"live_{name}",
+                description=prompt,
+                category="coding",
+                expected_outcome=expected_outcome,
             )
             ok, reason = engine._verify_outcome(task, output)
             check(f"{name} → {'PASS' if ok else 'FAIL'}", ok, reason)

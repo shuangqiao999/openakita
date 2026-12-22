@@ -41,10 +41,18 @@ class TestBookmarksDataIntegrity:
     def test_all_12_purposes_covered(self):
         purposes = {bm["purpose"] for bm in _DEFAULT_BOOKMARKS}
         expected = {
-            "daily_tech_news", "ai_research", "academic_papers",
-            "development", "technical_blog", "tech_news", "tech_analysis",
-            "geo_analysis", "public_data", "general_news",
-            "technical_qna", "official_doc",
+            "daily_tech_news",
+            "ai_research",
+            "academic_papers",
+            "development",
+            "technical_blog",
+            "tech_news",
+            "tech_analysis",
+            "geo_analysis",
+            "public_data",
+            "general_news",
+            "technical_qna",
+            "official_doc",
         }
         assert purposes == expected
 
@@ -80,7 +88,9 @@ class TestFetchBookmarkedLiveNetwork:
     """实际联网测试 — 验证 HTTP 抓取能力。"""
 
     async def test_daily_tech_news_fetches_content(self, handler):
-        result = await handler.handle("fetch_bookmarked", {"purpose": "daily_tech_news", "limit": 2})
+        result = await handler.handle(
+            "fetch_bookmarked", {"purpose": "daily_tech_news", "limit": 2}
+        )
         assert "书签抓取" in result
         assert "purpose=daily_tech_news" in result
         assert len(result) > 200

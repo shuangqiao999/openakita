@@ -60,8 +60,9 @@ def test_cleanup_expired_protects_valuable_memories(tmp_path):
     _save_mem(st, "plain", expires_at=past, access_count=0, importance_score=0.5)
     _save_mem(st, "cited", expires_at=past, access_count=5, importance_score=0.5)
     _save_mem(st, "important", expires_at=past, access_count=0, importance_score=0.9)
-    _save_mem(st, "perm", expires_at=past, access_count=0, importance_score=0.5,
-              priority="permanent")
+    _save_mem(
+        st, "perm", expires_at=past, access_count=0, importance_score=0.5, priority="permanent"
+    )
     _save_mem(st, "fresh", expires_at=None)  # not expired at all
 
     # get_expired_memory_ids must list ONLY the row cleanup will actually delete
@@ -145,10 +146,10 @@ def test_relational_tenant_isolation():
     conn = sqlite3.connect(":memory:", check_same_thread=False)
     rs = RelationalMemoryStore(conn)
 
-    a = MemoryNode(content="alpha shared topic", user_id="alice",
-                   entities=[EntityRef(name="topic")])
-    b = MemoryNode(content="alpha shared topic", user_id="bob",
-                   entities=[EntityRef(name="topic")])
+    a = MemoryNode(
+        content="alpha shared topic", user_id="alice", entities=[EntityRef(name="topic")]
+    )
+    b = MemoryNode(content="alpha shared topic", user_id="bob", entities=[EntityRef(name="topic")])
     rs.save_node(a)
     rs.save_node(b)
 
@@ -183,8 +184,17 @@ class _FakeBackend:
     def count(self):
         return 10_000  # large → skip backfill in UnifiedStore.__init__
 
-    def search(self, query, limit=10, filter_type=None, scope=None, scope_owner=None,
-               user_id=None, workspace_id=None, hybrid=False):
+    def search(
+        self,
+        query,
+        limit=10,
+        filter_type=None,
+        scope=None,
+        scope_owner=None,
+        user_id=None,
+        workspace_id=None,
+        hybrid=False,
+    ):
         return list(self._results)
 
     # Unused in this test but part of the surface:
@@ -226,8 +236,12 @@ def test_subject_predicate_sweep_is_content_aware():
 
     def _mem(mid, content):
         return types.SimpleNamespace(
-            id=mid, subject="用户", predicate="偏好",
-            content=content, importance_score=0.5, access_count=0,
+            id=mid,
+            subject="用户",
+            predicate="偏好",
+            content=content,
+            importance_score=0.5,
+            access_count=0,
         )
 
     class _Store:
@@ -245,11 +259,13 @@ def test_subject_predicate_sweep_is_content_aware():
 
     # Two distinct preferences sharing the coarse (subject, predicate) key,
     # plus one exact duplicate of the first.
-    store = _Store([
-        _mem("p1", "喜欢深色主题"),
-        _mem("p2", "喜欢中文回复"),
-        _mem("dup", "喜欢深色主题"),
-    ])
+    store = _Store(
+        [
+            _mem("p1", "喜欢深色主题"),
+            _mem("p2", "喜欢中文回复"),
+            _mem("dup", "喜欢深色主题"),
+        ]
+    )
     stub = types.SimpleNamespace(store=store)
     result = LifecycleManager._cleanup_subject_predicate_duplicates(stub)
 
@@ -266,8 +282,14 @@ def test_subject_predicate_sweep_is_content_aware():
 def test_save_memory_returns_bool(tmp_path):
     st = _mk_storage(tmp_path)
     ok = st.save_memory(
-        {"id": "x", "content": "hi", "type": "fact",
-         "scope": "global", "user_id": "default", "workspace_id": "default"}
+        {
+            "id": "x",
+            "content": "hi",
+            "type": "fact",
+            "scope": "global",
+            "user_id": "default",
+            "workspace_id": "default",
+        }
     )
     assert ok is True
     st.close()
@@ -308,9 +330,7 @@ async def test_consolidation_single_flight():
 
     lock = asyncio.Lock()
     await lock.acquire()  # simulate a consolidation already in flight
-    stub = types.SimpleNamespace(
-        _consolidation_lock=lock, _consolidate_daily_impl=fake_impl
-    )
+    stub = types.SimpleNamespace(_consolidation_lock=lock, _consolidate_daily_impl=fake_impl)
     res = await LifecycleManager.consolidate_daily(stub)
     assert res.get("skipped") is True
     assert called["impl"] == 0, "overlapping run must not execute the impl"
@@ -326,9 +346,7 @@ def test_cjk_fts_indexes_segmented_content(tmp_path):
     # Direct FTS MATCH on a jieba word succeeds only if the (fresh-install)
     # trigger indexed the segmented content_fts, not the raw unicode61 whole-run
     # token. This is the #5 fix.
-    cur = st._conn.execute(
-        "SELECT rowid FROM memories_fts WHERE memories_fts MATCH ?", ("深色",)
-    )
+    cur = st._conn.execute("SELECT rowid FROM memories_fts WHERE memories_fts MATCH ?", ("深色",))
     assert len(cur.fetchall()) >= 1, "CJK FTS did not index segmented tokens"
     st.close()
 
@@ -357,4 +375,3 @@ def test_relational_shared_storage_and_live_conn(tmp_path):
     assert rs.get_node(n.id) is not None, "relational store broke after reconnect"
     rs.close()
     st.close()
-

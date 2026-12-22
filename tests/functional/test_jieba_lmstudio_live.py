@@ -137,16 +137,36 @@ def test_2_tokenizer_baseline():
     from openakita.core.tokenizer import extract_keywords, segment_text, tokenize_words
 
     cases = [
-        ("纯中文", "深度学习在自然语言处理领域的最新应用研究",
-         {"深度", "学习", "自然", "语言", "处理", "应用", "研究"}, 5),
-        ("纯英文", "machine learning for natural language processing",
-         {"machine", "learning", "natural", "language", "processing"}, 4),
-        ("中英混合", "使用 Python 和 TensorFlow 训练中文 NLP 模型",
-         {"python", "tensorflow", "训练", "中文", "模型"}, 5),
-        ("长句", "我们公司最近在研究如何利用大语言模型提升客户服务质量和响应效率",
-         {"公司", "研究", "语言", "模型", "客户", "服务", "质量", "效率"}, 5),
-        ("带标点", '你好！请帮我搜索"机器学习"相关的文章，谢谢。',
-         {"搜索", "机器", "学习", "文章"}, 3),
+        (
+            "纯中文",
+            "深度学习在自然语言处理领域的最新应用研究",
+            {"深度", "学习", "自然", "语言", "处理", "应用", "研究"},
+            5,
+        ),
+        (
+            "纯英文",
+            "machine learning for natural language processing",
+            {"machine", "learning", "natural", "language", "processing"},
+            4,
+        ),
+        (
+            "中英混合",
+            "使用 Python 和 TensorFlow 训练中文 NLP 模型",
+            {"python", "tensorflow", "训练", "中文", "模型"},
+            5,
+        ),
+        (
+            "长句",
+            "我们公司最近在研究如何利用大语言模型提升客户服务质量和响应效率",
+            {"公司", "研究", "语言", "模型", "客户", "服务", "质量", "效率"},
+            5,
+        ),
+        (
+            "带标点",
+            '你好！请帮我搜索"机器学习"相关的文章，谢谢。',
+            {"搜索", "机器", "学习", "文章"},
+            3,
+        ),
     ]
 
     for name, text, expected_subset, min_tokens in cases:
@@ -318,16 +338,25 @@ def test_6_verify_outcome_live(llm_ok: bool):
         print("  [SKIP] LLM 不可用, 仅测试静态用例")
 
     static_cases = [
-        ("中文匹配", "文件操作步骤和权限管理配置方法",
-         "本文档详细介绍了文件操作的步骤和权限管理的配置方法", True),
-        ("中文拒绝", "应该包含数据库优化建议",
-         "今天天气很好适合出去散步", False),
-        ("中英混合匹配", "输出应包含 Python 代码示例和函数说明",
-         "以下是 Python 代码示例: def hello(): pass, 函数说明如上", True),
+        (
+            "中文匹配",
+            "文件操作步骤和权限管理配置方法",
+            "本文档详细介绍了文件操作的步骤和权限管理的配置方法",
+            True,
+        ),
+        ("中文拒绝", "应该包含数据库优化建议", "今天天气很好适合出去散步", False),
+        (
+            "中英混合匹配",
+            "输出应包含 Python 代码示例和函数说明",
+            "以下是 Python 代码示例: def hello(): pass, 函数说明如上",
+            True,
+        ),
     ]
     for name, expected, output, want in static_cases:
         task = BenchmarkTask(
-            id=f"t_{name}", description="test", category="test",
+            id=f"t_{name}",
+            description="test",
+            category="test",
             expected_outcome=expected,
         )
         ok, reason = engine._verify_outcome(task, output)
@@ -339,7 +368,9 @@ def test_6_verify_outcome_live(llm_ok: bool):
         print(f"       LLM 回答: {llm_output[:80]}...")
 
         task = BenchmarkTask(
-            id="t_llm_live", description="test", category="test",
+            id="t_llm_live",
+            description="test",
+            category="test",
             expected_outcome="列表推导式是Python中创建列表的简洁语法",
         )
         ok, reason = engine._verify_outcome(task, llm_output)
@@ -348,8 +379,11 @@ def test_6_verify_outcome_live(llm_ok: bool):
         from openakita.core.tokenizer import tokenize_words
 
         output_tokens = tokenize_words(llm_output)
-        check("LLM 输出分词 >= 5 个有意义词", len(output_tokens) >= 5,
-              f"实际: {len(output_tokens)} 词: {sorted(output_tokens)[:10]}")
+        check(
+            "LLM 输出分词 >= 5 个有意义词",
+            len(output_tokens) >= 5,
+            f"实际: {len(output_tokens)} 词: {sorted(output_tokens)[:10]}",
+        )
 
 
 # ====================================================================
@@ -389,8 +423,11 @@ def test_8_memory_overlap():
     ]
     for name, left, right, want in cases:
         ok = MemoryHandler._has_meaningful_overlap(left, right)
-        check(f"{name} -> {'重叠' if want else '无关'}", ok == want,
-              f"实际: {'重叠' if ok else '无关'}")
+        check(
+            f"{name} -> {'重叠' if want else '无关'}",
+            ok == want,
+            f"实际: {'重叠' if ok else '无关'}",
+        )
 
 
 # ====================================================================
@@ -403,12 +440,21 @@ def test_9_keyword_extraction():
     from openakita.core.tokenizer import extract_keywords
 
     cases = [
-        ("技术讨论", "我们需要讨论如何优化推荐系统的协同过滤算法以提升准确率",
-         {"推荐", "系统", "协同", "过滤", "算法", "优化", "准确"}),
-        ("项目需求", "前端使用React框架搭建管理后台并集成GraphQL接口",
-         {"react", "graphql", "前端", "框架", "管理", "后台", "集成", "接口"}),
-        ("用户偏好", "我喜欢使用暗色主题和Vim键位绑定来编写代码",
-         {"暗色", "主题", "vim", "编写", "代码"}),
+        (
+            "技术讨论",
+            "我们需要讨论如何优化推荐系统的协同过滤算法以提升准确率",
+            {"推荐", "系统", "协同", "过滤", "算法", "优化", "准确"},
+        ),
+        (
+            "项目需求",
+            "前端使用React框架搭建管理后台并集成GraphQL接口",
+            {"react", "graphql", "前端", "框架", "管理", "后台", "集成", "接口"},
+        ),
+        (
+            "用户偏好",
+            "我喜欢使用暗色主题和Vim键位绑定来编写代码",
+            {"暗色", "主题", "vim", "编写", "代码"},
+        ),
     ]
     for name, text, expected_subset in cases:
         kws = extract_keywords(text, top_k=8)
@@ -453,15 +499,17 @@ def test_10_e2e_llm_tokenize(llm_ok: bool):
 
     if has_lib_name:
         lib_in_tokens = any(
-            kw in tokens
-            for kw in ["pandas", "numpy", "matplotlib", "scipy", "seaborn", "scikit"]
+            kw in tokens for kw in ["pandas", "numpy", "matplotlib", "scipy", "seaborn", "scikit"]
         )
         check("库名出现在分词结果中", lib_in_tokens, f"tokens: {sorted(tokens)[:20]}")
 
     seg = segment_text(response)
     seg_words = seg.split()
-    check("segment_text 产出更多 token", len(seg_words) >= len(tokens) * 0.8,
-          f"segment={len(seg_words)}, tokenize={len(tokens)}")
+    check(
+        "segment_text 产出更多 token",
+        len(seg_words) >= len(tokens) * 0.8,
+        f"segment={len(seg_words)}, tokenize={len(tokens)}",
+    )
 
     from openakita.core.tokenizer import extract_keywords
 

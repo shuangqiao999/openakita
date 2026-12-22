@@ -40,13 +40,24 @@ class TestRecordFileOutputAliases:
         captured: list[dict] = []
 
         def fake_register(
-            org_id, node_id, *, chain_id, filename, file_path, workspace=None,
+            org_id,
+            node_id,
+            *,
+            chain_id,
+            filename,
+            file_path,
+            workspace=None,
         ):
-            captured.append({
-                "org_id": org_id, "node_id": node_id,
-                "chain_id": chain_id, "filename": filename,
-                "file_path": file_path, "workspace": workspace,
-            })
+            captured.append(
+                {
+                    "org_id": org_id,
+                    "node_id": node_id,
+                    "chain_id": chain_id,
+                    "filename": filename,
+                    "file_path": file_path,
+                    "workspace": workspace,
+                }
+            )
             return {
                 "filename": filename or Path(file_path).name,
                 "file_path": file_path,
@@ -57,7 +68,8 @@ class TestRecordFileOutputAliases:
         return rt, captured
 
     @pytest.mark.parametrize(
-        "alias_key", ["path", "filepath", "file_path", "filename"],
+        "alias_key",
+        ["path", "filepath", "file_path", "filename"],
     )
     def test_write_file_aliases_all_reach_register(self, tmp_path, alias_key):
         rt, captured = self._mk_runtime_capturing_register()
@@ -65,7 +77,8 @@ class TestRecordFileOutputAliases:
         target.write_text("hello", encoding="utf-8")
 
         rt._record_file_output(
-            org_id="org_x", node_id="node_y",
+            org_id="org_x",
+            node_id="node_y",
             tool_name="write_file",
             tool_input={alias_key: str(target), "content": "hello"},
             result="✅ wrote",
@@ -77,7 +90,8 @@ class TestRecordFileOutputAliases:
     def test_write_file_failure_result_is_skipped(self, tmp_path):
         rt, captured = self._mk_runtime_capturing_register()
         rt._record_file_output(
-            org_id="org_x", node_id="node_y",
+            org_id="org_x",
+            node_id="node_y",
             tool_name="write_file",
             tool_input={"path": str(tmp_path / "nope.md")},
             result="❌ something went wrong",
@@ -87,8 +101,10 @@ class TestRecordFileOutputAliases:
 
     def test_deliver_artifacts_receipts_registered(self, tmp_path):
         rt, captured = self._mk_runtime_capturing_register()
-        f1 = tmp_path / "a.md"; f1.write_text("a", encoding="utf-8")
-        f2 = tmp_path / "b.md"; f2.write_text("b", encoding="utf-8")
+        f1 = tmp_path / "a.md"
+        f1.write_text("a", encoding="utf-8")
+        f2 = tmp_path / "b.md"
+        f2.write_text("b", encoding="utf-8")
         payload = {
             "receipts": [
                 {"status": "delivered", "name": "a.md", "path": str(f1)},
@@ -98,7 +114,8 @@ class TestRecordFileOutputAliases:
             ],
         }
         rt._record_file_output(
-            org_id="org_x", node_id="node_y",
+            org_id="org_x",
+            node_id="node_y",
             tool_name="deliver_artifacts",
             tool_input={},
             result=json.dumps(payload) + "\n\n[执行日志] noise",
@@ -109,7 +126,8 @@ class TestRecordFileOutputAliases:
     def test_deliver_artifacts_malformed_json_safe(self, tmp_path):
         rt, captured = self._mk_runtime_capturing_register()
         rt._record_file_output(
-            org_id="org_x", node_id="node_y",
+            org_id="org_x",
+            node_id="node_y",
             tool_name="deliver_artifacts",
             tool_input={},
             result="not json at all",
@@ -128,10 +146,15 @@ class TestRecordFileOutputAliases:
 @pytest.mark.asyncio
 class TestSubmitDeliverableAttachments:
     async def test_declared_files_get_registered_and_forwarded(
-        self, tmp_path, persisted_org, org_dir, mock_runtime,
+        self,
+        tmp_path,
+        persisted_org,
+        org_dir,
+        mock_runtime,
     ):
         # Add parent edge so we have a "上级" to submit to
         from openakita.orgs.models import EdgeType, OrgEdge
+
         persisted_org.edges.append(
             OrgEdge(source="node_cto", target="node_dev", edge_type=EdgeType.HIERARCHY),
         )
@@ -142,13 +165,21 @@ class TestSubmitDeliverableAttachments:
         register_calls: list[dict] = []
 
         def fake_register(
-            org_id, node_id, *, chain_id, filename, file_path, workspace=None,
+            org_id,
+            node_id,
+            *,
+            chain_id,
+            filename,
+            file_path,
+            workspace=None,
         ):
-            register_calls.append({
-                "chain_id": chain_id,
-                "filename": filename,
-                "file_path": file_path,
-            })
+            register_calls.append(
+                {
+                    "chain_id": chain_id,
+                    "filename": filename,
+                    "file_path": file_path,
+                }
+            )
             return {
                 "filename": filename or Path(file_path).name,
                 "file_path": file_path,
@@ -170,7 +201,8 @@ class TestSubmitDeliverableAttachments:
                     {"filename": "plan.md", "file_path": str(f)},
                 ],
             },
-            persisted_org.id, "node_dev",
+            persisted_org.id,
+            "node_dev",
         )
         assert "已提交" in result
         # registered through canonical entry exactly once per attachment
@@ -188,7 +220,10 @@ class TestSubmitDeliverableAttachments:
         assert meta["file_attachments"][0]["file_path"] == str(f)
 
     async def test_missing_file_attachments_skipped_gracefully(
-        self, tmp_path, persisted_org, mock_runtime,
+        self,
+        tmp_path,
+        persisted_org,
+        mock_runtime,
     ):
         mock_runtime._register_file_output = MagicMock(return_value=None)
         mock_runtime._resolve_org_workspace = MagicMock(return_value=tmp_path)
@@ -204,7 +239,8 @@ class TestSubmitDeliverableAttachments:
                     {"filename": "ghost.md", "file_path": str(tmp_path / "does_not_exist.md")},
                 ],
             },
-            persisted_org.id, "node_dev",
+            persisted_org.id,
+            "node_dev",
         )
         # Missing file ⇒ register returns None ⇒ not added to metadata,
         # but submit still succeeds (deliverable text is the primary signal).
@@ -220,33 +256,59 @@ class TestSubmitDeliverableAttachments:
 @pytest.mark.asyncio
 class TestAcceptReturnsReceipts:
     async def test_accept_returns_json_with_receipts_when_child_has_files(
-        self, tmp_path, persisted_org, org_dir, mock_runtime,
+        self,
+        tmp_path,
+        persisted_org,
+        org_dir,
+        mock_runtime,
     ):
         # Seed a child ProjectTask with file_attachments linked to the chain.
         from openakita.orgs.project_store import ProjectStore
         from openakita.orgs.models import OrgProject, ProjectTask, TaskStatus
 
         store = ProjectStore(org_dir)
-        project = store.create_project(OrgProject(
-            id="proj_1", org_id=persisted_org.id,
-            name="p", description="",
-        ))
+        project = store.create_project(
+            OrgProject(
+                id="proj_1",
+                org_id=persisted_org.id,
+                name="p",
+                description="",
+            )
+        )
         # Parent carries its own chain id (the one it was delegated under);
         # the child uses the chain id we're accepting, distinct from parent.
-        parent_task = store.add_task(project.id, ProjectTask(
-            id="task_parent", project_id=project.id,
-            title="parent", description="", assignee_node_id="node_cto",
-            status=TaskStatus.IN_PROGRESS, chain_id="chain-parent",
-        ))
-        store.add_task(project.id, ProjectTask(
-            id="task_child", project_id=project.id,
-            title="child", description="",
-            assignee_node_id="node_dev", status=TaskStatus.DELIVERED,
-            chain_id="chain-ok", parent_task_id=parent_task.id,
-            file_attachments=[
-                {"filename": "plan.md", "file_path": str(tmp_path / "plan.md"), "file_size": 123},
-            ],
-        ))
+        parent_task = store.add_task(
+            project.id,
+            ProjectTask(
+                id="task_parent",
+                project_id=project.id,
+                title="parent",
+                description="",
+                assignee_node_id="node_cto",
+                status=TaskStatus.IN_PROGRESS,
+                chain_id="chain-parent",
+            ),
+        )
+        store.add_task(
+            project.id,
+            ProjectTask(
+                id="task_child",
+                project_id=project.id,
+                title="child",
+                description="",
+                assignee_node_id="node_dev",
+                status=TaskStatus.DELIVERED,
+                chain_id="chain-ok",
+                parent_task_id=parent_task.id,
+                file_attachments=[
+                    {
+                        "filename": "plan.md",
+                        "file_path": str(tmp_path / "plan.md"),
+                        "file_size": 123,
+                    },
+                ],
+            ),
+        )
 
         # Sanity-check the fixture: the child task really is on disk with
         # file_attachments before we hit the handler (guards against subtle
@@ -263,23 +325,25 @@ class TestAcceptReturnsReceipts:
                 "task_chain_id": "chain-ok",
                 "feedback": "good",
             },
-            persisted_org.id, "node_cto",
+            persisted_org.id,
+            "node_cto",
         )
         payload = json.loads(raw)
         assert payload["ok"] is True
         assert payload["accepted_from"] == "node_dev"
         assert payload["chain_id"] == "chain-ok"
         assert isinstance(payload["receipts"], list)
-        assert payload["receipts"], (
-            "expected at least one relayed receipt, got: " + raw
-        )
+        assert payload["receipts"], "expected at least one relayed receipt, got: " + raw
         r0 = payload["receipts"][0]
         assert r0["status"] == "relayed"
         assert r0["source_node"] == "node_dev"
         assert r0["filename"] == "plan.md"
 
     async def test_accept_returns_empty_receipts_when_no_child_files(
-        self, persisted_org, org_dir, mock_runtime,
+        self,
+        persisted_org,
+        org_dir,
+        mock_runtime,
     ):
         # 预置 chain-empty 的任务（无 file_attachments），使链解析通过；
         # 本测试关注点是"子任务无文件 → receipts 为空"，而非链门禁。
@@ -287,16 +351,26 @@ class TestAcceptReturnsReceipts:
         from openakita.orgs.project_store import ProjectStore
 
         store = ProjectStore(org_dir)
-        project = store.create_project(OrgProject(
-            id="proj_empty", org_id=persisted_org.id,
-            name="p", description="",
-        ))
-        store.add_task(project.id, ProjectTask(
-            id="task_empty", project_id=project.id,
-            title="child-no-files", description="",
-            assignee_node_id="node_dev", status=TaskStatus.DELIVERED,
-            chain_id="chain-empty",
-        ))
+        project = store.create_project(
+            OrgProject(
+                id="proj_empty",
+                org_id=persisted_org.id,
+                name="p",
+                description="",
+            )
+        )
+        store.add_task(
+            project.id,
+            ProjectTask(
+                id="task_empty",
+                project_id=project.id,
+                title="child-no-files",
+                description="",
+                assignee_node_id="node_dev",
+                status=TaskStatus.DELIVERED,
+                chain_id="chain-empty",
+            ),
+        )
 
         handler = OrgToolHandler(mock_runtime)
         raw = await handler.handle(
@@ -306,7 +380,8 @@ class TestAcceptReturnsReceipts:
                 "task_chain_id": "chain-empty",
                 "feedback": "good",
             },
-            persisted_org.id, "node_cto",
+            persisted_org.id,
+            "node_cto",
         )
         payload = json.loads(raw)
         assert payload["ok"] is True

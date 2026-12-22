@@ -75,7 +75,9 @@ async def _get_memory_tuning_hint() -> str:
     try:
         from openakita.config import parse_bool, settings
 
-        enabled = parse_bool(getattr(settings, "memory_retrieval_tuning_enabled", True), default=True)
+        enabled = parse_bool(
+            getattr(settings, "memory_retrieval_tuning_enabled", True), default=True
+        )
         if not enabled:
             return ""
         try:
@@ -133,7 +135,11 @@ def _get_env_targets_display() -> str:
         current = getattr(settings, key.lower(), default_val)
         if isinstance(current, bool):
             current = 1 if current else 0
-        if isinstance(default_val, (int, float)) and isinstance(lo, (int, float)) and isinstance(hi, (int, float)):
+        if (
+            isinstance(default_val, (int, float))
+            and isinstance(lo, (int, float))
+            and isinstance(hi, (int, float))
+        ):
             restart_note = " (需重启)" if restart else ""
             lines.append(f"- env:{key} = {current} (范围 {lo}-{hi}){restart_note}")
         else:
@@ -254,14 +260,21 @@ class ExperimentLoop:
             if not hypothesis:
                 break
             result = await self._run_experiment(
-                hypothesis, engine, baseline_metrics,
-                quality_weight=quality_weight, quality_delta=quality_delta,
+                hypothesis,
+                engine,
+                baseline_metrics,
+                quality_weight=quality_weight,
+                quality_delta=quality_delta,
                 anchor_metrics=anchor_metrics,
             )
             results.append(result)
             if result.action == "keep":
                 baseline_metrics = result.new_metrics
-            if result.action in ("keep", "discard") and result.quality_score is not None and self._quality_eval is not None:
+            if (
+                result.action in ("keep", "discard")
+                and result.quality_score is not None
+                and self._quality_eval is not None
+            ):
                 try:
                     self._quality_eval.save_score(result.quality_score, cycle_sid)
                 except Exception:
@@ -273,7 +286,9 @@ class ExperimentLoop:
                 new_qw = self._quality_eval.adjust_quality_weight(quality_weight)
                 self._save_quality_weight(new_qw)
                 if abs(new_qw - quality_weight) > 0.001:
-                    logger.info("[ExperimentLoop] 质量权重自适应: %.3f→%.3f", quality_weight, new_qw)
+                    logger.info(
+                        "[ExperimentLoop] 质量权重自适应: %.3f→%.3f", quality_weight, new_qw
+                    )
             except Exception:
                 pass
 
@@ -288,6 +303,7 @@ class ExperimentLoop:
                 param = r.hypothesis.target[4:]
                 try:
                     from openakita.config import EVOLVABLE_ENV_PARAMS
+
                     if EVOLVABLE_ENV_PARAMS.get(param, (None, None, None, False))[3]:
                         continue  # needs_restart, 跳过
                 except Exception:
@@ -297,6 +313,7 @@ class ExperimentLoop:
         if active_kept:
             try:
                 from openakita.config import parse_bool, settings
+
                 if parse_bool(getattr(settings, "regression_guard_enabled", True), default=True):
                     final_report = await engine.run_suite(self._agent)
                     current_sr = final_report.metrics.success_rate
@@ -306,7 +323,10 @@ class ExperimentLoop:
                     if floor is not None and current_sr < floor:
                         logger.warning(
                             "[ExperimentLoop] 全局回归检测: current=%.3f < floor=%.3f (anchor=%.3f×%.0f%%), 回滚本轮实验",
-                            current_sr, floor, anchor_sr, _REGRESSION_GUARD_RATIO * 100,
+                            current_sr,
+                            floor,
+                            anchor_sr,
+                            _REGRESSION_GUARD_RATIO * 100,
                         )
                         # 跟踪每个目标只回滚一次 (取首个 kept 实验的原始内容)
                         rolled_back: set[str] = set()
@@ -319,6 +339,7 @@ class ExperimentLoop:
                             rolled_back.add(target)
                             if target.startswith("env:") and r.original_content:
                                 from .env_tuner import EnvTuner
+
                                 param = target[4:]
                                 tuner = EnvTuner(settings.project_root / ".env")
                                 tuner.apply(param, r.original_content)
@@ -449,8 +470,11 @@ class ExperimentLoop:
                     action="error", hypothesis=hypothesis, reason="目标不在允许列表中"
                 )
             return await self._run_env_experiment(
-                hypothesis, engine, baseline_metrics,
-                quality_weight=quality_weight, quality_delta=quality_delta,
+                hypothesis,
+                engine,
+                baseline_metrics,
+                quality_weight=quality_weight,
+                quality_delta=quality_delta,
                 anchor_metrics=anchor_metrics,
             )
 
@@ -515,8 +539,11 @@ class ExperimentLoop:
                 report, baseline_metrics=baseline_metrics, new_metrics=new_metrics
             )
             if self._is_improvement(
-                baseline_metrics, new_metrics, threshold,
-                quality_delta=quality_delta, quality_weight=quality_weight,
+                baseline_metrics,
+                new_metrics,
+                threshold,
+                quality_delta=quality_delta,
+                quality_weight=quality_weight,
                 anchor_metrics=anchor_metrics,
             ):
                 logger.info("[ExperimentLoop] ✓ 保留改进: %s", hypothesis.description)
@@ -553,9 +580,14 @@ class ExperimentLoop:
                 backup_path.unlink(missing_ok=True)
 
     async def _run_env_experiment(
-        self, hypothesis: Hypothesis, engine: Any, baseline_metrics: dict[str, float],
-        quality_weight: float = 0.0, quality_delta: float = 0.0,
-        *, anchor_metrics: dict[str, float] | None = None,
+        self,
+        hypothesis: Hypothesis,
+        engine: Any,
+        baseline_metrics: dict[str, float],
+        quality_weight: float = 0.0,
+        quality_delta: float = 0.0,
+        *,
+        anchor_metrics: dict[str, float] | None = None,
     ) -> ExperimentResult:
         """处理 env:PARAM 类型的目标 — 修改 .env 文件中的参数"""
         param = hypothesis.target[4:]
@@ -578,7 +610,9 @@ class ExperimentLoop:
             raw = str(hypothesis.proposed_content).strip()
             m = _re.search(r"[-+]?\d*\.?\d+", raw)
             if not m:
-                return ExperimentResult(action="error", hypothesis=hypothesis, reason=f"无法解析数值: {raw[:40]}")
+                return ExperimentResult(
+                    action="error", hypothesis=hypothesis, reason=f"无法解析数值: {raw[:40]}"
+                )
             num_val = float(m.group())
         except ValueError:
             return ExperimentResult(action="error", hypothesis=hypothesis, reason="非数字值")
@@ -598,8 +632,10 @@ class ExperimentLoop:
         tuner.cleanup_backups()
 
         actual_env_val = tuner.read(param)
-        orig_env_val = actual_env_val if actual_env_val is not None else str(
-            getattr(settings, param.lower(), EVOLVABLE_ENV_PARAMS[param][0])
+        orig_env_val = (
+            actual_env_val
+            if actual_env_val is not None
+            else str(getattr(settings, param.lower(), EVOLVABLE_ENV_PARAMS[param][0]))
         )
         try:
             backup, ok = tuner.apply(param, value_str)
@@ -614,10 +650,9 @@ class ExperimentLoop:
             changed = settings.reload()
             logger.info("[EnvTuner] 热重载: %s (changed=%s)", param, changed)
         else:
-            logger.info(
-                "[EnvTuner] env:%s=%s 需要重启才能生效, 跳过 benchmark", param, num_val
-            )
+            logger.info("[EnvTuner] env:%s=%s 需要重启才能生效, 跳过 benchmark", param, num_val)
             from openakita import config
+
             config._restart_requested = True
             return ExperimentResult(
                 action="pending_restart",
@@ -642,8 +677,11 @@ class ExperimentLoop:
                 report, baseline_metrics=baseline_metrics, new_metrics=new_metrics
             )
             if self._is_improvement(
-                baseline_metrics, new_metrics, threshold,
-                quality_delta=quality_delta, quality_weight=quality_weight,
+                baseline_metrics,
+                new_metrics,
+                threshold,
+                quality_delta=quality_delta,
+                quality_weight=quality_weight,
                 anchor_metrics=anchor_metrics,
             ):
                 logger.info("[EnvTuner] ✓ 保留 env:%s=%s", param, num_val)
@@ -867,6 +905,7 @@ class ExperimentLoop:
     def _load_original_baseline_sr(self) -> float | None:
         try:
             from openakita.config import settings
+
             path = settings.data_dir / "evolution" / "benchmarks" / "original_baseline.json"
             if path.exists():
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -916,11 +955,13 @@ class ExperimentLoop:
                     existing = []
             for r in results:
                 if r.action in ("keep", "discard"):
-                    existing.append({
-                        "session_id": cycle_sid,
-                        "rating": "good" if r.action == "keep" else "bad",
-                        "description": r.hypothesis.description if r.hypothesis else "",
-                    })
+                    existing.append(
+                        {
+                            "session_id": cycle_sid,
+                            "rating": "good" if r.action == "keep" else "bad",
+                            "description": r.hypothesis.description if r.hypothesis else "",
+                        }
+                    )
             if len(existing) > 100:
                 existing = existing[-100:]
             fb_path.write_text(json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")

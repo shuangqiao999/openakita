@@ -17,8 +17,8 @@ logger = logging.getLogger(__name__)
 
 
 class CircuitState(Enum):
-    CLOSED = auto()     # 正常通过
-    OPEN = auto()       # 拒绝请求
+    CLOSED = auto()  # 正常通过
+    OPEN = auto()  # 拒绝请求
     HALF_OPEN = auto()  # 允许一次试探
 
 
@@ -84,9 +84,7 @@ def _is_json_safe(obj: Any) -> bool:
     if isinstance(obj, (list, tuple)):
         return all(_is_json_safe(v) for v in obj)
     if isinstance(obj, dict):
-        return all(
-            isinstance(k, str) and _is_json_safe(v) for k, v in obj.items()
-        )
+        return all(isinstance(k, str) and _is_json_safe(v) for k, v in obj.items())
     return False
 
 
@@ -142,7 +140,9 @@ async def run_with_retry(
             last_exc = e
             logger.warning(
                 "[Accel] attempt %d/%d timeout after %.1fs",
-                attempt + 1, max_retries + 1, timeout,
+                attempt + 1,
+                max_retries + 1,
+                timeout,
             )
         except Exception as e:
             last_exc = e
@@ -150,12 +150,17 @@ async def run_with_retry(
             if not should_retry:
                 logger.debug(
                     "[Accel] non-retryable error, failing immediately: %s: %s",
-                    type(e).__name__, e,
+                    type(e).__name__,
+                    e,
                 )
                 raise
             logger.warning(
                 "[Accel] attempt %d/%d failed (%s: %s), retrying in %.1fs",
-                attempt + 1, max_retries + 1, type(e).__name__, e, delay,
+                attempt + 1,
+                max_retries + 1,
+                type(e).__name__,
+                e,
+                delay,
             )
         if attempt < max_retries:
             await asyncio.sleep(delay)

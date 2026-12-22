@@ -116,8 +116,12 @@ class KnowledgeBaseHandler:
 
         lines = [f"共 {len(docs)} 个文档："]
         for d in docs:
-            status_icon = {"ready": "✅", "processing": "⏳", "failed": "❌"}.get(d.get("status", ""), "❓")
-            lines.append(f"\n{status_icon} {d['name']}（{d.get('file_type', '?')}，{d.get('total_chunks', 0)} 块）")
+            status_icon = {"ready": "✅", "processing": "⏳", "failed": "❌"}.get(
+                d.get("status", ""), "❓"
+            )
+            lines.append(
+                f"\n{status_icon} {d['name']}（{d.get('file_type', '?')}，{d.get('total_chunks', 0)} 块）"
+            )
         return "\n".join(lines)
 
     async def _handle_delete(self, params: dict) -> str:
@@ -185,7 +189,9 @@ class KnowledgeBaseHandler:
         target = docs[0]
         try:
             result = await kb.update_document_content(target["id"], content)
-            return f"✅ 已更新《{target['name']}》（{result.get('chunks', 0)} 个分块，文档 ID 不变）"
+            return (
+                f"✅ 已更新《{target['name']}》（{result.get('chunks', 0)} 个分块，文档 ID 不变）"
+            )
         except Exception as e:
             return f"❌ 更新失败: {e}"
 
@@ -261,7 +267,9 @@ class KnowledgeBaseHandler:
         doc_filter = params.get("doc_filter", "") or None
 
         try:
-            results = await kb.search(query=query.strip(), top_k=top_k, doc_filter=doc_filter, context_window=1)
+            results = await kb.search(
+                query=query.strip(), top_k=top_k, doc_filter=doc_filter, context_window=1
+            )
         except Exception as e:
             logger.error(f"[KnowledgeBaseHandler] 搜索失败: {e}")
             return f"❌ 搜索知识库时出错: {e}"

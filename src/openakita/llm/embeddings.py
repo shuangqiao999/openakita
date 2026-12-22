@@ -54,9 +54,7 @@ class BaseEmbedding(ABC):
         """返回提供商标识"""
 
     @staticmethod
-    def _parse_embedding_response(
-        data: dict, expected_count: int
-    ) -> list[list[float]]:
+    def _parse_embedding_response(data: dict, expected_count: int) -> list[list[float]]:
         """从 OpenAI 兼容 API 响应中解析嵌入向量并验证"""
         items = sorted(data.get("data", []), key=lambda d: d.get("index", 0))
         embeddings = []
@@ -90,7 +88,11 @@ class OpenAIEmbedding(BaseEmbedding):
     async def embed(self, texts: list[str]) -> list[list[float]]:
         import httpx
 
-        url = f"{self._api_base}/embeddings" if self._api_base else "https://api.openai.com/v1/embeddings"
+        url = (
+            f"{self._api_base}/embeddings"
+            if self._api_base
+            else "https://api.openai.com/v1/embeddings"
+        )
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
@@ -371,8 +373,7 @@ def get_embedding_model(config: dict | None = None) -> BaseEmbedding:
                     )
                 else:
                     raise EmbeddingModelError(
-                        f"不支持的嵌入模型提供商: {provider}"
-                        f"（api_type={api_type or '未知'}）"
+                        f"不支持的嵌入模型提供商: {provider}（api_type={api_type or '未知'}）"
                     )
 
             # Auto-discover true dimension from API response (no hardcoded defaults)
@@ -425,9 +426,7 @@ async def test_embedding_model(config: dict) -> dict:
     try:
         model = get_embedding_model(config)
         t0 = time.monotonic()
-        vec = await asyncio.wait_for(
-            model.embed_query(_TEST_PHRASE), timeout=60.0
-        )
+        vec = await asyncio.wait_for(model.embed_query(_TEST_PHRASE), timeout=60.0)
         elapsed = (time.monotonic() - t0) * 1000
         return {
             "success": True,

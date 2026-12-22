@@ -54,6 +54,7 @@ BASE_COMPACT_PROMPT = f"""\
 - 成功的方案必须详细保留，失败的尝试可简化为一句话
 """
 
+
 def get_compact_prompt(custom_instructions: str | None = None) -> str:
     """组装完整压缩提示词。"""
     prompt = NO_TOOLS_PREAMBLE + BASE_COMPACT_PROMPT

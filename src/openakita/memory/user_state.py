@@ -16,19 +16,63 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_CONFIRM_WORDS = frozenset({
-    "confirm_continue", "继续", "确认", "继续吧", "继续执行",
-    "好", "好的", "好滴", "好啊", "嗯", "嗯嗯",
-    "是", "是的", "对", "对的",
-    "行", "可以", "中", "ok", "okay", "yes", "y", "go", "gogogo",
-    "同意", "批准", "通过", "执行", "开始", "开始吧", "做",
-    "confirm", "continue",
-})
+_CONFIRM_WORDS = frozenset(
+    {
+        "confirm_continue",
+        "继续",
+        "确认",
+        "继续吧",
+        "继续执行",
+        "好",
+        "好的",
+        "好滴",
+        "好啊",
+        "嗯",
+        "嗯嗯",
+        "是",
+        "是的",
+        "对",
+        "对的",
+        "行",
+        "可以",
+        "中",
+        "ok",
+        "okay",
+        "yes",
+        "y",
+        "go",
+        "gogogo",
+        "同意",
+        "批准",
+        "通过",
+        "执行",
+        "开始",
+        "开始吧",
+        "做",
+        "confirm",
+        "continue",
+    }
+)
 
-_CANCEL_WORDS = frozenset({
-    "cancel", "取消", "停止", "停", "否", "不", "不要", "不用",
-    "no", "n", "nope", "abort", "skip", "跳过", "算了",
-})
+_CANCEL_WORDS = frozenset(
+    {
+        "cancel",
+        "取消",
+        "停止",
+        "停",
+        "否",
+        "不",
+        "不要",
+        "不用",
+        "no",
+        "n",
+        "nope",
+        "abort",
+        "skip",
+        "跳过",
+        "算了",
+    }
+)
 
 
 class UserConfirmationState:
@@ -57,8 +101,7 @@ class UserConfirmationState:
             session_id=session_id,
         )
         logger.info(
-            f"[UserState] Created pending action {action_id}: "
-            f"{tool_name} for user={user_id}"
+            f"[UserState] Created pending action {action_id}: {tool_name} for user={user_id}"
         )
         return action_id
 
@@ -86,16 +129,12 @@ class UserConfirmationState:
         action_id = latest.get("action_id", "")
 
         if normalized in _CONFIRM_WORDS:
-            logger.info(
-                f"[UserState] User confirmed pending action {action_id}"
-            )
+            logger.info(f"[UserState] User confirmed pending action {action_id}")
             self.delete(action_id)
             return {"action": latest, "cancelled": False}
 
         if normalized in _CANCEL_WORDS:
-            logger.info(
-                f"[UserState] User cancelled pending action {action_id}"
-            )
+            logger.info(f"[UserState] User cancelled pending action {action_id}")
             self.delete(action_id)
             return {"action": latest, "cancelled": True}
 

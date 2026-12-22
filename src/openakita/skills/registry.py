@@ -62,6 +62,7 @@ def _infer_origin(
     plugin_source: str | None,
 ) -> "CapabilityOrigin":
     from ..core.capabilities import CapabilityOrigin
+
     if plugin_source:
         return CapabilityOrigin.PLUGIN
     if getattr(skill.metadata, "system", False):
@@ -240,6 +241,7 @@ class SkillEntry:
             build_capability_id,
             build_namespace,
         )
+
         namespace = build_namespace(origin, plugin_id=plugin_source or "")
         permission_profile = (
             "trusted" if trust_level in ("builtin", "local", "marketplace") else "restricted"
@@ -314,6 +316,7 @@ class SkillEntry:
             CapabilityVisibility,
             build_capability_id,
         )
+
         return CapabilityDescriptor(
             id=self.capability_id
             or build_capability_id(
@@ -532,15 +535,15 @@ class SkillRegistry:
                 existing.plugin_source or "none",
                 plugin_source or "none",
             )
-            self._record_conflict(
-                action="rejected", winner=existing, loser=entry
-            )
+            self._record_conflict(action="rejected", winner=existing, loser=entry)
             return False
 
-        if existing is not None and force and not self._is_same_registration_source(existing, entry):
-            self._record_conflict(
-                action="overridden", winner=entry, loser=existing
-            )
+        if (
+            existing is not None
+            and force
+            and not self._is_same_registration_source(existing, entry)
+        ):
+            self._record_conflict(action="overridden", winner=entry, loser=existing)
 
         self._skills[entry.skill_id] = entry
         logger.info(f"Registered skill: {entry.skill_id} (name={entry.name})")
@@ -561,9 +564,7 @@ class SkillRegistry:
             and str(existing.origin or "") == str(new_entry.origin or "")
         )
 
-    def _record_conflict(
-        self, *, action: str, winner: "SkillEntry", loser: "SkillEntry"
-    ) -> None:
+    def _record_conflict(self, *, action: str, winner: "SkillEntry", loser: "SkillEntry") -> None:
         """Append a structured conflict record (capped at ``_conflicts_max``)."""
 
         def _origin(entry: SkillEntry) -> str:

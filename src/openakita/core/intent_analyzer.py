@@ -312,23 +312,57 @@ _FAST_CHAT_MAX_LEN = 12
 
 # 用户消息中出现的回忆/追溯关键词。命中时自动将 memory_scope 设为 FULL，
 # 确保系统提示词中的 Memory 层加载完整的历史记忆和关系图。
-_RECALL_MARKERS: frozenset[str] = frozenset({
-    # 完整话题回顾短语 — 仅包含确定表示"回顾过去对话"的组合短语
-    "聊了什么", "聊了", "聊过什么", "聊过哪些", "聊到哪儿",
-    "讨论了什么", "讨论了", "讨论的", "讨论过什么", "谈了什么", "谈过什么", "说了什么",
-    "这几天聊", "最近几天聊", "最近聊",
-    "回顾一下", "总结一下", "梳理一下",
-    "之前的对话", "之前的讨论", "之前是怎么", "之前怎么",
-    "上次的结论", "上回选", "前面说过", "前面聊",
-    "之前说", "之前聊", "之前讨论", "之前答应",
-    "几天前", "三天前", "两天前", "一天前",
-    "我说过", "你提过",
-    # 英文
-    "recall", "remember",
-    "last time",     "past conversation", "what did i say",
-    "summarize our conversation", "what did we discuss",
-    "what did we talk about", "what did you tell me",
-})
+_RECALL_MARKERS: frozenset[str] = frozenset(
+    {
+        # 完整话题回顾短语 — 仅包含确定表示"回顾过去对话"的组合短语
+        "聊了什么",
+        "聊了",
+        "聊过什么",
+        "聊过哪些",
+        "聊到哪儿",
+        "讨论了什么",
+        "讨论了",
+        "讨论的",
+        "讨论过什么",
+        "谈了什么",
+        "谈过什么",
+        "说了什么",
+        "这几天聊",
+        "最近几天聊",
+        "最近聊",
+        "回顾一下",
+        "总结一下",
+        "梳理一下",
+        "之前的对话",
+        "之前的讨论",
+        "之前是怎么",
+        "之前怎么",
+        "上次的结论",
+        "上回选",
+        "前面说过",
+        "前面聊",
+        "之前说",
+        "之前聊",
+        "之前讨论",
+        "之前答应",
+        "几天前",
+        "三天前",
+        "两天前",
+        "一天前",
+        "我说过",
+        "你提过",
+        # 英文
+        "recall",
+        "remember",
+        "last time",
+        "past conversation",
+        "what did i say",
+        "summarize our conversation",
+        "what did we discuss",
+        "what did we talk about",
+        "what did you tell me",
+    }
+)
 
 _RECALL_TIME_EXTRACT_RE = re.compile(
     r"((?:最近)?\s*[一二两三四五六七八九十零几半\d]+\s*(?:个)?(?:星)?[天周期月年])"
@@ -357,6 +391,7 @@ def _has_recall_markers(message: str) -> bool:
         return False
     lower = message.lower()
     return any(m in lower for m in _RECALL_MARKERS)
+
 
 # Rule-based patterns for QUERY intent (no tools needed).
 # IMPORTANT: Chinese text has no whitespace, so \S+ greedily matches
@@ -502,9 +537,15 @@ def _infer_tool_action_hints(message: str) -> tuple[list[str], bool]:
         add_hint("Browser")
     if _DESKTOP_SCREENSHOT_RE.search(message):
         add_hint("Desktop")
-    if re.search(r"(?:GitHub|issue|网页|搜索|下载|仓库|新闻|最新|趋势|动态|论文|研究|开源|技术博客|AI|大模型|深度学习|机器学习|科技|文档|Stack.?Overflow|官方文档|API文档)", message, flags=re.IGNORECASE):
+    if re.search(
+        r"(?:GitHub|issue|网页|搜索|下载|仓库|新闻|最新|趋势|动态|论文|研究|开源|技术博客|AI|大模型|深度学习|机器学习|科技|文档|Stack.?Overflow|官方文档|API文档)",
+        message,
+        flags=re.IGNORECASE,
+    ):
         add_hint("Web Search")
-    if re.search(r"(?:日志|报错|警告|错误|文件|目录|项目|代码|skill|技能|配置|数据库|命令|脚本)", message):
+    if re.search(
+        r"(?:日志|报错|警告|错误|文件|目录|项目|代码|skill|技能|配置|数据库|命令|脚本)", message
+    ):
         add_hint("File System")
         needs_project_context = True
 
@@ -643,13 +684,43 @@ def _try_fast_chat_shortcut(message: str, has_history: bool = False) -> IntentRe
 
 
 # P0-3: Fast task keyword shortcut — explicit task imperatives skip LLM intent analysis.
-_TASK_KEYWORDS = frozenset({
-    "帮我", "写一个", "写个", "创建一个", "生成", "翻译", "解释",
-    "修改", "修复", "优化", "重构", "分析", "总结", "查一下",
-    "搜索", "找一下", "运行", "执行", "安装", "配置", "部署",
-    "比较", "转换", "提取", "计算", "统计", "整理",
-    "画一张", "画个", "做一个", "做个", "写一段", "写篇",
-})
+_TASK_KEYWORDS = frozenset(
+    {
+        "帮我",
+        "写一个",
+        "写个",
+        "创建一个",
+        "生成",
+        "翻译",
+        "解释",
+        "修改",
+        "修复",
+        "优化",
+        "重构",
+        "分析",
+        "总结",
+        "查一下",
+        "搜索",
+        "找一下",
+        "运行",
+        "执行",
+        "安装",
+        "配置",
+        "部署",
+        "比较",
+        "转换",
+        "提取",
+        "计算",
+        "统计",
+        "整理",
+        "画一张",
+        "画个",
+        "做一个",
+        "做个",
+        "写一段",
+        "写篇",
+    }
+)
 
 
 def _try_fast_task_shortcut(message: str) -> IntentResult | None:
@@ -693,10 +764,7 @@ class IntentAnalyzer:
         import time as _time
 
         now = _time.monotonic()
-        stale = [
-            k for k, v in self._intent_cache.items()
-            if now - v[0] > self._intent_cache_ttl
-        ]
+        stale = [k for k, v in self._intent_cache.items() if now - v[0] > self._intent_cache_ttl]
         for k in stale:
             del self._intent_cache[k]
         if len(self._intent_cache) > self._INTENT_CACHE_MAX:
@@ -779,9 +847,7 @@ def _apply_recall_markers(result: IntentResult, message: str) -> None:
     result.is_recall_intent = True
     if not result.recall_time_hint:
         result.recall_time_hint = _extract_recall_time_hint(message)
-    if result.memory_scope in (
-        MemoryScope.PINNED_ONLY, MemoryScope.RELEVANT
-    ):
+    if result.memory_scope in (MemoryScope.PINNED_ONLY, MemoryScope.RELEVANT):
         result.memory_scope = MemoryScope.FULL
     logger.info(
         f"[IntentAnalyzer] Recall markers detected, "
@@ -792,7 +858,7 @@ def _apply_recall_markers(result: IntentResult, message: str) -> None:
 
 def _normalize_for_cache(message: str) -> str:
     """Normalize message for intent cache key: remove punctuation/whitespace, lowercase, truncate."""
-    return re.sub(r'[^\w]', '', message.lower())[:80]
+    return re.sub(r"[^\w]", "", message.lower())[:80]
 
 
 def _make_default(message: str) -> IntentResult:
@@ -928,14 +994,20 @@ def _parse_intent_output(raw_output: str, message: str) -> IntentResult:
     prompt_depth = _parse_enum(
         extracted.get("prompt_depth", ""),
         PromptDepth,
-        PromptDepth.MINIMAL if intent in (IntentType.CHAT, IntentType.QUERY) else PromptDepth.STANDARD,
+        PromptDepth.MINIMAL
+        if intent in (IntentType.CHAT, IntentType.QUERY)
+        else PromptDepth.STANDARD,
     )
     memory_scope = _parse_enum(
         extracted.get("memory_scope", ""),
         MemoryScope,
-        MemoryScope.PINNED_ONLY if intent in (IntentType.CHAT, IntentType.QUERY) else MemoryScope.RELEVANT,
+        MemoryScope.PINNED_ONLY
+        if intent in (IntentType.CHAT, IntentType.QUERY)
+        else MemoryScope.RELEVANT,
     )
-    catalog_scope = [item.lower().strip() for item in _parse_list(extracted.get("catalog_scope", ""))]
+    catalog_scope = [
+        item.lower().strip() for item in _parse_list(extracted.get("catalog_scope", ""))
+    ]
     requires_tools = _parse_bool(
         extracted.get("requires_tools", ""),
         default=intent == IntentType.TASK and bool(tool_hints or capability_scope),
@@ -1039,7 +1111,9 @@ def _parse_intent_output(raw_output: str, message: str) -> IntentResult:
                 f"suggesting Plan mode"
             )
 
-    if result.intent in (IntentType.CHAT, IntentType.QUERY) and _looks_like_tool_action_request(message):
+    if result.intent in (IntentType.CHAT, IntentType.QUERY) and _looks_like_tool_action_request(
+        message
+    ):
         logger.info(
             "[IntentAnalyzer] Coerced %s to task because message requires external action: %r",
             result.intent.value,

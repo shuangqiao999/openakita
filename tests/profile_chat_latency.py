@@ -223,7 +223,7 @@ def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="oa_profile_"))
     store, engine, emb, brain = build_stack(tmp, chat_model, embed_model)
 
-    short_q = "深色主题"            # ≤20 字符 → 规则拆解，无 LLM
+    short_q = "深色主题"  # ≤20 字符 → 规则拆解，无 LLM
     long_q = "我之前说过我对界面主题和回复语言有什么偏好来着？"  # >20 → LLM 拆解
     recent = [{"role": "user", "content": long_q}]
 
@@ -301,28 +301,36 @@ def main() -> int:
     fast_rules = statistics.median(ret_long_rules)
     slow_llm = statistics.median(ret_long_llm)
     decompose_cost = max(0.0, slow_llm - fast_rules)
-    pre_llm_before = slow_llm                      # 修复前：注入记忆前要等 LLM 拆解
-    pre_llm_after = fast_rules                      # 修复后：默认规则拆解，几乎即时
+    pre_llm_before = slow_llm  # 修复前：注入记忆前要等 LLM 拆解
+    pre_llm_after = fast_rules  # 修复后：默认规则拆解，几乎即时
     ttft = statistics.median(ttft_l)
     gen_rate = statistics.median(rate_l)
-    time_before = pre_llm_before + ttft             # 修复前"首字前"总延迟
-    time_after = pre_llm_after + ttft               # 修复后"首字前"总延迟
+    time_before = pre_llm_before + ttft  # 修复前"首字前"总延迟
+    time_after = pre_llm_after + ttft  # 修复后"首字前"总延迟
 
     print("\n关键结论:")
-    print(f"  · 额外 LLM 查询拆解(think_lightweight)代价  ≈ {decompose_cost*1000:.0f} ms  "
-          f"(占修复前长查询检索的 {decompose_cost/max(slow_llm,1e-6)*100:.0f}%)  [brain LLM 调用 {brain.calls} 次]")
-    print(f"  · 记忆检索总开销 修复前(llm拆解)            ≈ {slow_llm*1000:.0f} ms"
-          f"    修复后(规则,默认)           ≈ {fast_rules*1000:.0f} ms")
-    print(f"  · 主对话首字延迟 TTFT                         ≈ {ttft*1000:.0f} ms")
+    print(
+        f"  · 额外 LLM 查询拆解(think_lightweight)代价  ≈ {decompose_cost * 1000:.0f} ms  "
+        f"(占修复前长查询检索的 {decompose_cost / max(slow_llm, 1e-6) * 100:.0f}%)  [brain LLM 调用 {brain.calls} 次]"
+    )
+    print(
+        f"  · 记忆检索总开销 修复前(llm拆解)            ≈ {slow_llm * 1000:.0f} ms"
+        f"    修复后(规则,默认)           ≈ {fast_rules * 1000:.0f} ms"
+    )
+    print(f"  · 主对话首字延迟 TTFT                         ≈ {ttft * 1000:.0f} ms")
     print(f"  · 生成速率                                    ≈ {gen_rate:.0f} chunk/s")
     print("  ⇒ 用户'看到第一个字'前的总延迟")
-    print(f"         修复前 ≈ {time_before*1000:.0f} ms")
-    print(f"         修复后 ≈ {time_after*1000:.0f} ms  (节省 {decompose_cost*1000:.0f} ms)")
+    print(f"         修复前 ≈ {time_before * 1000:.0f} ms")
+    print(f"         修复后 ≈ {time_after * 1000:.0f} ms  (节省 {decompose_cost * 1000:.0f} ms)")
     if decompose_cost > 0.5:
-        print(f"\n  修复效果: 首字延迟从 ~{time_before*1000:.0f}ms 降到 ~{time_after*1000:.0f}ms"
-              f" (减少 {decompose_cost/time_before*100:.0f}%)")
-        print("  默认不再在注入记忆之前多跑一次串行的 LLM 拆解往返。"
-              " 需要时可调用 engine.set_llm_decompose(True) 开启。")
+        print(
+            f"\n  修复效果: 首字延迟从 ~{time_before * 1000:.0f}ms 降到 ~{time_after * 1000:.0f}ms"
+            f" (减少 {decompose_cost / time_before * 100:.0f}%)"
+        )
+        print(
+            "  默认不再在注入记忆之前多跑一次串行的 LLM 拆解往返。"
+            " 需要时可调用 engine.set_llm_decompose(True) 开启。"
+        )
     store.close()
     return 0
 

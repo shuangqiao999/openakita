@@ -154,7 +154,7 @@ def test_p2_verify_outcome_stability():
     ]
     for i, output in enumerate(outputs):
         ok, reason = engine._verify_outcome(bug_fix_task, output)
-        check(f"bug-fix 输出{i+1} 通过验证", ok, reason)
+        check(f"bug-fix 输出{i + 1} 通过验证", ok, reason)
 
     bad_output = "天气真不错，适合出去散步"
     ok_bad, _ = engine._verify_outcome(bug_fix_task, bad_output)
@@ -183,7 +183,7 @@ def test_n2_fibonacci_verify():
     ]
     for i, output in enumerate(outputs):
         ok, reason = engine._verify_outcome(fib_task, output)
-        check(f"fibonacci 输出{i+1} 通过", ok, reason)
+        check(f"fibonacci 输出{i + 1} 通过", ok, reason)
 
     no55 = "函数实现完成，运行结果正确。"
     ok_no55, reason_no55 = engine._verify_outcome(fib_task, no55)

@@ -120,10 +120,7 @@ class AdaptiveConcurrencyController:
 
             old_limit = self._current_limit
 
-            if (
-                p95 > _HIGH_LATENCY_THRESHOLD
-                or error_rate > _HIGH_ERROR_RATE
-            ):
+            if p95 > _HIGH_LATENCY_THRESHOLD or error_rate > _HIGH_ERROR_RATE:
                 self._current_limit = max(self._min_concurrency, self._current_limit // 2)
                 logger.warning(
                     "[AdaptiveConcurrency] Throttle: p95=%.1fs error_rate=%.0f%% "

@@ -59,12 +59,10 @@ async def main():
     # ================================================================
     print("=== 1. Brain.think() 基础验证 ===")
     resp = await brain.think("说 hello")
-    check("返回类型是 Response", type(resp).__name__ == "Response",
-         f"实际: {type(resp).__name__}")
+    check("返回类型是 Response", type(resp).__name__ == "Response", f"实际: {type(resp).__name__}")
     check("有 .content 属性", hasattr(resp, "content"))
     check(".content 是字符串", isinstance(resp.content, str))
-    check(".content 非空", len(resp.content) > 0,
-         f"长度: {len(resp.content)}")
+    check(".content 非空", len(resp.content) > 0, f"长度: {len(resp.content)}")
 
     # ================================================================
     print("\n=== 2. strip_json_fences + LLM 实际输出 ===")
@@ -103,7 +101,7 @@ async def main():
     print("\n=== 3. ExperimentLoop 假设生成 ===")
     prompt3 = (
         "性能: 成功率 80%, token 5000, 耗时 10s\n"
-        '可修改文件: identity/AGENT.md\n'
+        "可修改文件: identity/AGENT.md\n"
         '当前 prompt: "## 工具使用原则\\n- 编辑文件前先 read_file"\n'
         "请提出一个具体改进方案。输出 JSON:\n"
         '{"target": "identity/AGENT.md", "description": "...", '
@@ -118,8 +116,9 @@ async def main():
             check("3 假设生成(skip)", True, "LLM判断无需修改")
         else:
             has_keys = all(k in d for k in ["target", "description", "rationale"])
-            check("3 假设生成(含所有字段)", has_keys,
-                 f"keys={list(d.keys())}" if not has_keys else "")
+            check(
+                "3 假设生成(含所有字段)", has_keys, f"keys={list(d.keys())}" if not has_keys else ""
+            )
     except Exception as e:
         check("3 假设生成", False, f"{resp.content[:80]} | {e}")
 
@@ -130,14 +129,17 @@ async def main():
         "失败: web_search 超时 3 次\n"
         "输出 JSON 数组（只输出JSON）:\n"
         '[{"opportunity": "描述", "priority": 1-10, "category": "prompt/tool/memory/strategy"}]\n'
-        "示例: [{\"opportunity\": \"web_search超时\", \"priority\": 8, \"category\": \"tool\"}]"
+        '示例: [{"opportunity": "web_search超时", "priority": 8, "category": "tool"}]'
     )
     resp = await brain.think(prompt4)
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
-        check("4 Analyst JSON数组", isinstance(d, list) and len(d) > 0,
-             f"长度={len(d) if isinstance(d, list) else 'N/A'}")
+        check(
+            "4 Analyst JSON数组",
+            isinstance(d, list) and len(d) > 0,
+            f"长度={len(d) if isinstance(d, list) else 'N/A'}",
+        )
         if isinstance(d, list) and d:
             item = d[0]
             check("4 含 opportunity", "opportunity" in item)

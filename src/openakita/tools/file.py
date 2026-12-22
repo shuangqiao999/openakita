@@ -337,8 +337,10 @@ class FileTool:
         try:
             from ..core.feature_flags import is_enabled as _ff_enabled
         except Exception:
+
             def _ff_enabled(_name: str) -> bool:
                 return True
+
         if _ff_enabled("grep_safety_v1"):
             forbidden_reason = self._grep_path_forbidden(dir_path)
             if forbidden_reason:
@@ -567,7 +569,9 @@ class FileTool:
         if recursive:
             return [
                 str(p.relative_to(dir_path))
-                for p in self._iter_matching_paths(dir_path, pattern, recursive=True, files_only=False)
+                for p in self._iter_matching_paths(
+                    dir_path, pattern, recursive=True, files_only=False
+                )
             ]
 
         self.last_traversal_skipped = 0
@@ -676,7 +680,9 @@ class FileTool:
             return False
         rel_posix = rel.as_posix()
         pattern_posix = pattern.replace("\\", "/")
-        return rel.match(pattern) or fnmatch(rel_posix, pattern_posix) or fnmatch(path.name, pattern)
+        return (
+            rel.match(pattern) or fnmatch(rel_posix, pattern_posix) or fnmatch(path.name, pattern)
+        )
 
     @staticmethod
     def _should_skip_relative_path(path: Path, root: Path) -> bool:

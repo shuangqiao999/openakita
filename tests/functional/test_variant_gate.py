@@ -1,4 +1,5 @@
 """变体任务生成门槛验证"""
+
 from __future__ import annotations
 
 import inspect

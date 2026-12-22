@@ -28,15 +28,70 @@ logger = logging.getLogger(__name__)
 
 _KB_MAX_FILE_SIZE = 20 * 1024 * 1024  # 20 MB
 _KB_ALLOWED_EXTENSIONS = {
-    ".pdf", ".docx", ".md", ".txt", ".markdown",
-    ".rst", ".org", ".tex", ".html", ".htm", ".csv", ".log",
-    ".py", ".pyi", ".pyx", ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
-    ".java", ".kt", ".scala",
-    ".c", ".cpp", ".cc", ".cxx", ".h", ".hpp", ".hh", ".hxx",
-    ".cs", ".go", ".rs", ".rb", ".php", ".swift", ".sql", ".r",
-    ".lua", ".dart", ".nim", ".zig", ".ex", ".exs",
-    ".sh", ".bash", ".zsh", ".ps1", ".psm1", ".bat", ".cmd",
-    ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".conf", ".xml", ".env", ".properties", ".editorconfig",
+    ".pdf",
+    ".docx",
+    ".md",
+    ".txt",
+    ".markdown",
+    ".rst",
+    ".org",
+    ".tex",
+    ".html",
+    ".htm",
+    ".csv",
+    ".log",
+    ".py",
+    ".pyi",
+    ".pyx",
+    ".js",
+    ".jsx",
+    ".ts",
+    ".tsx",
+    ".mjs",
+    ".cjs",
+    ".java",
+    ".kt",
+    ".scala",
+    ".c",
+    ".cpp",
+    ".cc",
+    ".cxx",
+    ".h",
+    ".hpp",
+    ".hh",
+    ".hxx",
+    ".cs",
+    ".go",
+    ".rs",
+    ".rb",
+    ".php",
+    ".swift",
+    ".sql",
+    ".r",
+    ".lua",
+    ".dart",
+    ".nim",
+    ".zig",
+    ".ex",
+    ".exs",
+    ".sh",
+    ".bash",
+    ".zsh",
+    ".ps1",
+    ".psm1",
+    ".bat",
+    ".cmd",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".toml",
+    ".ini",
+    ".cfg",
+    ".conf",
+    ".xml",
+    ".env",
+    ".properties",
+    ".editorconfig",
 }
 
 _KB_EMBED_BATCH_SIZE = 20  # 每批发送给嵌入模型的文本数（.env: KB_EMBED_BATCH_SIZE）
@@ -44,9 +99,9 @@ _KB_EMBED_CHUNK_TRUNCATE = 600  # 嵌入前单块最大字符数（.env: KB_EMBE
 _KB_EMBED_MAX_RETRIES = 3  # 单批最大重试次数（.env: KB_EMBED_MAX_RETRIES）
 _KB_EMBED_BATCH_DELAY = 0.0  # 批次间隔秒（.env: KB_EMBED_BATCH_DELAY）
 _KB_EMBED_MAX_CONCURRENT = 4  # 最大并发嵌入请求数（.env: KB_EMBED_MAX_CONCURRENT）
-_KB_INDEX_MIN_ROWS = 1000     # 向量数超此阈值后自动创建索引
-_KB_FTS_MIN_ROWS = 10         # 向量数超此阈值后自动创建 FTS 索引
-_KB_RRF_K = 60                # RRF 倒数排名融合常数
+_KB_INDEX_MIN_ROWS = 1000  # 向量数超此阈值后自动创建索引
+_KB_FTS_MIN_ROWS = 10  # 向量数超此阈值后自动创建 FTS 索引
+_KB_RRF_K = 60  # RRF 倒数排名融合常数
 _SEMANTIC_CACHE_MAX_SIZE = 200  # 语义边缓存最大条目数
 
 
@@ -59,11 +114,16 @@ def _load_embed_settings() -> None:
     global _KB_EMBED_MAX_RETRIES, _KB_EMBED_BATCH_DELAY, _KB_EMBED_MAX_CONCURRENT
     try:
         from openakita.config import settings
+
         _KB_EMBED_BATCH_SIZE = getattr(settings, "kb_embed_batch_size", _KB_EMBED_BATCH_SIZE)
-        _KB_EMBED_CHUNK_TRUNCATE = getattr(settings, "kb_embed_chunk_truncate", _KB_EMBED_CHUNK_TRUNCATE)
+        _KB_EMBED_CHUNK_TRUNCATE = getattr(
+            settings, "kb_embed_chunk_truncate", _KB_EMBED_CHUNK_TRUNCATE
+        )
         _KB_EMBED_MAX_RETRIES = getattr(settings, "kb_embed_max_retries", _KB_EMBED_MAX_RETRIES)
         _KB_EMBED_BATCH_DELAY = getattr(settings, "kb_embed_batch_delay", _KB_EMBED_BATCH_DELAY)
-        _KB_EMBED_MAX_CONCURRENT = getattr(settings, "kb_embed_max_concurrent", _KB_EMBED_MAX_CONCURRENT)
+        _KB_EMBED_MAX_CONCURRENT = getattr(
+            settings, "kb_embed_max_concurrent", _KB_EMBED_MAX_CONCURRENT
+        )
     except Exception:
         pass
 
@@ -176,9 +236,7 @@ class KnowledgeBaseManager:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_docs_name_hash ON knowledge_documents(name, content_hash)"
             )
-            conn.execute(
-                "CREATE INDEX IF NOT EXISTS idx_docs_name ON knowledge_documents(name)"
-            )
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_docs_name ON knowledge_documents(name)")
             conn.execute("CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT)")
             conn.execute("INSERT OR IGNORE INTO _meta (key, value) VALUES ('schema_version', '1')")
             try:
@@ -206,23 +264,24 @@ class KnowledgeBaseManager:
 
     def _populate_fts5_background(self) -> None:
         """后台线程：将 knowledge_chunks 的现有内容逐行分词写入 FTS5 表。"""
+
         def _do():
             try:
                 with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
-                    existing = conn.execute(
-                        "SELECT COUNT(*) FROM knowledge_chunks_fts"
-                    ).fetchone()[0]
+                    existing = conn.execute("SELECT COUNT(*) FROM knowledge_chunks_fts").fetchone()[
+                        0
+                    ]
                     if existing > 0:
                         return
-                    rows = conn.execute(
-                        "SELECT rowid, content FROM knowledge_chunks"
-                    ).fetchall()
+                    rows = conn.execute("SELECT rowid, content FROM knowledge_chunks").fetchall()
                     conn.executemany(
                         "INSERT INTO knowledge_chunks_fts(rowid, content) VALUES(?, ?)",
                         [(rowid, segment_text(content)) for rowid, content in rows],
                     )
                     conn.commit()
-                logger.info("[KB] FTS5 initial population complete: %d rows", len(rows) if rows else 0)
+                logger.info(
+                    "[KB] FTS5 initial population complete: %d rows", len(rows) if rows else 0
+                )
             except Exception as e:
                 logger.warning("[KB] FTS5 initial population failed: %s", e)
 
@@ -281,7 +340,9 @@ class KnowledgeBaseManager:
             self._lancedb_was_rebuilt = True
             try:
                 self._lance_db.drop_table("knowledge_base")
-                logger.info("[KB] Corrupted LanceDB table dropped; will be recreated on next upload. Old documents need re-upload or repair.")
+                logger.info(
+                    "[KB] Corrupted LanceDB table dropped; will be recreated on next upload. Old documents need re-upload or repair."
+                )
             except Exception as de:
                 logger.warning("[KB] Failed to drop corrupted table: %s", de)
 
@@ -337,22 +398,26 @@ class KnowledgeBaseManager:
                     continue
                 if dim == 0:
                     dim = len(vec)
-                new_rows.append({
-                    "id": vid,
-                    "vector": vec,
-                    "document_id": did,
-                    "content": content_map.get(vid, ""),
-                })
+                new_rows.append(
+                    {
+                        "id": vid,
+                        "vector": vec,
+                        "document_id": did,
+                        "content": content_map.get(vid, ""),
+                    }
+                )
 
             if not new_rows:
                 return
 
-            schema = pa.schema([
-                pa.field("id", pa.string()),
-                pa.field("vector", pa.list_(pa.float32(), dim)),
-                pa.field("document_id", pa.string()),
-                pa.field("content", pa.string()),
-            ])
+            schema = pa.schema(
+                [
+                    pa.field("id", pa.string()),
+                    pa.field("vector", pa.list_(pa.float32(), dim)),
+                    pa.field("document_id", pa.string()),
+                    pa.field("content", pa.string()),
+                ]
+            )
             try:
                 tmp_db.drop_table("knowledge_base")
             except Exception:
@@ -516,7 +581,7 @@ class KnowledgeBaseManager:
 
         def _build():
             try:
-                num_partitions = max(2, min(256, int(row_count ** 0.5)))
+                num_partitions = max(2, min(256, int(row_count**0.5)))
                 self._lance_table.create_index(
                     metric="cosine",
                     index_type="IVF_PQ",
@@ -524,7 +589,8 @@ class KnowledgeBaseManager:
                 )
                 logger.info(
                     "[KB] LanceDB index created: %d partitions for %d vectors",
-                    num_partitions, row_count,
+                    num_partitions,
+                    row_count,
                 )
             except Exception as e:
                 logger.warning("[KB] LanceDB index creation failed: %s", e)
@@ -650,7 +716,14 @@ class KnowledgeBaseManager:
                         "VALUES(?, ?, ?, ?, ?)",
                         (chunk_id, doc_id, i, c.content, c.token_estimate),
                     )
-                    lance_rows.append({"id": chunk_id, "vector": vectors[i], "document_id": doc_id, "content": c.content[:600]})
+                    lance_rows.append(
+                        {
+                            "id": chunk_id,
+                            "vector": vectors[i],
+                            "document_id": doc_id,
+                            "content": c.content[:600],
+                        }
+                    )
                 conn.execute(
                     "UPDATE knowledge_documents SET total_chunks=? WHERE id=?",
                     (len(chunks), doc_id),
@@ -752,7 +825,7 @@ class KnowledgeBaseManager:
         batches: list[tuple[int, list[str]]] = []
         for i in range(total_batches):
             start = i * bs
-            batches.append((i, chunk_texts[start:start + bs]))
+            batches.append((i, chunk_texts[start : start + bs]))
 
         sem = asyncio.Semaphore(_KB_EMBED_MAX_CONCURRENT)
         dim = 0
@@ -779,7 +852,7 @@ class KnowledgeBaseManager:
                     raise
                 except Exception as e:
                     last_error = e
-                    retry_delay = 2 ** attempt
+                    retry_delay = 2**attempt
                     if attempt < _KB_EMBED_MAX_RETRIES - 1:
                         logger.warning(
                             "[KB] Doc %s batch %d/%d attempt %d failed: %s, retrying in %ds",
@@ -802,9 +875,7 @@ class KnowledgeBaseManager:
                 f"批次 {batch_idx + 1}/{total_batches} 嵌入失败(重试{_KB_EMBED_MAX_RETRIES}次): {last_error}"
             )
 
-        results = await asyncio.gather(*[
-            _embed_one(idx, batch) for idx, batch in batches
-        ])
+        results = await asyncio.gather(*[_embed_one(idx, batch) for idx, batch in batches])
 
         results.sort(key=lambda x: x[0])
 
@@ -831,6 +902,7 @@ class KnowledgeBaseManager:
 
     async def list_documents(self, limit: int = 20, offset: int = 0) -> dict[str, Any]:
         """分页列出文档。"""
+
         def _query():
             with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
                 conn.row_factory = sqlite3.Row
@@ -841,6 +913,7 @@ class KnowledgeBaseManager:
                 ).fetchall()
                 total = conn.execute("SELECT COUNT(*) FROM knowledge_documents").fetchone()[0]
                 return rows, total
+
         rows, total = await asyncio.to_thread(_query)
         return {"documents": [dict(r) for r in rows], "total": total}
 
@@ -864,9 +937,12 @@ class KnowledgeBaseManager:
 
     async def delete_document(self, doc_id: str) -> bool:
         """删除文档及其所有分块（SQLite + LanceDB）。"""
+
         def _delete():
             with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
-                cursor = conn.execute("SELECT id FROM knowledge_chunks WHERE document_id=?", (doc_id,))
+                cursor = conn.execute(
+                    "SELECT id FROM knowledge_chunks WHERE document_id=?", (doc_id,)
+                )
                 chunk_ids = [row[0] for row in cursor.fetchall()]
                 conn.execute(
                     "DELETE FROM knowledge_chunks_fts WHERE rowid IN "
@@ -877,12 +953,15 @@ class KnowledgeBaseManager:
                 conn.execute("DELETE FROM knowledge_documents WHERE id=?", (doc_id,))
                 conn.commit()
                 return chunk_ids
+
         chunk_ids = await asyncio.to_thread(_delete)
         if not chunk_ids and not self._document_exists(doc_id):
             return False
         if chunk_ids and self._lance_table is not None:
             try:
-                await asyncio.to_thread(self._lance_table.delete, f"document_id = '{self._safe_lance_id(doc_id)}'")
+                await asyncio.to_thread(
+                    self._lance_table.delete, f"document_id = '{self._safe_lance_id(doc_id)}'"
+                )
             except Exception as e:
                 logger.warning("[KB] Failed to delete LanceDB vectors for %s: %s", doc_id, e)
         with self._cache_lock:
@@ -901,7 +980,10 @@ class KnowledgeBaseManager:
 
     def _document_exists(self, doc_id: str) -> bool:
         with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
-            return conn.execute("SELECT 1 FROM knowledge_documents WHERE id=?", (doc_id,)).fetchone() is not None
+            return (
+                conn.execute("SELECT 1 FROM knowledge_documents WHERE id=?", (doc_id,)).fetchone()
+                is not None
+            )
 
     def _find_duplicate(self, name: str, content_hash: str) -> dict | None:
         with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
@@ -974,11 +1056,11 @@ class KnowledgeBaseManager:
         lancedb_fts = self._has_fts_index()
         fts5_rows = 0
         try:
+
             def _fts5_count():
                 with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
-                    return conn.execute(
-                        "SELECT COUNT(*) FROM knowledge_chunks_fts"
-                    ).fetchone()[0]
+                    return conn.execute("SELECT COUNT(*) FROM knowledge_chunks_fts").fetchone()[0]
+
             fts5_rows = await asyncio.to_thread(_fts5_count)
         except Exception:
             pass
@@ -1095,6 +1177,7 @@ class KnowledgeBaseManager:
         async def _vector_search() -> list[dict[str, Any]]:
             if query_vec is None:
                 return []
+
             def _do():
                 if use_hybrid:
                     qb = (
@@ -1118,6 +1201,7 @@ class KnowledgeBaseManager:
                         s = max(0.0, min(1.0, 1.0 - d / 2.0))
                     results.append({"chunk_id": cid, "score": s})
                 return results
+
             return await asyncio.to_thread(_do)
 
         keyword_task = self._search_keyword(query, top_k=coarse_k, doc_filter=doc_filter)
@@ -1201,13 +1285,15 @@ class KnowledgeBaseManager:
             else:
                 expanded_content = base_content
 
-            results_out.append({
-                "chunk_id": chunk_id,
-                "document_id": lancedb_doc_id,
-                "document_name": doc_name,
-                "content": expanded_content,
-                "score": score,
-            })
+            results_out.append(
+                {
+                    "chunk_id": chunk_id,
+                    "document_id": lancedb_doc_id,
+                    "document_name": doc_name,
+                    "content": expanded_content,
+                    "score": score,
+                }
+            )
 
         with self._cache_lock:
             self._search_cache[cache_key] = (time.time(), results_out)
@@ -1216,7 +1302,8 @@ class KnowledgeBaseManager:
         return results_out
 
     def _rerank_sync(
-        self, query_vec: list[float],
+        self,
+        query_vec: list[float],
         candidates: list[dict[str, Any]],
         top_k: int,
     ) -> list[dict[str, Any]]:
@@ -1226,10 +1313,12 @@ class KnowledgeBaseManager:
         chunk_ids = [c["chunk_id"] for c in candidates]
         try:
             dummy_vec = [0.0] * len(query_vec)
-            raw_rows = self._lance_table.search(dummy_vec) \
-                .where(f"id IN ({','.join(repr(cid) for cid in chunk_ids)})") \
-                .limit(len(candidates)) \
+            raw_rows = (
+                self._lance_table.search(dummy_vec)
+                .where(f"id IN ({','.join(repr(cid) for cid in chunk_ids)})")
+                .limit(len(candidates))
                 .to_list()
+            )
             vec_map: dict[str, list[float]] = {}
             for row in raw_rows:
                 vid = row.get("id", "")
@@ -1272,6 +1361,7 @@ class KnowledgeBaseManager:
 
         独立于向量搜索，确保精确术语匹配在任何情况下都能召回。
         """
+
         def _do():
             with sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
                 conn.row_factory = sqlite3.Row
@@ -1300,13 +1390,15 @@ class KnowledgeBaseManager:
                     for row in fts_rows:
                         rank = float(row["bm25_rank"])
                         score = 1.0 / (1.0 + rank) if rank > 0 else 1.0
-                        results.append({
-                            "chunk_id": row["id"],
-                            "document_id": row["doc_id"],
-                            "document_name": row["doc_name"],
-                            "content": row["content"],
-                            "score": max(0.0, min(1.0, score)),
-                        })
+                        results.append(
+                            {
+                                "chunk_id": row["id"],
+                                "document_id": row["doc_id"],
+                                "document_name": row["doc_name"],
+                                "content": row["content"],
+                                "score": max(0.0, min(1.0, score)),
+                            }
+                        )
                     if results:
                         return results
                 except Exception:
@@ -1322,13 +1414,15 @@ class KnowledgeBaseManager:
                     [f"%{query}%", *doc_params, top_k],
                 ).fetchall()
                 for row in like_rows:
-                    results.append({
-                        "chunk_id": row["id"],
-                        "document_id": row["doc_id"],
-                        "document_name": row["doc_name"],
-                        "content": row["content"],
-                        "score": 0.5,
-                    })
+                    results.append(
+                        {
+                            "chunk_id": row["id"],
+                            "document_id": row["doc_id"],
+                            "document_name": row["doc_name"],
+                            "content": row["content"],
+                            "score": 0.5,
+                        }
+                    )
                 return results
 
         return await asyncio.to_thread(_do)
@@ -1400,8 +1494,7 @@ class KnowledgeBaseManager:
                     return None
                 doc = dict(row)
                 chunks = conn.execute(
-                    "SELECT content FROM knowledge_chunks WHERE document_id=? "
-                    "ORDER BY chunk_index",
+                    "SELECT content FROM knowledge_chunks WHERE document_id=? ORDER BY chunk_index",
                     (doc_id,),
                 ).fetchall()
                 doc["content"] = "\n\n".join(c[0] for c in chunks if c[0])
@@ -1544,14 +1637,18 @@ class KnowledgeBaseManager:
                     failed += 1
                     logger.warning(
                         "[KB] Repair failed for %s (%s): %s",
-                        doc_name, doc_id, result.get("reason", "未知"),
+                        doc_name,
+                        doc_id,
+                        result.get("reason", "未知"),
                     )
             except Exception as e:
                 failed += 1
                 logger.warning("[KB] Repair exception for %s: %s", doc_id, e)
         logger.info(
             "[KB] Bulk repair complete: %d repaired, %d failed out of %d docs",
-            repaired, failed, len(docs),
+            repaired,
+            failed,
+            len(docs),
         )
 
     async def repair_document(self, doc_id: str) -> dict[str, Any]:
@@ -1591,12 +1688,19 @@ class KnowledgeBaseManager:
             await asyncio.to_thread(self._create_lance_table, dim)
 
         try:
-            await asyncio.to_thread(self._lance_table.delete, f"document_id = '{self._safe_lance_id(doc_id)}'")
+            await asyncio.to_thread(
+                self._lance_table.delete, f"document_id = '{self._safe_lance_id(doc_id)}'"
+            )
         except Exception:
             pass
 
         lance_rows = [
-            {"id": chunks[i][0], "vector": vectors[i], "document_id": doc_id, "content": chunks[i][1][:600]}
+            {
+                "id": chunks[i][0],
+                "vector": vectors[i],
+                "document_id": doc_id,
+                "content": chunks[i][1][:600],
+            }
             for i in range(len(chunks))
         ]
         try:
@@ -1619,10 +1723,16 @@ class KnowledgeBaseManager:
             with self._write_lock, sqlite3.connect(str(self._db_path), timeout=5.0) as conn:
                 conn.execute(
                     "UPDATE knowledge_documents SET status='failed', error_msg=? WHERE id=?",
-                    (f"LanceDB write incomplete: expected {len(chunks)} vectors, got {written}", doc_id),
+                    (
+                        f"LanceDB write incomplete: expected {len(chunks)} vectors, got {written}",
+                        doc_id,
+                    ),
                 )
                 conn.commit()
-            return {"repaired": False, "reason": f"写入不完整: expected {len(chunks)}, got {written}"}
+            return {
+                "repaired": False,
+                "reason": f"写入不完整: expected {len(chunks)}, got {written}",
+            }
 
         self._sync_fts5_for_document(doc_id)
 
@@ -1756,7 +1866,9 @@ class KnowledgeBaseManager:
         if self._lance_table is not None:
             try:
                 lance_count = await asyncio.to_thread(
-                    lambda: self._lance_table.count_rows(f"document_id = '{self._safe_lance_id(doc_id)}'")
+                    lambda: self._lance_table.count_rows(
+                        f"document_id = '{self._safe_lance_id(doc_id)}'"
+                    )
                 )
             except Exception:
                 lance_count = 0
@@ -1810,10 +1922,12 @@ class KnowledgeBaseManager:
             self._embedding_dim = table_dim
             dummy_vec = [0.0] * table_dim
             sample_rows = await asyncio.to_thread(
-                lambda: self._lance_table.search(dummy_vec)
-                .where(f"document_id = '{safe_id}'")
-                .limit(min(5, chunk_count))
-                .to_list()
+                lambda: (
+                    self._lance_table.search(dummy_vec)
+                    .where(f"document_id = '{safe_id}'")
+                    .limit(min(5, chunk_count))
+                    .to_list()
+                )
             )
             for row in sample_rows:
                 vec = row.get("vector", [])
@@ -1825,9 +1939,7 @@ class KnowledgeBaseManager:
             logger.warning("[KB] Zero-vector check failed for %s: %s", doc_id, e)
             return False
 
-    def _semantic_cache_key(
-        self, doc_id: str | None, threshold: float
-    ) -> str:
+    def _semantic_cache_key(self, doc_id: str | None, threshold: float) -> str:
         return f"sem_{doc_id or 'all'}_{threshold:.2f}"
 
     async def _compute_and_cache_semantic(
@@ -1854,7 +1966,9 @@ class KnowledgeBaseManager:
             texts = [n["content"][:_KB_EMBED_CHUNK_TRUNCATE].strip() for n in sample_nodes]
             try:
                 vecs, _ = await self._embed_in_batches(
-                    embedder, texts, (doc_id or "all") + "_sem",
+                    embedder,
+                    texts,
+                    (doc_id or "all") + "_sem",
                 )
             except EmbeddingFailedError:
                 with self._cache_lock:
@@ -1869,10 +1983,7 @@ class KnowledgeBaseManager:
                     async with sem:
                         lance_results = await asyncio.to_thread(
                             lambda: (
-                                self._lance_table.search(v)
-                                .metric("cosine")
-                                .limit(15)
-                                .to_list()
+                                self._lance_table.search(v).metric("cosine").limit(15).to_list()
                             ),
                         )
                         for r in lance_results:
@@ -1888,13 +1999,19 @@ class KnowledgeBaseManager:
                                 pair_key = (n["id"], tid) if n["id"] < tid else (tid, n["id"])
                                 if pair_key not in seen_pairs:
                                     seen_pairs.add(pair_key)
-                                    links.append({
-                                        "source": n["id"], "target": tid, "value": round(sc, 3),
-                                    })
+                                    links.append(
+                                        {
+                                            "source": n["id"],
+                                            "target": tid,
+                                            "value": round(sc, 3),
+                                        }
+                                    )
                 except Exception:
                     pass
 
-            await asyncio.gather(*[_process_one(n, v) for n, v in zip(sample_nodes, vecs, strict=True)])
+            await asyncio.gather(
+                *[_process_one(n, v) for n, v in zip(sample_nodes, vecs, strict=True)]
+            )
             with self._cache_lock:
                 self._semantic_cache[key] = links
             logger.info("[KB] Semantic edges cached for %s: %d edges", key, len(links))
@@ -1994,14 +2111,23 @@ class KnowledgeBaseManager:
 
         if cached_links is not None:
             links = cached_links
-        elif include_semantic and self._lance_table is not None and cache_key not in self._semantic_pending:
+        elif (
+            include_semantic
+            and self._lance_table is not None
+            and cache_key not in self._semantic_pending
+        ):
             self._semantic_pending[cache_key] = True
             try:
                 embedder = await self._get_embedder()
                 asyncio.create_task(
                     self._compute_and_cache_semantic(
-                        cache_key, embedder, nodes, nodes_by_id,
-                        set(), threshold, doc_id,
+                        cache_key,
+                        embedder,
+                        nodes,
+                        nodes_by_id,
+                        set(),
+                        threshold,
+                        doc_id,
                     )
                 )
                 semantic_pending = True
@@ -2026,9 +2152,7 @@ class KnowledgeBaseManager:
                 "semantic_incomplete": semantic_incomplete,
                 "doc_groups": [
                     {"id": did, "name": dname}
-                    for did, dname in sorted(
-                        {(n["group"], n["doc_name"]) for n in nodes}
-                    )
+                    for did, dname in sorted({(n["group"], n["doc_name"]) for n in nodes})
                 ],
             },
         }
@@ -2040,6 +2164,7 @@ class KnowledgeBaseManager:
             return
         try:
             from datetime import timedelta
+
             table.optimize(cleanup_older_than=timedelta(hours=1))
         except TypeError:
             try:
@@ -2055,6 +2180,7 @@ class KnowledgeBaseManager:
         if table is not None:
             try:
                 from datetime import timedelta
+
                 table.optimize(cleanup_older_than=timedelta(0), delete_unverified=True)
                 logger.info("[KB] LanceDB optimize completed")
             except TypeError:
@@ -2086,6 +2212,7 @@ class KnowledgeBaseManager:
             return
         try:
             from datetime import timedelta
+
             table.optimize(cleanup_older_than=timedelta(0), delete_unverified=True)
             logger.info("[KB] LanceDB runtime optimize completed")
         except TypeError:
@@ -2114,7 +2241,9 @@ class KnowledgeBaseManager:
                 return
             except Exception as e:
                 if attempt < 2:
-                    logger.debug("[KB] SQLite VACUUM attempt %d/3 failed, retrying: %s", attempt + 1, e)
+                    logger.debug(
+                        "[KB] SQLite VACUUM attempt %d/3 failed, retrying: %s", attempt + 1, e
+                    )
                     time.sleep(1.0)
                     continue
                 logger.warning("[KB] SQLite VACUUM failed after 3 retries: %s", e)
@@ -2123,7 +2252,9 @@ class KnowledgeBaseManager:
         """FTS5 optimize: 合并影子表，减少碎片。"""
         try:
             with sqlite3.connect(str(self._db_path), timeout=10.0) as conn:
-                conn.execute("INSERT INTO knowledge_chunks_fts(knowledge_chunks_fts) VALUES('optimize')")
+                conn.execute(
+                    "INSERT INTO knowledge_chunks_fts(knowledge_chunks_fts) VALUES('optimize')"
+                )
                 conn.commit()
             logger.info("[KB] FTS5 optimize completed")
         except Exception as e:

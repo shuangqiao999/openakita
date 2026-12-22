@@ -19,16 +19,20 @@ from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
-_BLOCKED_HOSTNAMES = frozenset({
-    "localhost",
-    "metadata.google.internal",
-    "metadata.internal",
-})
+_BLOCKED_HOSTNAMES = frozenset(
+    {
+        "localhost",
+        "metadata.google.internal",
+        "metadata.internal",
+    }
+)
 
-_METADATA_IPS = frozenset({
-    "169.254.169.254",
-    "169.254.170.2",
-})
+_METADATA_IPS = frozenset(
+    {
+        "169.254.169.254",
+        "169.254.170.2",
+    }
+)
 
 
 def _is_blocked_ip(ip_str: str) -> bool:

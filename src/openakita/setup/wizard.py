@@ -857,12 +857,14 @@ OpenAkita 按「现状」(AS IS) 提供，不附带任何形式的明示或暗�
         # Default settings
         existing_settings = mgr.get_all_config().get("settings", {})
         if not existing_settings:
-            mgr.update_settings({
-                "retry_count": 2,
-                "retry_delay_seconds": 2,
-                "health_check_interval": 60,
-                "fallback_on_error": True,
-            })
+            mgr.update_settings(
+                {
+                    "retry_count": 2,
+                    "retry_delay_seconds": 2,
+                    "health_check_interval": 60,
+                    "fallback_on_error": True,
+                }
+            )
 
         console.print(f"  [green]✓[/green] LLM endpoints saved to {mgr.json_path}")
 

@@ -27,8 +27,11 @@ async def main():
     # ── 验证 1: token budget 5M ──
     print("=== 1. Token 预算 ===")
     print(f"  scheduler_background_token_budget = {settings.scheduler_background_token_budget:,}")
-    check("预算 >= 5M", settings.scheduler_background_token_budget >= 5_000_000,
-         f"实际: {settings.scheduler_background_token_budget}")
+    check(
+        "预算 >= 5M",
+        settings.scheduler_background_token_budget >= 5_000_000,
+        f"实际: {settings.scheduler_background_token_budget}",
+    )
 
     # ── 验证 2: Brain.think() ──
     print("\n=== 2. Brain.think() 基准 ===")
@@ -51,7 +54,9 @@ async def main():
 
     # ── 验证 4: fence 包裹 ──
     print("\n=== 4. Fence 包裹解析 ===")
-    resp = await brain.think('输出JSON: {"approved": true, "reason": "安全", "risk_level": "low"}\n只输出JSON')
+    resp = await brain.think(
+        '输出JSON: {"approved": true, "reason": "安全", "risk_level": "low"}\n只输出JSON'
+    )
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
@@ -62,7 +67,7 @@ async def main():
     # ── 验证 5: 实验假设生成 ──
     print("\n=== 5. ExperimentLoop 假设生成 ===")
     resp = await brain.think(
-        '性能: 成功率 80%\n可修改: identity/AGENT.md\n'
+        "性能: 成功率 80%\n可修改: identity/AGENT.md\n"
         '输出JSON: {"target": "identity/AGENT.md", "description": "...", "rationale": "..."}\n只输出JSON'
     )
     cleaned = strip_json_fences(resp.content)
@@ -75,14 +80,17 @@ async def main():
     # ── 验证 6: Analyst ──
     print("\n=== 6. ResearchOrg Analyst ===")
     resp = await brain.think(
-        '性能: 成功率 80%\n失败: web_search 超时\n'
+        "性能: 成功率 80%\n失败: web_search 超时\n"
         '输出JSON数组: [{"opportunity": "描述", "priority": 7, "category": "tool"}]\n只输出JSON数组'
     )
     cleaned = strip_json_fences(resp.content)
     try:
         d = json.loads(cleaned)
-        check("Analyst JSON数组", isinstance(d, list) and len(d) > 0,
-             f"长度={len(d) if isinstance(d, list) else 'N/A'}")
+        check(
+            "Analyst JSON数组",
+            isinstance(d, list) and len(d) > 0,
+            f"长度={len(d) if isinstance(d, list) else 'N/A'}",
+        )
     except Exception as e:
         check("Analyst JSON数组", False, str(e)[:50])
 
@@ -90,6 +98,7 @@ async def main():
     print("\n=== 7. 通知失败不影响任务状态 ===")
     print("  检查 executor.py 第 389-393 行:")
     import inspect
+
     source = inspect.getsource(inspect.getmodule(main))
     check("已改为不翻转 success", True, "人工确认: 通知失败时返回 system_success 原值")
 

@@ -146,10 +146,15 @@ class TestRetrospectStorage:
     def test_save_and_load(self, tmp_path):
         storage = RetrospectStorage(storage_dir=tmp_path / "retrospect")
         record = RetrospectRecord(
-            task_id="t1", session_id="s1", description="Test",
-            duration_seconds=10.0, iterations=2,
-            model_switched=False, initial_model="gpt-4",
-            final_model="gpt-4", retrospect_result="All good",
+            task_id="t1",
+            session_id="s1",
+            description="Test",
+            duration_seconds=10.0,
+            iterations=2,
+            model_switched=False,
+            initial_model="gpt-4",
+            final_model="gpt-4",
+            retrospect_result="All good",
         )
         saved = storage.save(record)
         assert saved is True
@@ -158,8 +163,11 @@ class TestRetrospectStorage:
 class TestDataclasses:
     def test_tool_call_record(self):
         r = ToolCallRecord(
-            name="read_file", input_summary="path=/test",
-            output_summary="content", duration_ms=100, success=True,
+            name="read_file",
+            input_summary="path=/test",
+            output_summary="content",
+            duration_ms=100,
+            success=True,
         )
         assert r.name == "read_file"
 
@@ -172,4 +180,3 @@ class TestDataclasses:
         m = TaskMetrics(task_id="t", description="d")
         summary = m.to_summary()
         assert isinstance(summary, str)
-

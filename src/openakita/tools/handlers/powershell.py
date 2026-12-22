@@ -341,7 +341,8 @@ class PowerShellHandler:
         cleaned = _CLIXML_FRAG_RE.sub("", cleaned)
         cleaned = _CLIXML_OBJ_RE.sub("", cleaned)
         return "\n".join(
-            line for line in cleaned.splitlines()
+            line
+            for line in cleaned.splitlines()
             if line.strip() and not line.lstrip().startswith(("#< CLIXML", "<Objs", "</Objs>"))
         ).strip()
 

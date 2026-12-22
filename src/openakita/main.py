@@ -2459,6 +2459,7 @@ def serve(
                 # 释放所有残留的后台任务，防止 "Task was destroyed but it is pending!" 警告
                 try:
                     from openakita.utils.async_utils import drain_running_loop_tasks
+
                     await drain_running_loop_tasks(timeout=3.0)
                 except Exception:
                     pass

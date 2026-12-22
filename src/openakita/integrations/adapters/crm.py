@@ -91,9 +91,7 @@ class SalesforceAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "SalesforceAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("SalesforceAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 class FXiaokeAdapter(BaseAPIAdapter):
@@ -163,9 +161,7 @@ class FXiaokeAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "FxiaokeAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("FxiaokeAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 def create_crm_adapter(provider: str, config: dict[str, Any]) -> BaseAPIAdapter:

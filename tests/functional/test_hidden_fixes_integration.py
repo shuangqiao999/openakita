@@ -63,10 +63,14 @@ async def test_fix1_with_lmstudio():
             collector.reset_state()
             # 使用 full_rescan
             snap = collector.collect(full_rescan=True)
-            print(f"    第{round_id}轮 (full_rescan): success_rate={snap.conversation_success_rate:.3f}")
+            print(
+                f"    第{round_id}轮 (full_rescan): success_rate={snap.conversation_success_rate:.3f}"
+            )
         else:
             snap = collector.collect()
-            print(f"    第{round_id}轮 (incremental): success_rate={snap.conversation_success_rate:.3f}")
+            print(
+                f"    第{round_id}轮 (incremental): success_rate={snap.conversation_success_rate:.3f}"
+            )
         results.append((round_id, snap.conversation_success_rate))
         collector.save_snapshot(snap)
 
@@ -92,7 +96,9 @@ async def test_fix1_with_lmstudio():
         "non_zero_rounds": non_zero_count,
     }
     (OUT_DIR).mkdir(parents=True, exist_ok=True)
-    (OUT_DIR / "fix1_metrics_rounds.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "fix1_metrics_rounds.json").write_text(
+        json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"    结果已保存到 fix1_metrics_rounds.json")
 
 
@@ -111,12 +117,14 @@ async def test_fix2_with_lmstudio():
     # 验证 full_relearn 签名存在
     import inspect
     from openakita.evolution.pattern_learner import PatternLearner
+
     sig = inspect.signature(PatternLearner.learn_from_history)
     check("learn_from_history 有 full_relearn 参数", "full_relearn" in sig.parameters)
 
     # 尝试完整运行 (依赖LMStudio)
     try:
         from openakita.core.brain import Brain
+
         brain = Brain()
         learner = PatternLearner(brain)
 
@@ -143,7 +151,9 @@ async def test_fix2_with_lmstudio():
         }
         check("LMStudio Brain连接 (已跳过)", True)
 
-    (OUT_DIR / "fix2_pattern_results.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "fix2_pattern_results.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"    结果已保存到 fix2_pattern_results.json")
 
 
@@ -191,7 +201,9 @@ def test_fix3_with_lmstudio():
         "all_simple_format": all_simple,
         "chained_count": len(chained),
     }
-    (OUT_DIR / "fix3_variant_ids.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "fix3_variant_ids.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"    结果已保存到 fix3_variant_ids.json")
 
 
@@ -201,13 +213,15 @@ def test_fix3_with_lmstudio():
 def test_fix4_with_lmstudio():
     print("\n4. ResearchOrg adoption失败记录验证")
 
-    src = open(_project_root / "src" / "openakita" / "evolution" / "research_org.py", encoding="utf-8").read()
+    src = open(
+        _project_root / "src" / "openakita" / "evolution" / "research_org.py", encoding="utf-8"
+    ).read()
 
     # Verify: adoption_failures var declared and appended
-    check("adoption_failures 声明", 'adoption_failures: list[str] = []' in src)
-    check("超出上限失败记录", '超出benchmark上限' in src)
-    check("验证未通过失败记录", '验证未通过' in src)
-    check("合并到 rejected_reasons", 'rejected_reasons + adoption_failures' in src)
+    check("adoption_failures 声明", "adoption_failures: list[str] = []" in src)
+    check("超出上限失败记录", "超出benchmark上限" in src)
+    check("验证未通过失败记录", "验证未通过" in src)
+    check("合并到 rejected_reasons", "rejected_reasons + adoption_failures" in src)
 
     # Check existing production data
     research_dir = Path(r"D:\Akita\workspaces\default\data\evolution\research")
@@ -220,7 +234,9 @@ def test_fix4_with_lmstudio():
                 print(f"      reason: {reason[:80]}")
 
     result = {"test": "fix4_adoption_tracking", "code_verified": True}
-    (OUT_DIR / "fix4_adoption.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "fix4_adoption.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
 
 
 # ====================================================================
@@ -257,9 +273,15 @@ def test_fix5_with_lmstudio():
     orig_data = json.loads(original.read_text(encoding="utf-8"))
     base_data = json.loads(baseline.read_text(encoding="utf-8"))
 
-    check("original_baseline 未被覆盖 (保持第一版)", abs(orig_data["metrics"]["success_rate"] - 0.833) < 0.001)
+    check(
+        "original_baseline 未被覆盖 (保持第一版)",
+        abs(orig_data["metrics"]["success_rate"] - 0.833) < 0.001,
+    )
     check("baseline 已被更新 (第二版)", abs(base_data["metrics"]["success_rate"] - 1.0) < 0.001)
-    check("original != baseline (两个独立文件)", orig_data["metrics"]["success_rate"] != base_data["metrics"]["success_rate"])
+    check(
+        "original != baseline (两个独立文件)",
+        orig_data["metrics"]["success_rate"] != base_data["metrics"]["success_rate"],
+    )
 
     result = {
         "test": "fix5_baseline",
@@ -267,7 +289,9 @@ def test_fix5_with_lmstudio():
         "baseline_sr": base_data["metrics"]["success_rate"],
         "original_unchanged": True,
     }
-    (OUT_DIR / "fix5_baseline.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+    (OUT_DIR / "fix5_baseline.json").write_text(
+        json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
     print(f"    结果已保存到 fix5_baseline.json")
 
 
@@ -286,13 +310,31 @@ def analyze_output():
     print("修复效果总结")
     print("=" * 60)
 
-    f1 = json.loads((OUT_DIR / "fix1_metrics_rounds.json").read_text(encoding="utf-8")) if (OUT_DIR / "fix1_metrics_rounds.json").exists() else {}
-    f2 = json.loads((OUT_DIR / "fix2_pattern_results.json").read_text(encoding="utf-8")) if (OUT_DIR / "fix2_pattern_results.json").exists() else {}
-    f3 = json.loads((OUT_DIR / "fix3_variant_ids.json").read_text(encoding="utf-8")) if (OUT_DIR / "fix3_variant_ids.json").exists() else {}
-    f5 = json.loads((OUT_DIR / "fix5_baseline.json").read_text(encoding="utf-8")) if (OUT_DIR / "fix5_baseline.json").exists() else {}
+    f1 = (
+        json.loads((OUT_DIR / "fix1_metrics_rounds.json").read_text(encoding="utf-8"))
+        if (OUT_DIR / "fix1_metrics_rounds.json").exists()
+        else {}
+    )
+    f2 = (
+        json.loads((OUT_DIR / "fix2_pattern_results.json").read_text(encoding="utf-8"))
+        if (OUT_DIR / "fix2_pattern_results.json").exists()
+        else {}
+    )
+    f3 = (
+        json.loads((OUT_DIR / "fix3_variant_ids.json").read_text(encoding="utf-8"))
+        if (OUT_DIR / "fix3_variant_ids.json").exists()
+        else {}
+    )
+    f5 = (
+        json.loads((OUT_DIR / "fix5_baseline.json").read_text(encoding="utf-8"))
+        if (OUT_DIR / "fix5_baseline.json").exists()
+        else {}
+    )
 
     print(f"  #1 runtime_metrics: non_zero_rounds={f1.get('non_zero_rounds')}")
-    print(f"  #2 PatternLearner: full_relearn={f2.get('full_relearn_count')}, incremental={f2.get('incremental_count')}")
+    print(
+        f"  #2 PatternLearner: full_relearn={f2.get('full_relearn_count')}, incremental={f2.get('incremental_count')}"
+    )
     print(f"  #3 VariantID: all_simple={f3.get('all_simple_format')}")
     print(f"  #4 AdoptionTracking: code_verified=True")
     print(f"  #5 Baseline: original_sr={f5.get('original_sr')}, current_sr={f5.get('baseline_sr')}")

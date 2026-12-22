@@ -298,9 +298,7 @@ def test_fix10_collector_closed():
     print("\n" + "=" * 60)
     print("🟡 #10  RuntimeMetricsCollector 关闭")
 
-    mod = __import__(
-        "openakita.evolution.research_org", fromlist=["ResearchOrg"]
-    )
+    mod = __import__("openakita.evolution.research_org", fromlist=["ResearchOrg"])
     src = inspect.getsource(mod)
     check("collector 变量初始化为 None", "collector = None" in src)
     check("finally 块中 close()", "collector.close()" in src)
@@ -321,9 +319,7 @@ def test_fix11_atomic_write():
     print("\n" + "=" * 60)
     print("🟡 #11  身份文件原子写入")
 
-    mod = __import__(
-        "openakita.evolution.research_org", fromlist=["ResearchOrg"]
-    )
+    mod = __import__("openakita.evolution.research_org", fromlist=["ResearchOrg"])
     src = inspect.getsource(mod)
     check("使用 tmp 文件写入", ".tmp" in src and "tmp.write_text" in src)
     check("tmp.replace(target) 原子替换", "tmp.replace(target)" in src)
@@ -401,7 +397,10 @@ def test_fix14_microsecond_timestamp():
         ).ExperimentLoop._run_experiment
     )
     check("使用 time.time() * 1e6", "time.time() * 1e6" in src)
-    check("不再使用 int(time.time()) 秒级", "int(time.time())" not in src.replace("time.time() * 1e6", ""))
+    check(
+        "不再使用 int(time.time()) 秒级",
+        "int(time.time())" not in src.replace("time.time() * 1e6", ""),
+    )
 
     ts1 = int(time.time() * 1e6)
     ts2 = int(time.time() * 1e6)
@@ -446,15 +445,17 @@ def test_fix16_baseline_fallback_loop():
     (results_dir / "2025-01-03.json").write_text("CORRUPTED{{{", encoding="utf-8")
     (results_dir / "2025-01-02.json").write_text("ALSO BAD", encoding="utf-8")
     (results_dir / "2025-01-01.json").write_text(
-        json.dumps({
-            "metrics": {
-                "success_rate": 0.8,
-                "avg_tokens": 100,
-                "avg_time": 1.0,
-                "avg_tool_calls": 5,
-                "efficiency_score": 70,
+        json.dumps(
+            {
+                "metrics": {
+                    "success_rate": 0.8,
+                    "avg_tokens": 100,
+                    "avg_time": 1.0,
+                    "avg_tool_calls": 5,
+                    "efficiency_score": 70,
+                }
             }
-        }),
+        ),
         encoding="utf-8",
     )
 

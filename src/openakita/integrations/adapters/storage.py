@@ -79,9 +79,7 @@ class AliyunOSSAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "AliyunOSSAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("AliyunOSSAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 class QiniuAdapter(BaseAPIAdapter):
@@ -136,9 +134,7 @@ class QiniuAdapter(BaseAPIAdapter):
 
     def __del__(self):
         if self._session and not self._session.closed:
-            logger.warning(
-                "QiniuAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接"
-            )
+            logger.warning("QiniuAdapter: aiohttp session 未被 close 即被 GC，可能泄漏连接")
 
 
 def create_storage_adapter(provider: str, config: dict[str, Any]) -> BaseAPIAdapter:

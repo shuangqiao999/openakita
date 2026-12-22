@@ -22,7 +22,13 @@ KNOWLEDGE_BASE_TOOLS = [
             "type": "object",
             "properties": {
                 "query": {"type": "string", "description": "搜索查询"},
-                "top_k": {"type": "integer", "default": 5, "minimum": 1, "maximum": 20, "description": "返回结果数"},
+                "top_k": {
+                    "type": "integer",
+                    "default": 5,
+                    "minimum": 1,
+                    "maximum": 20,
+                    "description": "返回结果数",
+                },
                 "doc_filter": {"type": "string", "description": "可选，按文档 ID 过滤搜索范围"},
             },
             "required": ["query"],
@@ -187,7 +193,13 @@ KNOWLEDGE_BASE_TOOLS = [
             "type": "object",
             "properties": {
                 "name": {"type": "string", "description": "要读取的文档名称"},
-                "max_chars": {"type": "integer", "default": 20000, "minimum": 100, "maximum": 100000, "description": "最大返回字符数"},
+                "max_chars": {
+                    "type": "integer",
+                    "default": 20000,
+                    "minimum": 100,
+                    "maximum": 100000,
+                    "description": "最大返回字符数",
+                },
             },
             "required": ["name"],
         },

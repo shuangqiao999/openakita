@@ -89,9 +89,8 @@ def _supports_max_reasoning_effort(provider: str, base_url: str, model: str) -> 
     provider_l = (provider or "").lower()
     base_l = (base_url or "").lower()
     model_l = (model or "").lower()
-    return (
-        model_l == "deepseek-v4-pro"
-        and (provider_l == "deepseek" or "api.deepseek.com" in base_l)
+    return model_l == "deepseek-v4-pro" and (
+        provider_l == "deepseek" or "api.deepseek.com" in base_l
     )
 
 
@@ -189,7 +188,6 @@ class OpenAIProvider(LLMProvider):
 
         return await ensure_provider_http_client(self, local_timeout_bump=True)
 
-
     def _estimate_request_timeout(self, body: dict) -> httpx.Timeout | None:
         """根据请求体大小动态计算超时
 
@@ -261,10 +259,8 @@ class OpenAIProvider(LLMProvider):
 
         # 统一判断：非流式未能产出内容 → 尝试流式回退
         _should_fallback = (
-            (non_stream_error is not None and _is_empty_response_error(str(non_stream_error)))
-            or (response is not None and not response.content
-                and response.usage.output_tokens > 0)
-        )
+            non_stream_error is not None and _is_empty_response_error(str(non_stream_error))
+        ) or (response is not None and not response.content and response.usage.output_tokens > 0)
 
         if _should_fallback:
             _reason = (
@@ -272,9 +268,7 @@ class OpenAIProvider(LLMProvider):
                 if non_stream_error
                 else f"empty content with {response.usage.output_tokens} output tokens"  # type: ignore[union-attr]
             )
-            logger.warning(
-                f"[OpenAI] '{self.name}': {_reason}, attempting stream fallback"
-            )
+            logger.warning(f"[OpenAI] '{self.name}': {_reason}, attempting stream fallback")
             try:
                 stream_response = await self._chat_via_stream(request)
                 if stream_response.content:
@@ -289,9 +283,7 @@ class OpenAIProvider(LLMProvider):
                     f"[OpenAI] '{self.name}': stream fallback also returned empty content"
                 )
             except Exception as stream_err:
-                logger.warning(
-                    f"[OpenAI] '{self.name}': stream fallback failed: {stream_err}"
-                )
+                logger.warning(f"[OpenAI] '{self.name}': stream fallback failed: {stream_err}")
 
         if non_stream_error is not None:
             raise non_stream_error
@@ -319,7 +311,8 @@ class OpenAIProvider(LLMProvider):
                 body = (response.text or "")[:500]
                 logger.error(
                     "[OpenAIProvider] upstream non-stream error status=%s body=%s",
-                    response.status_code, body[:1000],
+                    response.status_code,
+                    body[:1000],
                 )
                 raise_provider_http_error(
                     response.status_code,
@@ -416,7 +409,8 @@ class OpenAIProvider(LLMProvider):
                     error_text = error_body.decode(errors="replace")[:500]
                     logger.error(
                         "[OpenAIProvider] upstream stream error status=%s body=%s",
-                        response.status_code, error_text,
+                        response.status_code,
+                        error_text,
                     )
                     raise_provider_http_error(
                         response.status_code,
@@ -923,9 +917,7 @@ class OpenAIProvider(LLMProvider):
                             if _blocks:
                                 _msgs[0] = {"role": "system", "content": _blocks}
             except Exception as _cache_err:
-                logger.debug(
-                    f"[CACHE] DashScope cache_control injection skipped: {_cache_err}"
-                )
+                logger.debug(f"[CACHE] DashScope cache_control injection skipped: {_cache_err}")
 
         return body
 
@@ -955,9 +947,7 @@ class OpenAIProvider(LLMProvider):
         if isinstance(value, str):
             return value.strip()
         if isinstance(value, list):
-            return "".join(
-                OpenAIProvider._extract_text_value(item) for item in value
-            ).strip()
+            return "".join(OpenAIProvider._extract_text_value(item) for item in value).strip()
         if isinstance(value, dict):
             for key in (
                 "text",
@@ -975,7 +965,9 @@ class OpenAIProvider(LLMProvider):
                         return recovered
         return ""
 
-    def _recover_empty_content_text(self, message: dict, choice: dict, data: dict) -> tuple[str, str]:
+    def _recover_empty_content_text(
+        self, message: dict, choice: dict, data: dict
+    ) -> tuple[str, str]:
         """Recover visible text from compatibility gateways with empty message.content.
 
         PR-C1: extended to cover the dashscope OpenAI-compat gateway, which
@@ -1056,9 +1048,7 @@ class OpenAIProvider(LLMProvider):
         )
 
         if content_blocks:
-            logger.info(
-                f"[PARSE] Parsed Responses API format: {len(text)} chars from {self.name}"
-            )
+            logger.info(f"[PARSE] Parsed Responses API format: {len(text)} chars from {self.name}")
         else:
             logger.warning(
                 f"[PARSE] Responses API format detected but no text extracted from {self.name}, "
@@ -1201,9 +1191,7 @@ class OpenAIProvider(LLMProvider):
         # ── pull usage early so empty-content fallbacks below can reference token counts ──
         usage_data = data.get("usage", {})
         _out_tokens = int(
-            usage_data.get("output_tokens")
-            or usage_data.get("completion_tokens")
-            or 0
+            usage_data.get("output_tokens") or usage_data.get("completion_tokens") or 0
         )
 
         # Reasoning 模型容错：content 为空但 reasoning 有内容
@@ -1507,4 +1495,3 @@ class OpenAIProvider(LLMProvider):
         if self._client and not self._client.is_closed:
             await self._client.aclose()
             self._client = None
-

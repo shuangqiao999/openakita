@@ -43,6 +43,7 @@ async def main():
     # ================================================================
     print("\n=== 3. _record_usage 签名 ===")
     import inspect
+
     sig = inspect.signature(b._record_usage)
     test("_record_usage 是 async def", inspect.iscoroutinefunction(b._record_usage))
 
@@ -72,10 +73,16 @@ async def main():
     results = await asyncio.gather(*tasks)
     expected_in = sum(r[0] for r in results)
     expected_out = sum(r[1] for r in results)
-    test("_acc_tokens_in 匹配预期", b3._acc_tokens_in == expected_in,
-         f"{b3._acc_tokens_in} vs {expected_in}")
-    test("_acc_tokens_out 匹配预期", b3._acc_tokens_out == expected_out,
-         f"{b3._acc_tokens_out} vs {expected_out}")
+    test(
+        "_acc_tokens_in 匹配预期",
+        b3._acc_tokens_in == expected_in,
+        f"{b3._acc_tokens_in} vs {expected_in}",
+    )
+    test(
+        "_acc_tokens_out 匹配预期",
+        b3._acc_tokens_out == expected_out,
+        f"{b3._acc_tokens_out} vs {expected_out}",
+    )
 
     # ================================================================
     print("\n=== 6. BenchmarkEngine _default_token_counter ===")
@@ -103,6 +110,7 @@ async def main():
     # ================================================================
     print("\n=== 7. 调用方 await 编译检查 ===")
     import py_compile
+
     try:
         py_compile.compile("src/openakita/core/brain.py", doraise=True)
         test("brain.py 语法正确", True)
@@ -112,5 +120,6 @@ async def main():
     # ================================================================
     print("\n" + "=" * 50)
     print(f"结果: {pass_count} PASS, {fail_count} FAIL (共 {pass_count + fail_count})")
+
 
 asyncio.run(main())

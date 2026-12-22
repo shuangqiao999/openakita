@@ -279,7 +279,9 @@ async def install_skill(request: Request):
         return {"error": "url is required"}
     category_raw = body.get("category")
     category = (
-        str(category_raw).strip() if isinstance(category_raw, str) and category_raw.strip() else None
+        str(category_raw).strip()
+        if isinstance(category_raw, str) and category_raw.strip()
+        else None
     )
 
     try:
@@ -382,6 +384,7 @@ async def install_skill(request: Request):
 
     # 自动翻译（可选，不阻塞成功返回）—— 后台执行，避免拖慢安装路径
     try:
+
         async def _bg_translate(req=request, src_url=url):
             try:
                 await _auto_translate_new_skills(req, src_url)
@@ -512,8 +515,7 @@ async def reload_skills(request: Request):
                     "skipped_count": len(issues),
                     "skipped_skills": issues,
                     "warning": (
-                        f"已刷新可用技能，但有 {len(issues)} 个技能未加载。"
-                        "其他技能可正常使用。"
+                        f"已刷新可用技能，但有 {len(issues)} 个技能未加载。其他技能可正常使用。"
                     ),
                 }
             )
@@ -685,13 +687,13 @@ def _broadcast_ws_event(action: str) -> None:
     try:
         from openakita.api.routes.websocket import broadcast_event
 
-        task = asyncio.ensure_future(
-            broadcast_event("skills:changed", {"action": action})
-        )
+        task = asyncio.ensure_future(broadcast_event("skills:changed", {"action": action}))
         task.add_done_callback(
-            lambda t: logger.warning("技能WS广播任务异常: %s", t.exception())
-            if not t.cancelled() and t.exception()
-            else None
+            lambda t: (
+                logger.warning("技能WS广播任务异常: %s", t.exception())
+                if not t.cancelled() and t.exception()
+                else None
+            )
         )
     except Exception:
         pass
@@ -709,4 +711,3 @@ try:
     register_on_change(_on_skills_changed_api)
 except Exception:
     pass
-

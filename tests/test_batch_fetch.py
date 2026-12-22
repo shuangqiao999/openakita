@@ -25,6 +25,7 @@ def p_ok(msg):
 
 # ── 1. 全局熔断器工厂 ──
 
+
 def test_circuit_breaker_factory():
     """同一域名返回同一实例"""
     assert get_circuit_breaker("example.com") is get_circuit_breaker("example.com")
@@ -41,17 +42,31 @@ def test_circuit_breaker_threshold():
 
 # ── 2. 书签加载 + 热重载 ──
 
+
 def test_load_bookmarks_valid():
     """正常加载书签文件"""
     import openakita.tools.handlers.batch_web_fetch as bf
 
     with tempfile.NamedTemporaryFile(mode="w", suffix=".json", delete=False, encoding="utf-8") as f:
-        json.dump({
-            "bookmarks": [
-                {"name": "Test", "url": "https://example.com", "purpose": "news", "priority": 5},
-                {"name": "Test2", "url": "https://example2.com", "purpose": "news", "priority": 10},
-            ]
-        }, f)
+        json.dump(
+            {
+                "bookmarks": [
+                    {
+                        "name": "Test",
+                        "url": "https://example.com",
+                        "purpose": "news",
+                        "priority": 5,
+                    },
+                    {
+                        "name": "Test2",
+                        "url": "https://example2.com",
+                        "purpose": "news",
+                        "priority": 10,
+                    },
+                ]
+            },
+            f,
+        )
         path = f.name
 
     with patch.object(bf.settings, "bookmarks_path", path):
@@ -94,21 +109,28 @@ def test_load_bookmarks_corrupted():
 
 # ── 3. 安全过滤 ──
 
+
 def test_safety_filter():
     """内网 URL 被拒绝"""
     import asyncio
     from openakita.utils.url_safety import is_safe_url
 
     async def _check():
-        safe, _ = await is_safe_url("http://192.168.1.1"); assert not safe
-        safe, _ = await is_safe_url("http://localhost:8080"); assert not safe
-        safe, _ = await is_safe_url("http://127.0.0.1"); assert not safe
-        safe, _ = await is_safe_url("https://example.com"); assert safe
+        safe, _ = await is_safe_url("http://192.168.1.1")
+        assert not safe
+        safe, _ = await is_safe_url("http://localhost:8080")
+        assert not safe
+        safe, _ = await is_safe_url("http://127.0.0.1")
+        assert not safe
+        safe, _ = await is_safe_url("https://example.com")
+        assert safe
+
     asyncio.run(_check())
     p_ok("is_safe_url: 内网/本地拒绝, 公网放行")
 
 
 # ── 4. 格式化输出 ──
+
 
 def test_format_results_mixed():
     """成功+失败混排"""
@@ -137,9 +159,11 @@ def test_format_results_all_failed():
 
 # ── 5. 并发数配置 ──
 
+
 def test_max_concurrent_config():
     """max_concurrent 配置从 tool_accel 读取"""
     from openakita.config import settings
+
     accel = settings.tool_accel.get("batch_web_fetch", {})
     mc = accel.get("max_concurrent", 5)
     assert mc == 5
@@ -148,9 +172,11 @@ def test_max_concurrent_config():
 
 # ── 6. 配置继承 ──
 
+
 def test_config_inheritance():
     """batch_web_fetch timeout=None → 继承 web_fetch"""
     from openakita.config import settings
+
     bf = settings.tool_accel.get("batch_web_fetch", {})
     wf = settings.tool_accel.get("web_fetch", {})
     timeout = bf.get("timeout") or wf.get("timeout", 10)
@@ -159,6 +185,7 @@ def test_config_inheritance():
 
 
 # ── 7. 书签路径解析 ──
+
 
 def test_bookmarks_relative_path_resolved(tmp_path):
     """书签相对路径基于 project_root 解析"""

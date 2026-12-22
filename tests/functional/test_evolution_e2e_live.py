@@ -135,12 +135,14 @@ def test_imports():
     check("memory_usage_rate 存在", hasattr(snap, "memory_usage_rate"))
 
     # EVOLVABLE_ENV_PARAMS 类型正确
-    check("MEMORY_RETRIEVAL_TUNING_ENABLED 为 float", isinstance(
-        EVOLVABLE_ENV_PARAMS["MEMORY_RETRIEVAL_TUNING_ENABLED"][0], float
-    ))
-    check("QUALITY_WEIGHT_IN_IMPROVEMENT 默认 0.10", abs(
-        EVOLVABLE_ENV_PARAMS["QUALITY_WEIGHT_IN_IMPROVEMENT"][0] - 0.10
-    ) < 0.01)
+    check(
+        "MEMORY_RETRIEVAL_TUNING_ENABLED 为 float",
+        isinstance(EVOLVABLE_ENV_PARAMS["MEMORY_RETRIEVAL_TUNING_ENABLED"][0], float),
+    )
+    check(
+        "QUALITY_WEIGHT_IN_IMPROVEMENT 默认 0.10",
+        abs(EVOLVABLE_ENV_PARAMS["QUALITY_WEIGHT_IN_IMPROVEMENT"][0] - 0.10) < 0.01,
+    )
 
     print("  → 导入测试完成")
 
@@ -154,7 +156,9 @@ async def test_benchmark_engine():
 
     from openakita.evolution.benchmark import BenchmarkEngine
 
-    engine = BenchmarkEngine(data_dir=str(_project_root / "data" / "test_evolution_e2e" / "benchmark"))
+    engine = BenchmarkEngine(
+        data_dir=str(_project_root / "data" / "test_evolution_e2e" / "benchmark")
+    )
     engine._data_dir.mkdir(parents=True, exist_ok=True)
     engine._results_dir.mkdir(parents=True, exist_ok=True)
 
@@ -174,7 +178,10 @@ async def test_benchmark_engine():
         report = await engine.run_suite(agent)
         check("run_suite 返回 BenchmarkReport", report is not None)
         check("metrics.success_rate 在 [0,1]", 0 <= report.metrics.success_rate <= 1)
-        check("metrics.efficiency_score 数值", isinstance(report.metrics.efficiency_score, (int, float)))
+        check(
+            "metrics.efficiency_score 数值",
+            isinstance(report.metrics.efficiency_score, (int, float)),
+        )
     except Exception as e:
         skip_test("run_suite 全量", f"Agent 连接失败: {e}")
 
@@ -192,7 +199,9 @@ async def test_experiment_loop():
     )
 
     agent = await make_agent()
-    loop = ExperimentLoop(agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "experiments"))
+    loop = ExperimentLoop(
+        agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "experiments")
+    )
 
     # 基础属性
     check("_brain 存在", loop._brain is not None)
@@ -272,6 +281,7 @@ async def test_experiment_loop():
 
     # 实验循环 (使用 mock benchmark 避免跑真实 LLM benchmark)
     try:
+
         class MockMetrics:
             success_rate = 0.7
             avg_tokens = 50.0
@@ -338,10 +348,13 @@ async def test_quality_pipeline():
     # 写 feedback.json 模拟用户反馈
     fb_path = _project_root / "data" / "evolution" / "feedback.json"
     fb_path.parent.mkdir(parents=True, exist_ok=True)
-    fb_path.write_text(json.dumps(
-        [{"session_id": "test_session_001", "rating": "good"}] * 6,
-        ensure_ascii=False,
-    ), encoding="utf-8")
+    fb_path.write_text(
+        json.dumps(
+            [{"session_id": "test_session_001", "rating": "good"}] * 6,
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
 
     new_w = eval.adjust_quality_weight(0.10)
     check("有 feedback 时返回调整后的权重", isinstance(new_w, float))
@@ -365,7 +378,9 @@ def test_runtime_metrics():
     snapshot = collector.collect()
     check("collect 返回 RuntimeSnapshot", isinstance(snapshot, RuntimeSnapshot))
     check("timestamp 非空", bool(snapshot.timestamp))
-    check("conversation_success_rate 为 float", isinstance(snapshot.conversation_success_rate, float))
+    check(
+        "conversation_success_rate 为 float", isinstance(snapshot.conversation_success_rate, float)
+    )
     check("conversation_avg_tokens 为 float", isinstance(snapshot.conversation_avg_tokens, float))
     check("memory_usage_rate 为 float", isinstance(snapshot.memory_usage_rate, float))
 
@@ -379,6 +394,7 @@ def test_runtime_metrics():
 
     # extract_total_tokens
     from openakita.evolution.runtime_metrics import RuntimeMetricsCollector as RMC
+
     data1 = {"total_tokens": {"input": 100, "output": 50}}
     check("extract total_tokens dict", RMC._extract_total_tokens(data1) == 150)
     data2 = {"total_tokens": 200}
@@ -411,7 +427,9 @@ async def test_dynamic_benchmark():
     # 静态验证器
     from openakita.evolution.dynamic_benchmark import DynamicBenchmarkGenerator as DBG
 
-    ok, reason = DBG.validate_task("创建一个排序算法", "应该包含排序后的结果数组，至少10个元素", 120)
+    ok, reason = DBG.validate_task(
+        "创建一个排序算法", "应该包含排序后的结果数组，至少10个元素", 120
+    )
     check("validate_task 通过", ok)
 
     ok, reason = DBG.validate_task("", "结果正确", 120)
@@ -460,7 +478,9 @@ async def test_dynamic_benchmark():
     class FakeTask:
         description = "search for files in directory"
 
-    check("_is_duplicate 检测重复", gen._is_duplicate("search for files in directory", [FakeTask()]))
+    check(
+        "_is_duplicate 检测重复", gen._is_duplicate("search for files in directory", [FakeTask()])
+    )
     check("_is_duplicate 不误报", not gen._is_duplicate("completely different", [FakeTask()]))
 
     # generate_from_traces (无真实 trace)
@@ -480,7 +500,9 @@ def test_env_tuner():
     test_env = _project_root / "data" / "test_evolution_e2e" / "test.env"
     test_env.write_text("EXISTING_KEY=old_value\nOTHER=keep\n", encoding="utf-8")
 
-    tuner = EnvTuner(test_env, backup_dir=str(_project_root / "data" / "test_evolution_e2e" / ".env.backups"))
+    tuner = EnvTuner(
+        test_env, backup_dir=str(_project_root / "data" / "test_evolution_e2e" / ".env.backups")
+    )
 
     # read
     val = tuner.read("EXISTING_KEY")
@@ -508,7 +530,9 @@ def test_env_tuner():
 
     # cleanup
     tuner.cleanup_backups(max_age_days=0)
-    backups_after = list((_project_root / "data" / "test_evolution_e2e" / ".env.backups").glob("env_backup_*"))
+    backups_after = list(
+        (_project_root / "data" / "test_evolution_e2e" / ".env.backups").glob("env_backup_*")
+    )
     check("cleanup 清理过期备份", len(backups_after) == 0)
 
 
@@ -527,7 +551,9 @@ async def test_research_org():
     from openakita.evolution.research_org import ResearchOrg
 
     agent = await make_agent()
-    org = ResearchOrg(agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "research"))
+    org = ResearchOrg(
+        agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "research")
+    )
 
     # run_research_cycle
     try:
@@ -636,6 +662,7 @@ async def test_full_flow():
 
     # Step 4: Dynamic benchmark
     from openakita.evolution.dynamic_benchmark import DynamicBenchmarkGenerator
+
     try:
         gen = DynamicBenchmarkGenerator(agent)
         original = engine.load_tasks()
@@ -674,7 +701,7 @@ async def test_edge_cases():
     # 空 brain 的假设生成
     loop = ExperimentLoop(
         agent=None,  # type: ignore
-        data_dir=str(_project_root / "data" / "test_evolution_e2e" / "edge")
+        data_dir=str(_project_root / "data" / "test_evolution_e2e" / "edge"),
     )
     loop._brain = None  # 覆盖
     hypothesis = await loop._generate_hypothesis({"success_rate": 0.5}, [])
@@ -751,20 +778,28 @@ async def test_edge_cases():
     test_file.unlink(missing_ok=True)
 
     # 空 brain 的 evaluate_turn
-    q_eval = ConversationQualityEvaluator(agent=None, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "edge_q"))  # type: ignore
+    q_eval = ConversationQualityEvaluator(
+        agent=None, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "edge_q")
+    )  # type: ignore
     q_eval._brain = None
     score = await q_eval.evaluate_turn("", "", [])
     check("无 brain evaluate 返回默认值", abs(score.overall - 0.5) < 0.01)
 
     # duplicate _is_task_valid edge cases
     from openakita.evolution.dynamic_benchmark import DynamicBenchmarkGenerator as DBG
+
     check("_is_task_valid None desc", not DBG._is_task_valid({}))
-    check("_is_task_valid coding with valid", DBG._is_task_valid({
-        "description": "编写排序函数",
-        "expected_outcome": "代码通过测试并正确输出结果",
-        "timeout_seconds": 300,
-        "category": "coding",
-    }))
+    check(
+        "_is_task_valid coding with valid",
+        DBG._is_task_valid(
+            {
+                "description": "编写排序函数",
+                "expected_outcome": "代码通过测试并正确输出结果",
+                "timeout_seconds": 300,
+                "category": "coding",
+            }
+        ),
+    )
 
 
 # ══════════════════════════════════════════════════════════════════
@@ -782,7 +817,9 @@ async def test_quality_pipeline_integration():
     qdir = str(_project_root / "data" / "test_evolution_e2e" / "quality_int")
     Path(qdir).mkdir(parents=True, exist_ok=True)
 
-    loop = ExperimentLoop(agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "exp_int"))
+    loop = ExperimentLoop(
+        agent, data_dir=str(_project_root / "data" / "test_evolution_e2e" / "exp_int")
+    )
 
     # 校验 quality_weight 从 config 正确读取
     qw = loop._get_config("quality_weight_in_improvement", 0.10)
@@ -796,21 +833,30 @@ async def test_quality_pipeline_integration():
     old = {"success_rate": 0.7, "avg_tokens": 100, "avg_time": 10}
     new = {"success_rate": 0.75, "avg_tokens": 95, "avg_time": 9}
 
-    base_improved = ExperimentLoop._is_improvement(old, new, 0.01, quality_weight=0.0, quality_delta=0.0)
+    base_improved = ExperimentLoop._is_improvement(
+        old, new, 0.01, quality_weight=0.0, quality_delta=0.0
+    )
     check("无质量权重下改善判断", base_improved)
 
     # quality_weight 0.30 仍能通过 (因为改善幅度大)
-    improved_with_q = ExperimentLoop._is_improvement(old, new, 0.01, quality_weight=0.30, quality_delta=0.0)
+    improved_with_q = ExperimentLoop._is_improvement(
+        old, new, 0.01, quality_weight=0.30, quality_delta=0.0
+    )
     check("质量权重 0.30 下通过", improved_with_q)
 
     # quality_delta 为正值时更容易通过
-    improved_with_pos_qd = ExperimentLoop._is_improvement(old, new, 0.01, quality_weight=0.30, quality_delta=0.5)
+    improved_with_pos_qd = ExperimentLoop._is_improvement(
+        old, new, 0.01, quality_weight=0.30, quality_delta=0.5
+    )
     check("正 quality_delta 通过", improved_with_pos_qd)
 
     # 负 quality_delta 时更难通过
     not_improved_neg_qd = ExperimentLoop._is_improvement(
-        old, {"success_rate": 0.71, "avg_tokens": 99, "avg_time": 9.9},
-        0.01, quality_weight=0.30, quality_delta=-0.3,
+        old,
+        {"success_rate": 0.71, "avg_tokens": 99, "avg_time": 9.9},
+        0.01,
+        quality_weight=0.30,
+        quality_delta=-0.3,
     )
     check("负 quality_delta 拒绝边际改善", not not_improved_neg_qd)
 

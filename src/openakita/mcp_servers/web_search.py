@@ -2,6 +2,7 @@
 Web Search MCP 服务器
 委托给 openakita.search.engines 共享模块 — 六引擎并行搜索 + DDG/国际Bing兜底。
 """
+
 import logging
 import socket
 import time
@@ -117,7 +118,9 @@ def _check_network() -> None:
 
 
 @mcp.tool()
-def web_search(query: str, max_results: int = 5, region: str = "wt-wt", safesearch: str = "moderate") -> str:
+def web_search(
+    query: str, max_results: int = 5, region: str = "wt-wt", safesearch: str = "moderate"
+) -> str:
     """Search the web — 6 engines parallel with retry, DDG + China-friendly fallback."""
     max_results = min(max(1, max_results), 20)
     _check_network()
@@ -134,6 +137,7 @@ def web_search(query: str, max_results: int = 5, region: str = "wt-wt", safesear
         from ddgs import DDGS  # noqa: F401
     except ImportError:
         from openakita.tools._import_helper import import_or_hint
+
         return f"错误：{import_or_hint('ddgs')}"
 
     try:
@@ -158,7 +162,13 @@ def web_search(query: str, max_results: int = 5, region: str = "wt-wt", safesear
 
 
 @mcp.tool()
-def news_search(query: str, max_results: int = 5, region: str = "wt-wt", safesearch: str = "moderate", timelimit: str | None = None) -> str:
+def news_search(
+    query: str,
+    max_results: int = 5,
+    region: str = "wt-wt",
+    safesearch: str = "moderate",
+    timelimit: str | None = None,
+) -> str:
     """Search news — uses NEWS_ENGINES with DDG + China-friendly fallback."""
     max_results = min(max(1, max_results), 20)
     _check_network()
@@ -169,13 +179,16 @@ def news_search(query: str, max_results: int = 5, region: str = "wt-wt", safesea
         if results:
             return _format_news_results(results)
     except Exception as e:
-        logger.warning(f"Multi-engine news search failed, trying fallbacks: {type(e).__name__}: {e}")
+        logger.warning(
+            f"Multi-engine news search failed, trying fallbacks: {type(e).__name__}: {e}"
+        )
 
     # DDG 兜底
     try:
         from ddgs import DDGS  # noqa: F401
     except ImportError:
         from openakita.tools._import_helper import import_or_hint
+
         return f"错误：{import_or_hint('ddgs')}"
 
     try:

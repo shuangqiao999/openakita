@@ -1703,12 +1703,7 @@ class Agent:
 
             # chat 意图二次裁剪：仅挂核心 5 工具（流式/非流式统一在此生效）
             intent_name = str(getattr(intent.intent, "value", intent.intent) or "").lower()
-            if (
-                intent_name == "chat"
-                and not requires_tools
-                and not force_tool
-                and tools
-            ):
+            if intent_name == "chat" and not requires_tools and not force_tool and tools:
                 try:
                     from .feature_flags import is_enabled as _ff_enabled
 
@@ -3896,7 +3891,6 @@ class Agent:
         """消息分组（委托给 ContextManager.group_messages）。"""
         return ContextManager.group_messages(messages)
 
-
     # ==================== Attachment Memory Helpers ====================
 
     def _record_inbound_attachments(
@@ -4099,7 +4093,6 @@ class Agent:
             )
             self.context_manager.set_cancel_event(None)
             return messages
-
 
     async def chat(self, message: str, session_id: str | None = None) -> str:
         """
@@ -5708,7 +5701,9 @@ class Agent:
         # 2. TaskMonitor complete + retrospect
         metrics = task_monitor.complete(success=True, response=response_text)
         if metrics.retrospect_needed:
-            self._bg_tasks.create_task(self._do_task_retrospect_background(task_monitor, session_id))
+            self._bg_tasks.create_task(
+                self._do_task_retrospect_background(task_monitor, session_id)
+            )
             logger.info(f"[Session:{session_id}] Task retrospect scheduled (background)")
 
         # 3. Memory: 记录 assistant 响应（含工具调用数据）
@@ -7346,7 +7341,6 @@ class Agent:
         """后台执行任务复盘（委托给 ResponseHandler 的统一实现）。"""
         await self.response_handler.do_task_retrospect_background(task_monitor, session_id)
 
-
     def _should_compile_prompt(self, message: str) -> bool:
         """
         判断是否需要进行 Prompt 编译
@@ -8200,9 +8194,7 @@ class Agent:
                     is_sub_agent=getattr(self, "_is_sub_agent_call", False),
                 )
             success = True
-            iterations = max(
-                1, len(getattr(self.reasoning_engine, "_last_react_trace", []) or [])
-            )
+            iterations = max(1, len(getattr(self.reasoning_engine, "_last_react_trace", []) or []))
             task.mark_completed(result=response)
             return TaskResult(
                 success=True,

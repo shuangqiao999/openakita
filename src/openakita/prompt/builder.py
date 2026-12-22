@@ -2244,6 +2244,7 @@ def _build_memory_section(
             parts.append("## 高效工具使用模式（从历史经验学习）\n\n" + _pattern_text)
     except Exception as e:
         import logging
+
         logging.getLogger(__name__).debug("[PromptBuilder] 模式注入失败: %s", e)
 
     # Layer 4: Active Retrieval.

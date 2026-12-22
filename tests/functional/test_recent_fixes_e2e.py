@@ -96,7 +96,9 @@ def test_approval_retry():
     check("拒绝原因包含重试次数", "3" in data.get("reject_reason", ""))
 
     # 1c: 空内容路径不递增 retry_count
-    req3 = ApprovalRequest(title="test_empty", target_file="", original_content="", proposed_content="")
+    req3 = ApprovalRequest(
+        title="test_empty", target_file="", original_content="", proposed_content=""
+    )
     rid3 = aq.submit(req3)
     ok, msg = aq.approve_and_apply(rid3)
     data = aq.get(rid3)
@@ -140,9 +142,10 @@ def test_package_validation():
 
     # 2d: 代码中有 import re 和正则校验
     from openakita.evolution import installer as _imod
+
     mod_src = Path(_imod.__file__).read_text(encoding="utf-8")
     check("installer 模块有 import re", "import re" in mod_src)
-    check("installer 模块有包名校验", "re.match(r\"^[a-zA-Z0-9_.-]+$\"" in mod_src.replace(" ", ""))
+    check("installer 模块有包名校验", 're.match(r"^[a-zA-Z0-9_.-]+$"' in mod_src.replace(" ", ""))
 
 
 # ====================================================================
@@ -193,6 +196,7 @@ async def test_async_file_read():
 
     # 3c: to_thread 包装存在 (代码层面)
     import inspect
+
     src = inspect.getsource(ExperimentLoop._generate_hypothesis)
     check("_generate_hypothesis 包含 asyncio.to_thread", "asyncio.to_thread" in src)
 

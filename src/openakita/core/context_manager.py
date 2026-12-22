@@ -324,10 +324,7 @@ class ContextManager:
         # Otherwise long-running tasks with many side tools see a large fixed
         # tools_tokens overhead and trip token-anomaly compaction prematurely.
         if tools:
-            effective_tools = [
-                t for t in tools
-                if not (isinstance(t, dict) and t.get("_deferred"))
-            ]
+            effective_tools = [t for t in tools if not (isinstance(t, dict) and t.get("_deferred"))]
         else:
             effective_tools = tools
         tools_tokens = self.estimate_tools_tokens(effective_tools)
@@ -605,9 +602,7 @@ class ContextManager:
 
         # 确定性 fallback：LLM 压缩失败或返回空时，使用规则压缩
         if not summary or len(summary) < 20:
-            logger.warning(
-                "[Compress] LLM summary failed or empty, using deterministic fallback"
-            )
+            logger.warning("[Compress] LLM summary failed or empty, using deterministic fallback")
             summary = self._deterministic_summarize(early_messages)
             if not summary:
                 summary = f"早期对话摘要（共 {len(early_messages)} 条消息，均与用户当前请求无关）"
@@ -635,37 +630,39 @@ class ContextManager:
                     _found = True
                     break
             if not _found:
-                compressed.insert(0, {
-                    "role": "user",
-                    "content": f"[初始目标] {_initial_goal}",
-                })
+                compressed.insert(
+                    0,
+                    {
+                        "role": "user",
+                        "content": f"[初始目标] {_initial_goal}",
+                    },
+                )
 
         compressed_tokens = self.estimate_messages_tokens(compressed)
 
         # 压缩健康检查：逐步减少保留轮数直到满足限制
-        _keep_rounds = int(
-            getattr(_settings, "soft_compress_keep_rounds", 8) or 8
-        )
+        _keep_rounds = int(getattr(_settings, "soft_compress_keep_rounds", 8) or 8)
         for _attempt in range(3):
             if compressed_tokens <= soft_limit:
                 break
             _keep_rounds = max(2, _keep_rounds // 2)
             recent_groups_reduced = groups[-_keep_rounds:]
-            recent_messages_reduced = [
-                msg for group in recent_groups_reduced for msg in group
-            ]
-            compressed = self._inject_summary_into_recent(
-                summary, recent_messages_reduced
-            )
+            recent_messages_reduced = [msg for group in recent_groups_reduced for msg in group]
+            compressed = self._inject_summary_into_recent(summary, recent_messages_reduced)
             if _initial_goal and len(compressed) > 1:
-                compressed.insert(0, {
-                    "role": "user",
-                    "content": f"[初始目标] {_initial_goal}",
-                })
+                compressed.insert(
+                    0,
+                    {
+                        "role": "user",
+                        "content": f"[初始目标] {_initial_goal}",
+                    },
+                )
             compressed_tokens = self.estimate_messages_tokens(compressed)
             logger.info(
                 "[CompressHealth] keep_rounds=%d, tokens=%d, soft_limit=%d",
-                _keep_rounds, compressed_tokens, soft_limit,
+                _keep_rounds,
+                compressed_tokens,
+                soft_limit,
             )
 
         if compressed_tokens <= soft_limit:
@@ -1356,7 +1353,8 @@ class ContextManager:
             # Remove orphaned tool_results from user messages
             if role == "user" and isinstance(content, list) and orphan_results:
                 filtered = [
-                    block for block in content
+                    block
+                    for block in content
                     if not (
                         isinstance(block, dict)
                         and block.get("type") == "tool_result"
@@ -1379,11 +1377,13 @@ class ContextManager:
                         and block.get("type") == "tool_use"
                         and block.get("id", "") in missing_results
                     ):
-                        stubs.append({
-                            "type": "tool_result",
-                            "tool_use_id": block["id"],
-                            "content": "[结果来自早期对话，已被压缩 — 参见上方摘要]",
-                        })
+                        stubs.append(
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": block["id"],
+                                "content": "[结果来自早期对话，已被压缩 — 参见上方摘要]",
+                            }
+                        )
                 if stubs:
                     result.append({"role": "user", "content": stubs})
 
@@ -1574,9 +1574,7 @@ class ContextManager:
         initial_goal = self._extract_initial_user_goal(dropped_messages)
 
         # 将被截断的完整对话历史写入磁盘供后续检索
-        saved_path = self._save_truncated_context(
-            dropped_messages, memory_manager=memory_manager
-        )
+        saved_path = self._save_truncated_context(dropped_messages, memory_manager=memory_manager)
 
         if self.estimate_messages_tokens(truncated) > hard_limit:
             max_chars_per_msg = (hard_limit * CHARS_PER_TOKEN) // max(len(truncated), 1)
@@ -1606,9 +1604,7 @@ class ContextManager:
         if initial_goal:
             context_note_parts.append(f"用户初始目标: {initial_goal}")
         if saved_path:
-            context_note_parts.append(
-                f"完整早期对话已存档: {saved_path}，可通过记忆检索获取"
-            )
+            context_note_parts.append(f"完整早期对话已存档: {saved_path}，可通过记忆检索获取")
         truncated.insert(
             0,
             {
@@ -1870,9 +1866,7 @@ class ContextManager:
             from pathlib import Path
 
             session_id = (
-                getattr(memory_manager, "_current_session_id", None)
-                if memory_manager
-                else None
+                getattr(memory_manager, "_current_session_id", None) if memory_manager else None
             ) or "unknown"
             ts = int(time.time())
             save_dir = Path("data") / "truncated_contexts"
@@ -1884,14 +1878,13 @@ class ContextManager:
             for msg in dropped_messages:
                 content = msg.get("content", "")
                 if isinstance(content, list):
-                    content = [
-                        b if isinstance(b, dict) else {"text": str(b)}
-                        for b in content
-                    ]
-                serializable.append({
-                    "role": msg.get("role", "unknown"),
-                    "content": content,
-                })
+                    content = [b if isinstance(b, dict) else {"text": str(b)} for b in content]
+                serializable.append(
+                    {
+                        "role": msg.get("role", "unknown"),
+                        "content": content,
+                    }
+                )
 
             with open(filepath, "w", encoding="utf-8") as f:
                 json.dump(
@@ -1982,6 +1975,7 @@ class ContextManager:
             import json
             import time
             from pathlib import Path
+
             save_dir = Path("data") / "compression_logs"
             save_dir.mkdir(parents=True, exist_ok=True)
             ts = int(time.time())
@@ -1994,7 +1988,8 @@ class ContextManager:
                 "method": method,
             }
             (save_dir / f"compress_{ts}.json").write_text(
-                json.dumps(entry, ensure_ascii=False), encoding="utf-8",
+                json.dumps(entry, ensure_ascii=False),
+                encoding="utf-8",
             )
         except Exception:
             pass

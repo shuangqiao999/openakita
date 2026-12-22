@@ -65,6 +65,7 @@ class EmbeddingHealthBreaker:
 
     def __init__(self, failure_threshold: int = 2, cooldown_seconds: float = 300):
         import time
+
         self.threshold = failure_threshold
         self.cooldown = cooldown_seconds
         self.failures = 0
@@ -112,12 +113,16 @@ class EmbeddingHealthBreaker:
             logger.warning(
                 "[LanceDBBackend] Embedding circuit OPEN "
                 "(failures=%d, cooldown=%ds, reason=%s) — search disabled temporarily",
-                self.failures, self.cooldown, reason,
+                self.failures,
+                self.cooldown,
+                reason,
             )
         elif self.failures < self.threshold:
             logger.warning(
                 "[LanceDBBackend] Embedding failure %d/%d: %s",
-                self.failures, self.threshold, reason,
+                self.failures,
+                self.threshold,
+                reason,
             )
 
 
@@ -179,8 +184,7 @@ class LanceDBBackend:
             self._lancedb = _mod
         except ImportError:
             logger.warning(
-                "[LanceDBBackend] lancedb not installed — "
-                "install with: pip install lancedb"
+                "[LanceDBBackend] lancedb not installed — install with: pip install lancedb"
             )
             return
         except Exception as e:
@@ -193,6 +197,7 @@ class LanceDBBackend:
     def _retry_on_conflict(self, op_name: str, fn, *args) -> None:
         """执行 LanceDB 写操作，遇 IncompatibleTransaction 自动重试(指数退避,最多3次)。"""
         import time
+
         for attempt in range(3):
             try:
                 fn(*args)
@@ -200,10 +205,12 @@ class LanceDBBackend:
             except Exception as e:
                 msg = str(e)
                 if "Incompatible transaction" in msg and attempt < 2:
-                    delay = 0.5 * (2 ** attempt)
+                    delay = 0.5 * (2**attempt)
                     logger.debug(
                         "[LanceDBBackend] %s conflict retry %d/3 after %.1fs",
-                        op_name, attempt + 1, delay,
+                        op_name,
+                        attempt + 1,
+                        delay,
                     )
                     time.sleep(delay)
                     continue
@@ -269,7 +276,8 @@ class LanceDBBackend:
                     )
                 except Exception as e:
                     logger.warning(
-                        "[LanceDBBackend] Episodes table corrupted: %s — dropping and will rebuild", e
+                        "[LanceDBBackend] Episodes table corrupted: %s — dropping and will rebuild",
+                        e,
                     )
                     self._episodes_table = None
                     self._episodes_enabled = False
@@ -336,7 +344,7 @@ class LanceDBBackend:
     def _create_index_sync(self) -> None:
         try:
             row_count = self._table.count_rows()
-            num_partitions = max(2, min(256, int(row_count ** 0.5)))
+            num_partitions = max(2, min(256, int(row_count**0.5)))
             dim = self._embedding_dim
             # Prefer sub-vector size 32-64 for best recall/speed tradeoff.
             # Try larger divisors first (fewer sub_vectors = less compression, better recall).
@@ -348,7 +356,11 @@ class LanceDBBackend:
             logger.info(
                 "[LanceDBBackend] Index creation started "
                 "(type=%s, rows=%d, dim=%d, partitions=%d, sub_vectors=%d)",
-                self._INDEX_TYPE, row_count, dim, num_partitions, num_sub,
+                self._INDEX_TYPE,
+                row_count,
+                dim,
+                num_partitions,
+                num_sub,
             )
             with self._lock:
                 self._table.create_index(
@@ -447,7 +459,7 @@ class LanceDBBackend:
             dim = self._read_table_dim_for(self._episodes_table)
             if dim <= 0:
                 return
-            num_partitions = max(2, min(128, int(row_count ** 0.5)))
+            num_partitions = max(2, min(128, int(row_count**0.5)))
             num_sub = 1
             for d in (64, 32, 16, 96, 48, 8, 128):
                 if dim % d == 0:
@@ -464,7 +476,11 @@ class LanceDBBackend:
             logger.info(
                 "[LanceDBBackend] Episodes index created "
                 "(type=%s, rows=%d, dim=%d, partitions=%d, sub_vectors=%d)",
-                self._INDEX_TYPE, row_count, dim, num_partitions, num_sub,
+                self._INDEX_TYPE,
+                row_count,
+                dim,
+                num_partitions,
+                num_sub,
             )
         except Exception as e:
             logger.debug("[LanceDBBackend] Episodes index creation skipped: %s", e)
@@ -477,22 +493,26 @@ class LanceDBBackend:
             return
         import pyarrow as pa
 
-        schema = pa.schema([
-            pa.field("id", pa.string()),
-            pa.field("vector", pa.list_(pa.float32(), embedding_dim)),
-            pa.field("content", pa.string()),
-            pa.field("metadata", pa.string()),
-            # Scope/owner columns enable native .where() pre-filtering so the
-            # vector search budget is spent on in-scope rows (recall) instead of
-            # relying solely on the post-hoc SQLite re-check.
-            pa.field("mtype", pa.string()),
-            pa.field("scope", pa.string()),
-            pa.field("scope_owner", pa.string()),
-            pa.field("user_id", pa.string()),
-            pa.field("workspace_id", pa.string()),
-        ])
+        schema = pa.schema(
+            [
+                pa.field("id", pa.string()),
+                pa.field("vector", pa.list_(pa.float32(), embedding_dim)),
+                pa.field("content", pa.string()),
+                pa.field("metadata", pa.string()),
+                # Scope/owner columns enable native .where() pre-filtering so the
+                # vector search budget is spent on in-scope rows (recall) instead of
+                # relying solely on the post-hoc SQLite re-check.
+                pa.field("mtype", pa.string()),
+                pa.field("scope", pa.string()),
+                pa.field("scope_owner", pa.string()),
+                pa.field("user_id", pa.string()),
+                pa.field("workspace_id", pa.string()),
+            ]
+        )
         self._table = self._db.create_table(
-            self._table_name(), schema=schema, mode="overwrite",
+            self._table_name(),
+            schema=schema,
+            mode="overwrite",
         )
         self._embedding_dim = embedding_dim
         self._enabled = True
@@ -522,6 +542,7 @@ class LanceDBBackend:
     ) -> str:
         """Build a LanceDB SQL-style WHERE for tenant/type pre-filtering.
         Values are single-quote escaped; empty result means 'no filter'."""
+
         def esc(v: str) -> str:
             return str(v).replace("'", "''")
 
@@ -562,9 +583,7 @@ class LanceDBBackend:
         try:
             self._ensure_table(new_dim)
         except Exception as e:
-            logger.error(
-                "[LanceDBBackend] Rebuild table failed for dim=%d: %s", new_dim, e
-            )
+            logger.error("[LanceDBBackend] Rebuild table failed for dim=%d: %s", new_dim, e)
             self._enabled = False
             return
 
@@ -579,9 +598,7 @@ class LanceDBBackend:
                 try:
                     self._on_rebuild()
                 except Exception as e:
-                    logger.warning(
-                        "[LanceDBBackend] on_rebuild callback failed: %s", e
-                    )
+                    logger.warning("[LanceDBBackend] on_rebuild callback failed: %s", e)
 
     # ── Embedding Model ──
 
@@ -633,11 +650,10 @@ class LanceDBBackend:
                     pass
                 if _retry < 2:
                     import time
+
                     time.sleep(3 + _retry * 2)
 
-            logger.error(
-                "[LanceDBBackend] Embedding readiness ping failed after 3 retries"
-            )
+            logger.error("[LanceDBBackend] Embedding readiness ping failed after 3 retries")
             self._mark_embedding_failure("readiness_ping")
             return None
         except Exception:
@@ -775,11 +791,7 @@ class LanceDBBackend:
                 return scored
             else:
                 with self._lock:
-                    q = (
-                        self._table.search(query_vec)
-                        .metric(self._METRIC)
-                        .limit(min(limit, 50))
-                    )
+                    q = self._table.search(query_vec).metric(self._METRIC).limit(min(limit, 50))
                     if where_str:
                         q = q.where(where_str)
                     results = q.to_list()
@@ -827,14 +839,16 @@ class LanceDBBackend:
         if vec is not None and len(vec) != vec_dim:
             logger.warning(
                 "[LanceDBBackend] Embedding dim mismatch: expected %d, got %d",
-                vec_dim, len(vec),
+                vec_dim,
+                len(vec),
             )
             vec_dim = len(vec)
 
         if self._table is not None and vec_dim != self._embedding_dim:
             logger.warning(
                 "[LanceDBBackend] Dim mismatch with existing table: vector=%d, table=%d",
-                vec_dim, self._embedding_dim,
+                vec_dim,
+                self._embedding_dim,
             )
 
         with self._lock:
@@ -862,18 +876,14 @@ class LanceDBBackend:
                     row_obj["scope"] = str(meta.get("scope", "") or "")
                     row_obj["scope_owner"] = str(meta.get("scope_owner", "") or "")
                     row_obj["user_id"] = str(meta.get("user_id", "default") or "default")
-                    row_obj["workspace_id"] = str(
-                        meta.get("workspace_id", "default") or "default"
-                    )
+                    row_obj["workspace_id"] = str(meta.get("workspace_id", "default") or "default")
                 self._retry_on_conflict("add", self._table.add, [row_obj])
                 self._flush_table()
                 self._create_index_async()
                 self._create_fts_index_async()
                 return True
             except Exception as e:
-                logger.warning(
-                    f"[LanceDBBackend] add failed for {memory_id[:8]}: {e}"
-                )
+                logger.warning(f"[LanceDBBackend] add failed for {memory_id[:8]}: {e}")
                 return False
 
     def delete(self, memory_id: str) -> bool:
@@ -884,9 +894,7 @@ class LanceDBBackend:
                 self._retry_on_conflict("delete", self._table.delete, f"id = '{memory_id}'")
             return True
         except Exception as e:
-            logger.warning(
-                f"[LanceDBBackend] delete failed for {memory_id[:8]}: {e}"
-            )
+            logger.warning(f"[LanceDBBackend] delete failed for {memory_id[:8]}: {e}")
             return False
         finally:
             # 删除后清理旧版本，失败不影响返回值
@@ -922,7 +930,8 @@ class LanceDBBackend:
         if vecs and vec_dim != len(vecs[0]):
             logger.warning(
                 "[LanceDBBackend] Embedding dim mismatch in batch: declared=%d, actual=%d",
-                vec_dim, len(vecs[0]),
+                vec_dim,
+                len(vecs[0]),
             )
             vec_dim = len(vecs[0])
 
@@ -1054,6 +1063,7 @@ class LanceDBBackend:
             return
         try:
             from datetime import timedelta
+
             table.optimize(cleanup_older_than=timedelta(hours=1))
         except TypeError:
             try:
@@ -1076,23 +1086,27 @@ class LanceDBBackend:
             return
         import pyarrow as pa
 
-        schema = pa.schema([
-            pa.field("id", pa.string()),
-            pa.field("vector", pa.list_(pa.float32(), embedding_dim)),
-            pa.field("session_id", pa.string()),
-            pa.field("summary", pa.string()),
-            pa.field("goal", pa.string()),
-            pa.field("started_at", pa.string()),
-            pa.field("ended_at", pa.string()),
-            pa.field("metadata", pa.string()),
-        ])
+        schema = pa.schema(
+            [
+                pa.field("id", pa.string()),
+                pa.field("vector", pa.list_(pa.float32(), embedding_dim)),
+                pa.field("session_id", pa.string()),
+                pa.field("summary", pa.string()),
+                pa.field("goal", pa.string()),
+                pa.field("started_at", pa.string()),
+                pa.field("ended_at", pa.string()),
+                pa.field("metadata", pa.string()),
+            ]
+        )
         tbl_name = self._episodes_table_name()
         try:
             if tbl_name in self._db.list_tables():
                 self._episodes_table = self._db.open_table(tbl_name)
             else:
                 self._episodes_table = self._db.create_table(
-                    tbl_name, schema=schema, mode="create",
+                    tbl_name,
+                    schema=schema,
+                    mode="create",
                 )
             self._episodes_enabled = True
             logger.info(
@@ -1100,15 +1114,11 @@ class LanceDBBackend:
                 embedding_dim,
             )
         except Exception as e:
-            logger.warning(
-                "[LanceDBBackend] Failed to ensure episodes table: %s", e
-            )
+            logger.warning("[LanceDBBackend] Failed to ensure episodes table: %s", e)
             self._episodes_table = None
             self._episodes_enabled = False
 
-    def upsert_episode(
-        self, episode_id: str, summary_text: str, meta: dict | None = None
-    ) -> bool:
+    def upsert_episode(self, episode_id: str, summary_text: str, meta: dict | None = None) -> bool:
         if not self._lancedb:
             return False
         embedder = self._get_embedder()
@@ -1132,7 +1142,8 @@ class LanceDBBackend:
         if vec is not None and len(vec) != vec_dim:
             logger.warning(
                 "[LanceDBBackend] upsert_episode dim mismatch: expected %d, got %d",
-                vec_dim, len(vec),
+                vec_dim,
+                len(vec),
             )
             vec_dim = len(vec)
 
@@ -1143,9 +1154,7 @@ class LanceDBBackend:
                 try:
                     self._ensure_episodes_table(vec_dim)
                 except Exception as e:
-                    logger.warning(
-                        "[LanceDBBackend] Auto-create episodes table failed: %s", e
-                    )
+                    logger.warning("[LanceDBBackend] Auto-create episodes table failed: %s", e)
                     return False
 
             if self._episodes_table is None:
@@ -1157,7 +1166,8 @@ class LanceDBBackend:
                 if tbl_dim > 0 and tbl_dim != vec_dim:
                     logger.warning(
                         "[LanceDBBackend] Episodes table dim changed: %d -> %d, rebuilding",
-                        tbl_dim, vec_dim,
+                        tbl_dim,
+                        vec_dim,
                     )
                     try:
                         self._db.drop_table(self._episodes_table_name())
@@ -1170,7 +1180,8 @@ class LanceDBBackend:
                     except Exception as e:
                         logger.warning(
                             "[LanceDBBackend] Episodes table recreate failed: %s — "
-                            "vectors will be backfilled on restart", e
+                            "vectors will be backfilled on restart",
+                            e,
                         )
                         return False
                     # Mark for backfill: table is empty, needs repopulation
@@ -1187,16 +1198,20 @@ class LanceDBBackend:
                     self._episodes_table.delete(f"id = '{episode_id}'")
                 except Exception:
                     pass
-                self._episodes_table.add([{
-                    "id": episode_id,
-                    "vector": vec,
-                    "session_id": (meta or {}).get("session_id", ""),
-                    "summary": summary_text,
-                    "goal": (meta or {}).get("goal", ""),
-                    "started_at": (meta or {}).get("started_at", ""),
-                    "ended_at": (meta or {}).get("ended_at", ""),
-                    "metadata": meta_str,
-                }])
+                self._episodes_table.add(
+                    [
+                        {
+                            "id": episode_id,
+                            "vector": vec,
+                            "session_id": (meta or {}).get("session_id", ""),
+                            "summary": summary_text,
+                            "goal": (meta or {}).get("goal", ""),
+                            "started_at": (meta or {}).get("started_at", ""),
+                            "ended_at": (meta or {}).get("ended_at", ""),
+                            "metadata": meta_str,
+                        }
+                    ]
+                )
                 try:
                     self._episodes_table.cleanup_old_versions()
                 except Exception:
@@ -1208,9 +1223,7 @@ class LanceDBBackend:
                 logger.warning("[LanceDBBackend] upsert_episode failed: %s", e)
                 return False
 
-    def search_episodes(
-        self, query_text: str, limit: int = 10
-    ) -> list[dict]:
+    def search_episodes(self, query_text: str, limit: int = 10) -> list[dict]:
         if not self.episodes_available:
             return []
         if not self._breakers["episodes"].is_healthy():
@@ -1249,15 +1262,17 @@ class LanceDBBackend:
                 distance = row.get("_distance", 1.0)
                 score = float(1.0 - distance / 2.0)
                 score = max(0.0, min(1.0, score))
-                out.append({
-                    "id": doc_id,
-                    "session_id": row.get("session_id", ""),
-                    "summary": row.get("summary", ""),
-                    "goal": row.get("goal", ""),
-                    "started_at": row.get("started_at", ""),
-                    "ended_at": row.get("ended_at", ""),
-                    "_score": score,
-                })
+                out.append(
+                    {
+                        "id": doc_id,
+                        "session_id": row.get("session_id", ""),
+                        "summary": row.get("summary", ""),
+                        "goal": row.get("goal", ""),
+                        "started_at": row.get("started_at", ""),
+                        "ended_at": row.get("ended_at", ""),
+                        "_score": score,
+                    }
+                )
             return out
         except Exception as e:
             logger.warning("[LanceDBBackend] search_episodes failed: %s", e)
@@ -1282,6 +1297,7 @@ class LanceDBBackend:
                 if table is not None:
                     try:
                         from datetime import timedelta
+
                         table.optimize(cleanup_older_than=timedelta(0), delete_unverified=True)
                         logger.info("[LanceDBBackend] %s optimize completed", tbl_attr)
                     except TypeError:

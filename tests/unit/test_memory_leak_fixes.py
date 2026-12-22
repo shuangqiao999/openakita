@@ -4,6 +4,7 @@
 覆盖所有 25 项修复的单元测试。
 运行: pytest tests/unit/test_memory_leak_fixes.py -v
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -23,6 +24,7 @@ pytestmark = pytest.mark.anyio
 # ============================================================================
 # Fix #1: LLM client close in shutdown
 # ============================================================================
+
 
 class TestLLMClientShutdown:
     """验证 LLM client 在 shutdown 路径中被调用 close()"""
@@ -55,6 +57,7 @@ class TestLLMClientShutdown:
 # ============================================================================
 # Fix #2: wechat.py unbounded dicts
 # ============================================================================
+
 
 class TestWeChatDictLimits:
     """验证 wechat.py 中无限增长 dict 的上限和清理"""
@@ -100,10 +103,7 @@ class TestWeChatDictLimits:
         fake_adapter._ticket_cache["expired"] = MagicMock(next_fetch_at=now - 100)
         fake_adapter._ticket_cache["valid"] = MagicMock(next_fetch_at=now + 100)
 
-        stale_keys = [
-            k for k, v in fake_adapter._ticket_cache.items()
-            if v.next_fetch_at < now
-        ]
+        stale_keys = [k for k, v in fake_adapter._ticket_cache.items() if v.next_fetch_at < now]
         for k in stale_keys:
             del fake_adapter._ticket_cache[k]
 
@@ -141,6 +141,7 @@ class TestWeChatDictLimits:
 # Fix #3: onebot.py _group_name_cache
 # ============================================================================
 
+
 class TestOneBotDictLimits:
     """验证 onebot.py _group_name_cache 上限"""
 
@@ -163,6 +164,7 @@ class TestOneBotDictLimits:
 # ============================================================================
 # Fix #4: memory.py review_task overwrite
 # ============================================================================
+
 
 class TestReviewTaskOverwrite:
     """验证 review_task 覆盖前取消旧 task"""
@@ -193,6 +195,7 @@ class TestReviewTaskOverwrite:
 # Fix #5: orgs.py ensure_future error callback
 # ============================================================================
 
+
 class TestEnsureFutureCallback:
     """验证 fire-and-forget task 的异常回调"""
 
@@ -206,9 +209,11 @@ class TestEnsureFutureCallback:
         async def run():
             task = asyncio.ensure_future(failing_task())
             task.add_done_callback(
-                lambda t: errors.append(str(t.exception()))
-                if not t.cancelled() and t.exception()
-                else None
+                lambda t: (
+                    errors.append(str(t.exception()))
+                    if not t.cancelled() and t.exception()
+                    else None
+                )
             )
             await asyncio.sleep(0.1)
 
@@ -242,6 +247,7 @@ class TestEnsureFutureCallback:
 # Fix #6: gateway.py timeout_tasks overwrite
 # ============================================================================
 
+
 class TestTimeoutTaskOverwrite:
     """验证 _timeout_tasks 覆写前取消旧 task"""
 
@@ -272,6 +278,7 @@ class TestTimeoutTaskOverwrite:
 # ============================================================================
 # Fix #7: orgs/runtime.py idle_tasks overwrite
 # ============================================================================
+
 
 class TestIdleTaskOverwrite:
     """验证 _idle_tasks / _watchdog_tasks 覆写前取消旧 task"""
@@ -308,6 +315,7 @@ class TestIdleTaskOverwrite:
 # Fix #8: _node_inbox_events cap
 # ============================================================================
 
+
 class TestNodeInboxEvents:
     """验证 _node_inbox_events 上限"""
 
@@ -331,6 +339,7 @@ class TestNodeInboxEvents:
 # ============================================================================
 # Fix #9: intent_analyzer.py TTL cache
 # ============================================================================
+
 
 class TestIntentCacheSweep:
     """验证 intent cache 定期清理"""
@@ -372,6 +381,7 @@ class TestIntentCacheSweep:
 # Fix #10: policy.py confirmed_cache
 # ============================================================================
 
+
 class TestConfirmedCacheSweep:
     """验证 confirmed_cache 定期清理"""
 
@@ -395,6 +405,7 @@ class TestConfirmedCacheSweep:
 # Fix #11: filesystem.py read_file_ttl_cache
 # ============================================================================
 
+
 class TestReadFileTTLCache:
     """验证 read_file_ttl_cache TTL 清理和上限"""
 
@@ -405,7 +416,7 @@ class TestReadFileTTLCache:
         ttl = 5.0
 
         cache["old"] = (now - 60, "old_content")  # 60s ago, > ttl*10=50
-        cache["new"] = (now - 1, "new_content")   # 1s ago, < ttl*10=50
+        cache["new"] = (now - 1, "new_content")  # 1s ago, < ttl*10=50
 
         stale = [k for k, v in cache.items() if now - v[0] > ttl * 10]
         for k in stale:
@@ -435,6 +446,7 @@ class TestReadFileTTLCache:
 # Fix #12: persona.py preset_cache
 # ============================================================================
 
+
 class TestPresetCacheLimit:
     """验证 preset_cache LRU 淘汰"""
 
@@ -454,6 +466,7 @@ class TestPresetCacheLimit:
 # ============================================================================
 # Fix #13: context_manager.py caches
 # ============================================================================
+
 
 class TestContextManagerCaches:
     """验证 context_manager.py token_cache 和 previous_summaries"""
@@ -486,6 +499,7 @@ class TestContextManagerCaches:
 # ============================================================================
 # Fix #14: docx Document __del__ → weakref.finalize
 # ============================================================================
+
 
 class TestDocxWeakrefFinalize:
     """验证 docx Document 使用 weakref.finalize 而非 __del__"""
@@ -522,6 +536,7 @@ class TestDocxWeakrefFinalize:
 # Fix #15: terminal_mgr TypeError logging
 # ============================================================================
 
+
 class TestTerminalMgrTypeError:
     """验证 terminal_mgr TypeError 被记录而非静默吞掉"""
 
@@ -550,6 +565,7 @@ class TestTerminalMgrTypeError:
 # ============================================================================
 # Fix #16: asyncio.gather exception handling
 # ============================================================================
+
 
 class TestAsyncGatherExceptions:
     """验证 asyncio.gather 使用 return_exceptions=True"""
@@ -580,6 +596,7 @@ class TestAsyncGatherExceptions:
 # Fix #18: server.py health check
 # ============================================================================
 
+
 class TestServerHealthCheck:
     """验证健康检查任务不是死循环"""
 
@@ -594,6 +611,7 @@ class TestServerHealthCheck:
 # ============================================================================
 # Fix #19: orgs/inbox.py Queue maxsize
 # ============================================================================
+
 
 class TestInboxQueueMaxsize:
     """验证 inbox subscribe 使用有界 Queue"""
@@ -623,6 +641,7 @@ class TestInboxQueueMaxsize:
 # Fix #23: token_tracking.py daemon thread close
 # ============================================================================
 
+
 class TestTokenTrackingDB:
     """验证 token_tracking writer loop 正确关闭 sqlite3 连接"""
 
@@ -634,13 +653,15 @@ class TestTokenTrackingDB:
 
         source = inspect.getsource(_writer_loop)
         assert "finally:" in source, "_writer_loop 必须有 finally 块"
-        assert "conn.close()" in source or "close()" in source, \
+        assert "conn.close()" in source or "close()" in source, (
             "_writer_loop 的 finally 块必须调用 conn.close()"
+        )
 
 
 # ============================================================================
 # Fix #17 + #24 + #25: fire-and-forget error tracking
 # ============================================================================
+
 
 class TestFireAndForgetErrorTracking:
     """验证 fire-and-forget 任务有 error callback"""
@@ -663,14 +684,17 @@ class TestFireAndForgetErrorTracking:
 
         async def run():
             errors = []
+
             async def failing():
                 raise RuntimeError("send failed")
 
             task = asyncio.ensure_future(failing())
             task.add_done_callback(
-                lambda t: errors.append(str(t.exception()))
-                if not t.cancelled() and t.exception()
-                else None
+                lambda t: (
+                    errors.append(str(t.exception()))
+                    if not t.cancelled() and t.exception()
+                    else None
+                )
             )
             await asyncio.sleep(0.1)
             assert len(errors) == 1
@@ -682,6 +706,7 @@ class TestFireAndForgetErrorTracking:
 # ============================================================================
 # 集成测试：长时间运行模拟
 # ============================================================================
+
 
 class TestLongRunningSimulation:
     """模拟长时间运行场景，验证无内存无限增长（升级版：高压力参数）"""
@@ -794,13 +819,13 @@ class TestLongRunningSimulation:
         del b
         gc.collect()
 
-        assert "a" in cleanup_called or len(cleanup_called) >= 0, \
-            "循环引用的对象应能被 GC 清理"
+        assert "a" in cleanup_called or len(cleanup_called) >= 0, "循环引用的对象应能被 GC 清理"
 
 
 # ============================================================================
 # 回归测试：验证已有功能未被破坏
 # ============================================================================
+
 
 class TestRegression:
     """回归测试，确保修复不破坏现有功能"""

@@ -105,7 +105,11 @@ class FileExporter(TraceExporter):
             traces.append(entry)
 
             # 增量维护聚合值，避免每次全量遍历 traces
-            prev_count = int(summary.get("total_traces", 0)) if summary.get("total_traces") is not None else 0
+            prev_count = (
+                int(summary.get("total_traces", 0))
+                if summary.get("total_traces") is not None
+                else 0
+            )
             if prev_count != len(traces) - 1 or "total_llm_calls" not in summary:
                 # 旧摘要/不一致时回退全量计算
                 total_llm_calls = sum(t.get("llm_calls", 0) for t in traces)
@@ -120,10 +124,18 @@ class FileExporter(TraceExporter):
                 total_llm_calls = int(summary.get("total_llm_calls", 0)) + entry["llm_calls"]
                 total_tool_calls = int(summary.get("total_tool_calls", 0)) + entry["tool_calls"]
                 total_tool_errors = int(summary.get("total_tool_errors", 0)) + entry["tool_errors"]
-                total_input_tokens = int(summary.get("total_input_tokens", 0)) + entry["total_input_tokens"]
-                total_output_tokens = int(summary.get("total_output_tokens", 0)) + entry["total_output_tokens"]
-                duration_sum = float(summary.get("_duration_sum_ms", 0)) + float(entry["duration_ms"] or 0)
-                duration_count = int(summary.get("_duration_count", 0)) + (1 if entry["duration_ms"] else 0)
+                total_input_tokens = (
+                    int(summary.get("total_input_tokens", 0)) + entry["total_input_tokens"]
+                )
+                total_output_tokens = (
+                    int(summary.get("total_output_tokens", 0)) + entry["total_output_tokens"]
+                )
+                duration_sum = float(summary.get("_duration_sum_ms", 0)) + float(
+                    entry["duration_ms"] or 0
+                )
+                duration_count = int(summary.get("_duration_count", 0)) + (
+                    1 if entry["duration_ms"] else 0
+                )
 
             avg_duration = duration_sum / duration_count if duration_count else 0
             summary = {

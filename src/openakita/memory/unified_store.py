@@ -188,6 +188,7 @@ class UnifiedStore:
         tag_file = getattr(self, "_tag_file_to_write", None)
         if tag_file is not None:
             import time as _time_module
+
             try:
                 tag_file.write_text(str(int(_time_module.time())))
                 logger.debug("[UnifiedStore] Backfill tag written")
@@ -339,6 +340,7 @@ class UnifiedStore:
         # 成功后写入 tag，防止部分失败后 24h 无法重试
         if tag_file is not None:
             import time as _time_module
+
             try:
                 tag_file.write_text(str(int(_time_module.time())))
             except OSError:
@@ -541,7 +543,8 @@ class UnifiedStore:
                     self.db.update_memory(
                         mid,
                         {
-                            "access_count": (self.db.get_memory(mid) or {}).get("access_count", 0) + 1,
+                            "access_count": (self.db.get_memory(mid) or {}).get("access_count", 0)
+                            + 1,
                             "last_accessed_at": now,
                         },
                     )

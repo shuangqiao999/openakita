@@ -4,6 +4,7 @@ LMStudio 9B 集成测试 — 验证内存泄漏修复在真实 LLM 上的行为
 运行前提: LMStudio 在 localhost:1234 上运行 qwen/qwen3.5-9b
 运行方式: pytest tests/integration/test_lmstudio_memory_fixes.py -v -s
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -29,17 +30,19 @@ LMSTUDIO_BASE = "http://localhost:1234/v1"
 LMSTUDIO_MODEL = "qwen/qwen3.5-9b"
 
 # 高压力参数
-REPEATED_OPEN_CLOSE_ROUNDS = 20      # 原 5
-CONCURRENT_ROUNDS = 10               # 原 3
-CONCURRENT_PER_ROUND = 10            # 原 5
-LONG_CONTEXT_TURNS = 20              # 原 8
-FULL_LIFECYCLE_CYCLES = 10           # 原 3
-POOL_SATURATION_CONCURRENT = 50      # 新增
+REPEATED_OPEN_CLOSE_ROUNDS = 20  # 原 5
+CONCURRENT_ROUNDS = 10  # 原 3
+CONCURRENT_PER_ROUND = 10  # 原 5
+LONG_CONTEXT_TURNS = 20  # 原 8
+FULL_LIFECYCLE_CYCLES = 10  # 原 3
+POOL_SATURATION_CONCURRENT = 50  # 新增
+
 
 # 跳过条件：LMStudio 不可用时跳过全部
 def _lmstudio_available() -> bool:
     try:
         import urllib.request
+
         urllib.request.urlopen(f"{LMSTUDIO_BASE}/models", timeout=3)
         return True
     except Exception:
@@ -48,13 +51,14 @@ def _lmstudio_available() -> bool:
 
 lmstudio_required = pytest.mark.skipif(
     not _lmstudio_available(),
-    reason="LMStudio 未运行，跳过集成测试 (启动: lmstudio serve --model qwen/qwen3.5-9b)"
+    reason="LMStudio 未运行，跳过集成测试 (启动: lmstudio serve --model qwen/qwen3.5-9b)",
 )
 
 
 # ============================================================================
 # 测试 1: httpx 连接关闭验证
 # ============================================================================
+
 
 @lmstudio_required
 class TestConnectionClose:
@@ -107,9 +111,7 @@ class TestConnectionClose:
             LLMRequest(messages=[Message(role="user", content="Say OK")], max_tokens=20)
         )
         text = resp.text
-        assert "OK" in text.upper() or text.strip(), (
-            f"LLM 应正常响应，实际: {text[:100]}"
-        )
+        assert "OK" in text.upper() or text.strip(), f"LLM 应正常响应，实际: {text[:100]}"
         print(f"  [OK] LLM response: {text.strip()}")
         print(f"  [OK] Tokens used: {resp.usage}")
 
@@ -149,6 +151,7 @@ class TestConnectionClose:
 # 测试 2: 上下文溢出恢复链路
 # ============================================================================
 
+
 @lmstudio_required
 class TestContextOverflowRecovery:
     """验证上下文溢出后的级联恢复机制"""
@@ -180,7 +183,9 @@ class TestContextOverflowRecovery:
 
             if resp.status_code >= 400 or "error" in data:
                 error_msg = str(data.get("error", "")).lower()
-                print(f"  [OK] 模型正确拒绝了超大输入: status={resp.status_code}, error={error_msg[:100]}")
+                print(
+                    f"  [OK] 模型正确拒绝了超大输入: status={resp.status_code}, error={error_msg[:100]}"
+                )
             elif "choices" in data:
                 content = data["choices"][0]["message"]["content"]
                 tokens = data.get("usage", {}).get("total_tokens", 0)
@@ -228,6 +233,7 @@ class TestContextOverflowRecovery:
 # 测试 3: 长时间运行稳定性
 # ============================================================================
 
+
 @lmstudio_required
 class TestLongRunningStability:
     """模拟长时间运行，观测内存/连接稳定性"""
@@ -235,6 +241,7 @@ class TestLongRunningStability:
     @pytest.mark.asyncio
     async def test_concurrent_requests_stability(self):
         """验证并发请求下连接不泄漏（{CONCURRENT_ROUNDS}轮×{CONCURRENT_PER_ROUND}）"""
+
         async def single_request(i: int) -> dict:
             async with httpx.AsyncClient(timeout=60) as client:
                 resp = await client.post(
@@ -256,17 +263,23 @@ class TestLongRunningStability:
             err = sum(1 for r in results if isinstance(r, Exception))
             total_ok += ok
             total_err += err
-            print(f"  Round {round_num}: {ok}/{CONCURRENT_PER_ROUND} OK" + (f", {err} errors" if err else ""))
+            print(
+                f"  Round {round_num}: {ok}/{CONCURRENT_PER_ROUND} OK"
+                + (f", {err} errors" if err else "")
+            )
 
         assert total_ok >= CONCURRENT_ROUNDS * CONCURRENT_PER_ROUND * 0.8, (
             f"至少 80% 成功，实际 {total_ok}/{CONCURRENT_ROUNDS * CONCURRENT_PER_ROUND}"
         )
         gc.collect()
-        print(f"  [OK] {CONCURRENT_ROUNDS}×{CONCURRENT_PER_ROUND} 并发完成 (OK={total_ok}, ERR={total_err})")
+        print(
+            f"  [OK] {CONCURRENT_ROUNDS}×{CONCURRENT_PER_ROUND} 并发完成 (OK={total_ok}, ERR={total_err})"
+        )
 
     @pytest.mark.asyncio
     async def test_connection_pool_saturation(self):
         """验证连接池压力不崩溃（{POOL_SATURATION_CONCURRENT} 并发）"""
+
         async def single_request(i: int) -> str:
             async with httpx.AsyncClient(timeout=120) as client:
                 resp = await client.post(
@@ -291,12 +304,19 @@ class TestLongRunningStability:
     @pytest.mark.asyncio
     async def test_long_context_stability(self):
         """验证逐步积累上下文时不崩溃（{LONG_CONTEXT_TURNS} 轮）"""
-        history = [{"role": "system", "content": "You are a helpful assistant. Keep responses brief."}]
+        history = [
+            {"role": "system", "content": "You are a helpful assistant. Keep responses brief."}
+        ]
         context_sizes = []
 
         async with httpx.AsyncClient(timeout=120) as client:
             for turn in range(LONG_CONTEXT_TURNS):
-                history.append({"role": "user", "content": f"Turn {turn}: What is {turn}*{turn}? Reply in 5 words."})
+                history.append(
+                    {
+                        "role": "user",
+                        "content": f"Turn {turn}: What is {turn}*{turn}? Reply in 5 words.",
+                    }
+                )
                 resp = await client.post(
                     f"{LMSTUDIO_BASE}/chat/completions",
                     json={
@@ -323,13 +343,16 @@ class TestLongRunningStability:
 
         if len(context_sizes) >= 3:
             growth = context_sizes[-1] - context_sizes[0]
-            print(f"  [OK] 上下文从 {context_sizes[0]} 增长到 {context_sizes[-1]} tokens (Δ={growth})")
+            print(
+                f"  [OK] 上下文从 {context_sizes[0]} 增长到 {context_sizes[-1]} tokens (Δ={growth})"
+            )
             assert growth >= 0, "上下文 tokens 不应减少"
 
 
 # ============================================================================
 # 测试 4: memory_manager close 端到端验证
 # ============================================================================
+
 
 @lmstudio_required
 class TestMemoryManagerClose:
@@ -373,6 +396,7 @@ class TestMemoryManagerClose:
 # 测试 5: dict/cache 在真实使用后的内存回收
 # ============================================================================
 
+
 @lmstudio_required
 class TestCacheMemoryAfterLLMUse:
     """验证使用 LLM 后缓存对象可被 GC"""
@@ -404,14 +428,13 @@ class TestCacheMemoryAfterLLMUse:
         refs_after = gc.get_count()[0]
         print(f"  GC generations before: {refs_before}, after: {refs_after}")
         # 不应有大量的未回收对象
-        assert abs(refs_after - refs_before) < 100, (
-            "使用后 GC 代际不应显著增加"
-        )
+        assert abs(refs_after - refs_before) < 100, "使用后 GC 代际不应显著增加"
 
 
 # ============================================================================
 # 测试 6: Token estimation + context budget
 # ============================================================================
+
 
 @lmstudio_required
 class TestContextBudgetWithLLM:
@@ -423,7 +446,9 @@ class TestContextBudgetWithLLM:
 
         eps, _, _, _ = load_endpoints_config()
         ep = eps[0]
-        assert ep.context_window == 16384, f"LMStudio 9B 默认上下文应为 16384，实际: {ep.context_window}"
+        assert ep.context_window == 16384, (
+            f"LMStudio 9B 默认上下文应为 16384，实际: {ep.context_window}"
+        )
         print(f"  [OK] Context window: {ep.context_window}")
 
     @pytest.mark.asyncio
@@ -451,6 +476,7 @@ class TestContextBudgetWithLLM:
 # ============================================================================
 # 测试 7: 综合端到端验证
 # ============================================================================
+
 
 @lmstudio_required
 class TestEndToEnd:
@@ -492,6 +518,7 @@ class TestEndToEnd:
 # 测试 8: 内存 RSS 观测
 # ============================================================================
 
+
 @lmstudio_required
 class TestMemoryRSS:
     """观测真实进程内存变化"""
@@ -503,9 +530,15 @@ class TestMemoryRSS:
         def get_rss_mb() -> float:
             try:
                 result = subprocess.run(
-                    ["powershell", "-NoProfile", "-Command",
-                     "(Get-Process -Id $pid).WorkingSet64 / 1MB"],
-                    capture_output=True, text=True, timeout=5,
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-Command",
+                        "(Get-Process -Id $pid).WorkingSet64 / 1MB",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
                 )
                 return float(result.stdout.strip())
             except Exception:
@@ -543,9 +576,15 @@ class TestMemoryRSS:
         def get_rss_mb() -> float:
             try:
                 result = subprocess.run(
-                    ["powershell", "-NoProfile", "-Command",
-                     "(Get-Process -Id $pid).WorkingSet64 / 1MB"],
-                    capture_output=True, text=True, timeout=5,
+                    [
+                        "powershell",
+                        "-NoProfile",
+                        "-Command",
+                        "(Get-Process -Id $pid).WorkingSet64 / 1MB",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
                 )
                 return float(result.stdout.strip())
             except Exception:
@@ -607,6 +646,7 @@ class TestEmbeddingModel:
     @pytest.mark.asyncio
     async def test_embedding_batch_no_leak(self):
         """验证批量嵌入调用后无连接泄漏"""
+
         async def single_embed(i: int):
             async with httpx.AsyncClient(timeout=60) as client:
                 resp = await client.post(

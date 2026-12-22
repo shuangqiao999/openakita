@@ -77,7 +77,9 @@ class TaskGraph:
                         if dfs(dep_id):
                             return True
                     elif dep_id in recursion_stack:
-                        errors.append(f"circular dependency detected involving '{task_id}' -> '{dep_id}'")
+                        errors.append(
+                            f"circular dependency detected involving '{task_id}' -> '{dep_id}'"
+                        )
                         return True
             recursion_stack.discard(task_id)
             return False

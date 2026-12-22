@@ -421,7 +421,6 @@ class LLMProvider(ABC):
 
         return classify_error_text(error)
 
-
     @abstractmethod
     async def chat(self, request: LLMRequest) -> LLMResponse:
         """
@@ -509,6 +508,7 @@ class LLMProvider(ABC):
 
     def __repr__(self) -> str:
         return f"<{self.__class__.__name__} name={self.name} model={self.model}>"
+
 
 # ---------------------------------------------------------------------------
 # Shared provider HTTP helpers
@@ -608,6 +608,7 @@ async def ensure_provider_http_client(
     provider._client_loop_id = current_loop_id
     return provider._client
 
+
 # ---------------------------------------------------------------------------
 # Shared upstream error helpers (moved from openai.py)
 # ---------------------------------------------------------------------------
@@ -630,11 +631,7 @@ def _is_empty_response_error(error: str) -> bool:
     err_lower = error.lower()
     if "stream" in err_lower:
         return False
-    return (
-        "empty response" in err_lower
-        or "no choices" in err_lower
-        or "no output" in err_lower
-    )
+    return "empty response" in err_lower or "no choices" in err_lower or "no output" in err_lower
 
 
 def _humanize_upstream_error(status: int, body: str) -> str:
@@ -665,16 +662,11 @@ def _humanize_upstream_error(status: int, body: str) -> str:
             "请尝试换一种表述、清空对话上下文，或切换到对内容审核更宽松的模型端点。"
         )
 
-    if (
-        "invalidparameter" in body_l
-        and (
-            "url" in body_l
-            or "image" in body_l
-            or "vision" in body_l
-        )
+    if "invalidparameter" in body_l and (
+        "url" in body_l or "image" in body_l or "vision" in body_l
     ):
         return "云端模型未能访问到您发送的图片（图片需可公网访问或采用内嵌方式），请稍后重试或更换更小的图片"
-    if "appidnoautherror" in body_l or "code\":11200" in body_l or "code\":\"11200" in body_l:
+    if "appidnoautherror" in body_l or 'code":11200' in body_l or 'code":"11200' in body_l:
         return (
             "讯飞模型授权或额度异常 (xfyun_auth_or_quota, AppIdNoAuthError/code 11200)。"
             "请检查 Coding Plan 订阅、模型权限和当日用量。"
@@ -697,7 +689,6 @@ def _humanize_upstream_error(status: int, body: str) -> str:
     if status >= 500:
         return f"云端服务暂时不可用 (HTTP {status})，请稍后重试"
     return f"云端模型调用失败 (HTTP {status})"
-
 
 
 def raise_provider_http_error(

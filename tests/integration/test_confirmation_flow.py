@@ -46,11 +46,14 @@ class TestConfirmationStatePersistence:
         ctx = SessionContext()
         ctx.set_variable("awaiting_confirmation", True)
         ctx.set_variable("awaiting_confirmation_since", _time.time())
-        ctx.set_variable("pending_task_snapshot", {
-            "assistant_message": "请确认是否继续",
-            "tool_calls": [],
-            "timestamp": _time.time(),
-        })
+        ctx.set_variable(
+            "pending_task_snapshot",
+            {
+                "assistant_message": "请确认是否继续",
+                "tool_calls": [],
+                "timestamp": _time.time(),
+            },
+        )
 
         assert ctx.get_variable("awaiting_confirmation") is True
         assert ctx.get_variable("awaiting_confirmation_since") is not None
@@ -188,8 +191,7 @@ class TestSystemMessageInjection:
         _inject = {
             "role": "system",
             "content": (
-                "用户已确认你的请求。请继续执行之前的任务，"
-                "不要重复确认，不要重新介绍自己。"
+                "用户已确认你的请求。请继续执行之前的任务，不要重复确认，不要重新介绍自己。"
             ),
         }
         if len(messages) >= 2:

@@ -6,6 +6,7 @@ Uses local LMStudio embedding model:
   - API:   http://127.0.0.1:1234/v1
   - Dims:  768
 """
+
 import json
 import os
 import shutil
@@ -35,6 +36,7 @@ def check_lmstudio():
 
 def setup_embedding_config():
     from openakita.config import settings
+
     settings.embedding_model = "api"
     settings.embedding_provider = "openai"
     settings.embedding_api_provider = "openai"
@@ -102,7 +104,14 @@ def insert_sqlite_episodes(db_path: Path, count: int):
         conn.execute(
             "INSERT OR IGNORE INTO episodes (id, session_id, summary, goal, outcome, started_at, ended_at) "
             "VALUES (?, ?, ?, ?, 'completed', ?, ?)",
-            (f"ep-{i:04d}", f"sess-{i:02d}", f"对话摘要 {i}: 测试记忆系统向量化回填", f"目标{i}", now, now),
+            (
+                f"ep-{i:04d}",
+                f"sess-{i:02d}",
+                f"对话摘要 {i}: 测试记忆系统向量化回填",
+                f"目标{i}",
+                now,
+                now,
+            ),
         )
     conn.commit()
     conn.close()
@@ -110,6 +119,7 @@ def insert_sqlite_episodes(db_path: Path, count: int):
 
 if __name__ == "__main__":
     import logging
+
     logging.basicConfig(level=logging.INFO)
     logger = logging.getLogger(__name__)
 
@@ -154,14 +164,19 @@ if __name__ == "__main__":
 
         # ── 2. Single add + search ──
         print("2. Single add + search...")
-        backend.add("test-1", "OpenAkita是一个多智能体AI助手平台", {"type": "fact", "scope": "global"})
+        backend.add(
+            "test-1", "OpenAkita是一个多智能体AI助手平台", {"type": "fact", "scope": "global"}
+        )
         results = backend.search("多智能体AI助手", limit=3)
         chk("search finds added", any(r[0] == "test-1" for r in results))
 
         # ── 3. Batch add → flush counter (P3) ──
         print("3. Batch add 120 items (P3: batch-flush per 50)...")
         backend._flush_counter = 0
-        items = [{"id": f"b-{i:04d}", "content": f"批量测试{i} " * 5, "metadata": {"type": "fact"}} for i in range(120)]
+        items = [
+            {"id": f"b-{i:04d}", "content": f"批量测试{i} " * 5, "metadata": {"type": "fact"}}
+            for i in range(120)
+        ]
         n = backend.batch_add(items)
         chk("batch_add count", n == 120, f"got {n}")
         # batch_add calls _flush_table() once → counter += 1
@@ -170,7 +185,10 @@ if __name__ == "__main__":
         # ── 4. Index auto-creation ──
         print("4. Index auto-creation (>256 rows for PQ)...")
         backend._creating_index = False
-        items2 = [{"id": f"idx-{i:04d}", "content": f"索引测试{i}" * 5, "metadata": {"type": "fact"}} for i in range(150)]
+        items2 = [
+            {"id": f"idx-{i:04d}", "content": f"索引测试{i}" * 5, "metadata": {"type": "fact"}}
+            for i in range(150)
+        ]
         backend.batch_add(items2)
         for _ in range(30):
             if backend._index_created:
@@ -186,6 +204,7 @@ if __name__ == "__main__":
         insert_sqlite_memories(db_path, 60, "be")
 
         from openakita.memory.unified_store import UnifiedStore
+
         tag_dir = tmp / "data"
         tag_dir.mkdir(parents=True, exist_ok=True)
         tag_file = tag_dir / ".semantic_backfill_tag"
@@ -231,9 +250,9 @@ if __name__ == "__main__":
 
         # ── Summary ──
         total = stats[0] + stats[1]
-        print(f"\n{'='*50}")
+        print(f"\n{'=' * 50}")
         print(f"  Results: {stats[0]}/{total} passed, {stats[1]} failed")
-        print(f"{'='*50}")
+        print(f"{'=' * 50}")
 
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

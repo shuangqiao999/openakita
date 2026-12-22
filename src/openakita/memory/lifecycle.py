@@ -41,6 +41,7 @@ logger = logging.getLogger(__name__)
 # Module-level helpers (shared by LifecycleManager methods)
 # ---------------------------------------------------------------------------
 
+
 def _tokenize_for_dedup(text: str) -> set[str]:
     """Tokenize *text* for word-overlap comparison.
 
@@ -252,12 +253,18 @@ class LifecycleManager:
             review_result = checkpoint.get("llm_review") or {}
             report["llm_review"] = review_result
         else:
-            review_checkpoint = checkpoint.get("llm_review") if isinstance(checkpoint, dict) else None
+            review_checkpoint = (
+                checkpoint.get("llm_review") if isinstance(checkpoint, dict) else None
+            )
             review_result = await self.review_memories_with_llm(
                 checkpoint=review_checkpoint if isinstance(review_checkpoint, dict) else None,
-                checkpoint_callback=lambda state: save_checkpoint("llm_review", {"llm_review": state}),
+                checkpoint_callback=lambda state: save_checkpoint(
+                    "llm_review", {"llm_review": state}
+                ),
                 max_batches=review_max_batches,
-                deadline_monotonic=(started_at + time_budget_seconds) if time_budget_seconds else None,
+                deadline_monotonic=(started_at + time_budget_seconds)
+                if time_budget_seconds
+                else None,
             )
             report["llm_review"] = review_result
 
@@ -334,16 +341,18 @@ class LifecycleManager:
                     # 批量构建 items 列表，一次 batch_add 减少 LanceDB 碎片
                     items = []
                     for mem in missing:
-                        items.append({
-                            "id": mem.id,
-                            "content": mem.content,
-                            "metadata": {
-                                "type": mem.type.value,
-                                "priority": mem.priority.value,
-                                "importance": mem.importance_score,
-                                "tags": mem.tags,
-                            },
-                        })
+                        items.append(
+                            {
+                                "id": mem.id,
+                                "content": mem.content,
+                                "metadata": {
+                                    "type": mem.type.value,
+                                    "priority": mem.priority.value,
+                                    "importance": mem.importance_score,
+                                    "tags": mem.tags,
+                                },
+                            }
+                        )
                     if hasattr(search, "batch_add"):
                         added = search.batch_add(items)
                     else:
@@ -351,7 +360,9 @@ class LifecycleManager:
                         for item in items:
                             try:
                                 search.add(
-                                    item["id"], item["content"], item["metadata"],
+                                    item["id"],
+                                    item["content"],
+                                    item["metadata"],
                                 )
                                 added += 1
                             except Exception:
@@ -407,7 +418,9 @@ class LifecycleManager:
 
         for session_id, turns in by_session.items():
             if paused := pause_if_needed():
-                logger.info("[Lifecycle] Pausing unextracted turn processing before session %s", session_id)
+                logger.info(
+                    "[Lifecycle] Pausing unextracted turn processing before session %s", session_id
+                )
                 return paused
 
             conv_turns = [
@@ -461,7 +474,9 @@ class LifecycleManager:
         retry_items = self.store.dequeue_extraction(batch_size=20)
         for item in retry_items:
             if paused := pause_if_needed():
-                logger.info("[Lifecycle] Pausing queued extraction processing at item %s", item.get("id"))
+                logger.info(
+                    "[Lifecycle] Pausing queued extraction processing at item %s", item.get("id")
+                )
                 return paused
             turn = ConversationTurn(
                 role="user",
@@ -502,9 +517,7 @@ class LifecycleManager:
         mm.recent_updated_count = 0
         return mm
 
-    async def _save_extracted_item(
-        self, item: dict, episode_id: str | None = None
-    ) -> None:
+    async def _save_extracted_item(self, item: dict, episode_id: str | None = None) -> None:
         """共享实现：委托给 MemoryManager._save_extracted_item。"""
         writer = getattr(self, "_writer", None)
         if writer is None:
@@ -517,7 +530,6 @@ class LifecycleManager:
             force_workspace_id="default",
             source="daily_consolidation",
         )
-
 
     async def deduplicate_batch(self) -> int:
         """基于聚类的批量去重"""
@@ -750,7 +762,6 @@ class LifecycleManager:
 
 只输出 JSON 数组，不要其他内容。"""
 
-
     MAX_REVIEW_MEMORIES = 500
     MAX_CLUSTER_GROUP_SIZE = 50
 
@@ -785,6 +796,7 @@ class LifecycleManager:
         # (capped to avoid O(n²) explosion on large groups)
         def _tokenize(content: str) -> set[str]:
             from openakita.core.tokenizer import tokenize_words
+
             return tokenize_words(content)
 
         jaccard_groups_processed = 0
@@ -799,8 +811,8 @@ class LifecycleManager:
                 key=lambda m: getattr(m, "importance_score", 0.5) or 0.5,
                 reverse=True,
             )
-            excess = capped[LifecycleManager.MAX_CLUSTER_GROUP_SIZE:]
-            capped = capped[:LifecycleManager.MAX_CLUSTER_GROUP_SIZE]
+            excess = capped[LifecycleManager.MAX_CLUSTER_GROUP_SIZE :]
+            capped = capped[: LifecycleManager.MAX_CLUSTER_GROUP_SIZE]
             gids = [m.id for m in capped]
 
             if len(capped) < 2:
@@ -895,9 +907,9 @@ class LifecycleManager:
             # Score: importance * (1 + access_count/10), prefer cited + important
             group.sort(
                 key=lambda m: (
-                    getattr(m, "importance_score", 0.5) or 0.5
-                )
-                * (1 + (getattr(m, "access_count", 0) or 0) / 10),
+                    (getattr(m, "importance_score", 0.5) or 0.5)
+                    * (1 + (getattr(m, "access_count", 0) or 0) / 10)
+                ),
                 reverse=True,
             )
             # Keep the best, then delete others ONLY when their content is an
@@ -967,7 +979,7 @@ class LifecycleManager:
                 all_memories,
                 key=lambda m: getattr(m, "importance_score", 0.5) or 0.5,
                 reverse=True,
-            )[:self.MAX_REVIEW_MEMORIES]
+            )[: self.MAX_REVIEW_MEMORIES]
 
         if not self.extractor or not self.extractor.brain:
             logger.warning("[Lifecycle] No LLM available for memory review, skipping")
@@ -1444,8 +1456,7 @@ class LifecycleManager:
 
         if ff_filter:
             memories = [
-                m for m in memories
-                if str(getattr(m, "source", "") or "") != "profile_fallback"
+                m for m in memories if str(getattr(m, "source", "") or "") != "profile_fallback"
             ]
 
         by_type: dict[str, list[SemanticMemory]] = defaultdict(list)

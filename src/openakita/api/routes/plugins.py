@@ -485,8 +485,7 @@ async def _do_install(src: str, plugins_dir: Path, progress: InstallProgress, re
         if (local / "plugin.json").is_file():
             pm_for_dev = _get_plugin_manager(request)
             dev_mode_on = bool(
-                pm_for_dev is not None
-                and getattr(pm_for_dev.state, "dev_mode_enabled", False)
+                pm_for_dev is not None and getattr(pm_for_dev.state, "dev_mode_enabled", False)
             )
             plugin_id = await asyncio.to_thread(
                 installer.install_from_path,
@@ -679,9 +678,7 @@ async def uninstall_plugin(
                 try:
                     swept = await pm.purge_plugin_assets(plugin_id)
                     if swept:
-                        warnings.append(
-                            f"已清理 {swept} 条跨插件资产记录"
-                        )
+                        warnings.append(f"已清理 {swept} 条跨插件资产记录")
                 except Exception as e:
                     warnings.append(f"asset_bus sweep 失败: {e}")
             else:
@@ -1327,4 +1324,3 @@ async def list_plugin_tasks(plugin_id: str, request: Request) -> dict[str, Any]:
             "tasks": tasks,
         },
     }
-

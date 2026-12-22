@@ -51,9 +51,12 @@ def test_evolvable_gaps():
     from openakita.evolution.auto_evolve import EVOLVABLE_GAPS
 
     expected = {
-        "missing_tool", "insufficient_docs",
-        "missing_guardrail", "weak_verification",
-        "poor_context_engineering", "supervision_gap",
+        "missing_tool",
+        "insufficient_docs",
+        "missing_guardrail",
+        "weak_verification",
+        "poor_context_engineering",
+        "supervision_gap",
         "budget_misconfigured",
     }
     actual = set(EVOLVABLE_GAPS)
@@ -202,11 +205,11 @@ async def test_evolution_history():
             try:
                 entry = json.loads(line)
                 check(
-                    f"  记录 {i+1} 有 ts/gap/description/action/detail",
+                    f"  记录 {i + 1} 有 ts/gap/description/action/detail",
                     all(k in entry for k in ("ts", "gap", "description", "action", "detail")),
                 )
             except Exception:
-                check(f"  记录 {i+1} 为合法 JSON", False)
+                check(f"  记录 {i + 1} 为合法 JSON", False)
 
     await agent.close() if hasattr(agent, "close") else None
 
@@ -226,10 +229,11 @@ def test_reasoning_engine_gate():
     check("门控包含 auto_evolve_enabled", "auto_evolve_enabled" in src)
     check("门控检查 hasattr harness_gap", "harness_gap" in src)
     # 新门控: 排除 none 和空字符串
-    check("门控排除 none", 'not in ("none", "")' in src or 'not in (\'none\', \'\')' in src)
+    check("门控排除 none", 'not in ("none", "")' in src or "not in ('none', '')" in src)
 
     # 验证 HarnessGap 枚举值
     from openakita.evolution.failure_analysis import HarnessGap
+
     all_gaps = {g.value for g in HarnessGap}
     check("HarnessGap 枚举包含全部 7 种", len(all_gaps) >= 7)
     check("  none 存在", "none" in all_gaps)

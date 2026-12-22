@@ -95,6 +95,7 @@ def intent_to_priority_categories(
                 seen.append(cat)
     return tuple(seen)
 
+
 # Token 估算常量
 CHARS_PER_TOKEN = 4  # 保守估计，中文约 1.5-2，英文约 4
 
@@ -484,9 +485,7 @@ def apply_budget_to_sections(
     return results
 
 
-def check_budget_safety(
-    config: BudgetConfig, context_window: int
-) -> tuple[bool, str | None]:
+def check_budget_safety(config: BudgetConfig, context_window: int) -> tuple[bool, str | None]:
     """检查预算是否满足安全运行的最低要求。
 
     当上下文窗口过小而预算无法保障核心行为规范完整时，拒绝执行，
@@ -549,9 +548,7 @@ def apply_tool_priority_truncation(
 
     if tool_usage_ranking and len(tool_usage_ranking) > 0:
         # 按使用频率排序，保留高优先级工具完整描述，低优先级仅保留名称
-        sorted_tools = sorted(
-            tool_usage_ranking.items(), key=lambda x: -x[1]
-        )
+        sorted_tools = sorted(tool_usage_ranking.items(), key=lambda x: -x[1])
         lines = tools_content.split("\n")
         high_priority_tools: set[str] = {
             name for name, _ in sorted_tools[: max(5, len(sorted_tools) // 2)]
@@ -639,12 +636,16 @@ def apply_budget_with_core_priority(
     if original_tokens <= budget_tokens:
         logger.info(
             "[Budget] %s: %d tokens (budget: %d, headroom: %d)",
-            section_name, original_tokens, budget_tokens,
+            section_name,
+            original_tokens,
+            budget_tokens,
             budget_tokens - original_tokens,
         )
         return BudgetResult(
-            content=content, original_tokens=original_tokens,
-            final_tokens=original_tokens, truncated=False,
+            content=content,
+            original_tokens=original_tokens,
+            final_tokens=original_tokens,
+            truncated=False,
         )
 
     core, aux = split_core_aux(content)
@@ -655,24 +656,33 @@ def apply_budget_with_core_priority(
             logger.critical(
                 "[Budget] %s core section (%d tokens) exceeds budget (%d) "
                 "by >50%%. Triggering safe refusal.",
-                section_name, core_tokens, budget_tokens,
+                section_name,
+                core_tokens,
+                budget_tokens,
             )
         else:
             logger.warning(
                 "[Budget] %s core section (%d tokens) exceeds budget (%d). "
                 "Cannot fit even core rules.",
-                section_name, core_tokens, budget_tokens,
+                section_name,
+                core_tokens,
+                budget_tokens,
             )
         # 保留核心的头部（末尾截断，损失最小）
         truncated = _truncate_end(core, int(budget_tokens * _TOKEN_TO_CHAR_RATIO))
         final_tokens = estimate_tokens(truncated)
         logger.warning(
             "[Budget] %s: %d -> %d tokens (core-only, budget: %d)",
-            section_name, original_tokens, final_tokens, budget_tokens,
+            section_name,
+            original_tokens,
+            final_tokens,
+            budget_tokens,
         )
         return BudgetResult(
-            content=truncated, original_tokens=original_tokens,
-            final_tokens=final_tokens, truncated=True,
+            content=truncated,
+            original_tokens=original_tokens,
+            final_tokens=final_tokens,
+            truncated=True,
         )
 
     # 核心在预算内，填充辅助直到接近上限
@@ -683,12 +693,18 @@ def apply_budget_with_core_priority(
         final_tokens = estimate_tokens(combined)
         logger.info(
             "[Budget] %s: %d -> %d tokens (core=%d + aux=%d, budget=%d)",
-            section_name, original_tokens, final_tokens,
-            core_tokens, aux_tokens, budget_tokens,
+            section_name,
+            original_tokens,
+            final_tokens,
+            core_tokens,
+            aux_tokens,
+            budget_tokens,
         )
         return BudgetResult(
-            content=combined, original_tokens=original_tokens,
-            final_tokens=final_tokens, truncated=False,
+            content=combined,
+            original_tokens=original_tokens,
+            final_tokens=final_tokens,
+            truncated=False,
         )
 
     # 截断辅助内容
@@ -697,11 +713,16 @@ def apply_budget_with_core_priority(
     final_tokens = estimate_tokens(combined)
     logger.warning(
         "[Budget] %s: %d -> %d tokens (core=%d + aux truncated=%d, budget=%d)",
-        section_name, original_tokens, final_tokens,
-        core_tokens, final_tokens - core_tokens, budget_tokens,
+        section_name,
+        original_tokens,
+        final_tokens,
+        core_tokens,
+        final_tokens - core_tokens,
+        budget_tokens,
     )
     return BudgetResult(
-        content=combined, original_tokens=original_tokens,
-        final_tokens=final_tokens, truncated=True,
+        content=combined,
+        original_tokens=original_tokens,
+        final_tokens=final_tokens,
+        truncated=True,
     )
-

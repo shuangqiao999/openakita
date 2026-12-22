@@ -168,7 +168,9 @@ class AgentToolHandler:
         task_graph = TaskGraph.from_tasks_list(tasks_param)
         validation_errors = task_graph.validate()
         if validation_errors:
-            return "❌ Task graph validation failed:\n" + "\n".join(f"  - {e}" for e in validation_errors)
+            return "❌ Task graph validation failed:\n" + "\n".join(
+                f"  - {e}" for e in validation_errors
+            )
 
         layers = task_graph.topological_layers()
 
@@ -232,7 +234,9 @@ class AgentToolHandler:
                 if rsn:
                     isolated_msg += f"\n[委派原因] {rsn}"
 
-                async def _run_one(_aid: str, _display: str, _msg: str, _rsn: str) -> tuple[str, str]:
+                async def _run_one(
+                    _aid: str, _display: str, _msg: str, _rsn: str
+                ) -> tuple[str, str]:
                     logger.info(
                         f"[AgentToolHandler] Parallel delegation: {current_agent} -> {_aid}"
                     )
@@ -253,7 +257,9 @@ class AgentToolHandler:
                         )
                         return _display, str(result)
                     except BaseException as e:
-                        logger.error(f"[AgentToolHandler] Parallel delegation to {_aid} failed: {e}")
+                        logger.error(
+                            f"[AgentToolHandler] Parallel delegation to {_aid} failed: {e}"
+                        )
                         return _display, f"❌ Failed: {e}"
                     finally:
                         if isolated_ctx_br and isolated_ctx_br is not parent_browser:
@@ -571,6 +577,7 @@ class AgentToolHandler:
     def _tokenize(text: str) -> set[str]:
         """Tokenizer that handles both English words and Chinese via jieba."""
         from openakita.core.tokenizer import tokenize_words
+
         return tokenize_words(text)
 
     @classmethod

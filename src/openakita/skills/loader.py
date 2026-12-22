@@ -322,8 +322,7 @@ class SkillLoader:
             except Exception:
                 builtin_root = None
             is_readonly_root = (
-                builtin_root is not None
-                and skill_dir.resolve() == builtin_root.resolve()
+                builtin_root is not None and skill_dir.resolve() == builtin_root.resolve()
             )
             loaded += self.load_from_directory(
                 skill_dir,
@@ -402,6 +401,7 @@ class SkillLoader:
           community/builtin）→ 命名空间容器，递归但不作为分类透传
         """
         from ..core.log_health import record_health_event  # 惰性导入避免循环
+
         if not directory.exists():
             logger.warning(f"Skill directory not found: {directory}")
             return 0
@@ -417,9 +417,7 @@ class SkillLoader:
                 try:
                     description = read_description_md(desc_file)
                 except Exception as e:
-                    logger.debug(
-                        "Failed to read DESCRIPTION.md at %s: %s", desc_file, e
-                    )
+                    logger.debug("Failed to read DESCRIPTION.md at %s: %s", desc_file, e)
             try:
                 self.category_registry.upsert(
                     _category_path,
@@ -446,9 +444,7 @@ class SkillLoader:
                         loaded += 1
                         if _category_path:
                             try:
-                                self.category_registry.add_skill(
-                                    _category_path, item.name
-                                )
+                                self.category_registry.add_skill(_category_path, item.name)
                             except Exception:
                                 pass
                 except Exception as e:
@@ -476,9 +472,7 @@ class SkillLoader:
                 continue
             else:
                 # 分类容器：递归并把目录名累加进 _category_path
-                sub_category = (
-                    f"{_category_path}/{item.name}" if _category_path else item.name
-                )
+                sub_category = f"{_category_path}/{item.name}" if _category_path else item.name
                 loaded += self.load_from_directory(
                     item,
                     force=force,
@@ -525,6 +519,7 @@ class SkillLoader:
         """
         try:
             from ..core.log_health import record_health_event  # 惰性导入避免循环
+
             skill = self.parser.parse_directory(skill_dir)
 
             # 加载 sidecar 翻译文件
@@ -1092,4 +1087,3 @@ class SkillLoader:
         """获取技能的处理器名称"""
         skill = self._loaded_skills.get(name)
         return skill.metadata.handler if skill else None
-

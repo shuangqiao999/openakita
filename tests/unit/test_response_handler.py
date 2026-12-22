@@ -139,9 +139,7 @@ class TestVerifyTaskCompletionPrefixBypass:
         handler = ResponseHandler(brain=None, memory_manager=None)
 
         is_completed = await handler.verify_task_completion(
-            user_request=(
-                "[用户指令最终汇总] 你最初接到的用户指令所触发的所有委派任务均已关闭。"
-            ),
+            user_request=("[用户指令最终汇总] 你最初接到的用户指令所触发的所有委派任务均已关闭。"),
             assistant_response="（任意纯文本汇总，无附件）",
             executed_tools=["read_file"],
             delivery_receipts=[],
@@ -240,4 +238,3 @@ class TestVerifyTaskCompletionPrefixBypass:
         )
         # 确认前缀豁免名单**不包含**「[收到任务]」。
         assert not msg.lstrip().startswith(handler._SYSTEM_REQUEST_PREFIXES)
-

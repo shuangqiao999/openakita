@@ -185,4 +185,3 @@ class PromptAssembler:
             persona_manager=self._persona_manager,
             is_sub_agent=is_sub_agent,
         )
-

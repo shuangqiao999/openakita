@@ -278,9 +278,7 @@ class CronTrigger(Trigger):
                 base, step_raw = part.split("/", 1)
                 step = int(step_raw)
                 if step <= 0:
-                    raise ValueError(
-                        f"Invalid step {step} in cron: {self.expression}"
-                    )
+                    raise ValueError(f"Invalid step {step} in cron: {self.expression}")
 
                 if base == "*":
                     result.update(range(min_val, max_val + 1, step))
@@ -289,9 +287,7 @@ class CronTrigger(Trigger):
                     _validate(start)
                     _validate(end)
                     if start > end:
-                        raise ValueError(
-                            f"Invalid range {base} in cron: {self.expression}"
-                        )
+                        raise ValueError(f"Invalid range {base} in cron: {self.expression}")
                     result.update(range(start, end + 1, step))
                 else:
                     start = _validate(int(base))

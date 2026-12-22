@@ -177,9 +177,7 @@ class MemoryStorage:
         try:
             return int(row[0])
         except (TypeError, ValueError):
-            logger.warning(
-                "[MemoryStorage] Corrupt schema version value %r, treating as 0", row[0]
-            )
+            logger.warning("[MemoryStorage] Corrupt schema version value %r, treating as 0", row[0])
             return 0
 
     def _set_schema_version(self, version: int) -> None:
@@ -1350,6 +1348,7 @@ class MemoryStorage:
         # Fallback: LIKE search for CJK text that FTS5 unicode61 can't tokenize
         try:
             from openakita.core.tokenizer import segment_text as _seg
+
             keywords = _seg(query.strip()).split()[:5]
             if not keywords:
                 return []
@@ -1391,6 +1390,7 @@ class MemoryStorage:
         special = set('"*(){}[]^~:')
         cleaned = "".join(c if c not in special else " " for c in query)
         from openakita.core.tokenizer import segment_text
+
         tokens = segment_text(cleaned).split()
         if not tokens:
             return '""'

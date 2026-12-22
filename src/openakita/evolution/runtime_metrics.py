@@ -85,7 +85,9 @@ class RuntimeMetricsCollector:
 
     def _save_last_ts(self, ts: float) -> None:
         self._state_file.write_text(
-            json.dumps({"ts": ts, "time": datetime.now().isoformat()}, ensure_ascii=False, indent=2),
+            json.dumps(
+                {"ts": ts, "time": datetime.now().isoformat()}, ensure_ascii=False, indent=2
+            ),
             encoding="utf-8",
         )
 
@@ -97,11 +99,15 @@ class RuntimeMetricsCollector:
         if not full_rescan:
             try:
                 from openakita.config import parse_bool, settings
+
                 if parse_bool(getattr(settings, "runtime_metrics_incremental", True), default=True):
                     last_ts = self._load_last_ts()
                 # 增量时间戳过期检测: 超过 1 小时自动转全量
                 if last_ts > 0 and collect_start - last_ts > 3600:
-                    logger.info("[RuntimeMetrics] last_collect 过期(%.0fh), 自动全量扫描", (collect_start - last_ts) / 3600)
+                    logger.info(
+                        "[RuntimeMetrics] last_collect 过期(%.0fh), 自动全量扫描",
+                        (collect_start - last_ts) / 3600,
+                    )
                     last_ts = 0.0
             except Exception:
                 pass
@@ -119,6 +125,7 @@ class RuntimeMetricsCollector:
         """删除增量状态文件，使下次 collect() 从 epoch 0 开始全量扫描。
         executor 现使用 full_rescan=True 显式触发全扫，此方法保留作手动调用入口。"""
         import os
+
         try:
             os.remove(str(self._state_file))
         except OSError:
@@ -151,7 +158,9 @@ class RuntimeMetricsCollector:
         except Exception:
             pass
 
-    def _collect_tool_stats(self, snapshot: RuntimeSnapshot, last_ts: float = 0.0, trace_files: list | None = None) -> None:
+    def _collect_tool_stats(
+        self, snapshot: RuntimeSnapshot, last_ts: float = 0.0, trace_files: list | None = None
+    ) -> None:
         try:
             from openakita.evolution.pattern_learner import PatternLearner
 
@@ -186,7 +195,9 @@ class RuntimeMetricsCollector:
         except Exception:
             pass
 
-    def _collect_user_feedback(self, snapshot: RuntimeSnapshot, last_ts: float = 0.0, trace_files: list | None = None) -> None:
+    def _collect_user_feedback(
+        self, snapshot: RuntimeSnapshot, last_ts: float = 0.0, trace_files: list | None = None
+    ) -> None:
         try:
             files = trace_files if trace_files is not None else self._scan_traces_dir()
             if not files:
@@ -250,7 +261,9 @@ class RuntimeMetricsCollector:
                 total += tokens.get("input", 0) + tokens.get("output", 0)
         return total
 
-    def _collect_conversation_metrics(self, snapshot: RuntimeSnapshot, last_ts: float = 0.0, trace_files: list | None = None) -> None:
+    def _collect_conversation_metrics(
+        self, snapshot: RuntimeSnapshot, last_ts: float = 0.0, trace_files: list | None = None
+    ) -> None:
         try:
             files = trace_files if trace_files is not None else self._scan_traces_dir()
             if not files:

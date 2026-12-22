@@ -56,6 +56,7 @@ def _make_profile(
 # TaskQueue integration tests
 # ═══════════════════════════════════════════════════════════════════
 
+
 class TestTaskQueueIntegration:
     """Verify TaskQueue is correctly wired into the delegation path."""
 
@@ -189,9 +190,7 @@ class TestTaskQueueIntegration:
         await orch.start()
 
         session = _make_session()
-        result = await orch.delegate(
-            session, "main", "helper", "do task", reason="test"
-        )
+        result = await orch.delegate(session, "main", "helper", "do task", reason="test")
 
         # Verify TaskQueue was used
         stats = orch._task_queue.get_stats()
@@ -229,9 +228,7 @@ class TestTaskQueueIntegration:
 
         # Do NOT start the orchestrator — TaskQueue worker stays off
         session = _make_session()
-        result = await orch.delegate(
-            session, "main", "helper", "task", reason="test"
-        )
+        result = await orch.delegate(session, "main", "helper", "task", reason="test")
 
         assert "Direct response" in result
         stats = orch._task_queue.get_stats()
@@ -241,6 +238,7 @@ class TestTaskQueueIntegration:
 # ═══════════════════════════════════════════════════════════════════
 # TaskGraph tests
 # ═══════════════════════════════════════════════════════════════════
+
 
 class TestTaskGraphDAG:
     def test_simple_dag(self):
@@ -306,6 +304,7 @@ class TestTaskGraphDAG:
 # LLM Rate Limiter tests
 # ═══════════════════════════════════════════════════════════════════
 
+
 class TestLLMRateLimiter:
     def test_singleton(self):
         a = GlobalLLMRateLimiter()
@@ -343,6 +342,7 @@ class TestLLMRateLimiter:
         limiter.adjust_concurrency(2)
         acquired = 0
         async with asyncio.TaskGroup() as tg:
+
             async def _acquire_and_wait():
                 nonlocal acquired
                 await limiter.acquire()
@@ -360,6 +360,7 @@ class TestLLMRateLimiter:
 # ═══════════════════════════════════════════════════════════════════
 # Background cleanup tests
 # ═══════════════════════════════════════════════════════════════════
+
 
 class TestBackgroundCleanup:
     @pytest.mark.asyncio

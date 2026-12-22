@@ -328,9 +328,7 @@ _PIP_ENV_STRIP_KEYS = (
 )
 
 
-def build_isolated_pip_env(
-    py_path: Path, *, is_frozen: bool | None = None
-) -> dict[str, str]:
+def build_isolated_pip_env(py_path: Path, *, is_frozen: bool | None = None) -> dict[str, str]:
     """Build a sanitized subprocess env for ``python -m pip`` execution."""
     pip_env = os.environ.copy()
     for key in _PIP_ENV_STRIP_KEYS:
@@ -394,7 +392,9 @@ def resolve_pip_index() -> dict[str, str]:
         return {
             "id": str(pip_index.get("id") or "custom"),
             "url": str(pip_index["url"]),
-            "trusted_host": str(pip_index.get("trusted_host") or _trusted_host_for_url(pip_index["url"])),
+            "trusted_host": str(
+                pip_index.get("trusted_host") or _trusted_host_for_url(pip_index["url"])
+            ),
         }
 
     env_url = os.environ.get("OPENAKITA_PIP_INDEX_URL", "").strip()
@@ -426,7 +426,11 @@ def get_pip_install_args(packages: list[str], *, index_url: str | None = None) -
     """Return common pip install args without choosing the Python executable."""
     index = resolve_pip_index()
     effective_index = index_url or index["url"]
-    trusted_host = index["trusted_host"] if effective_index == index["url"] else _trusted_host_for_url(effective_index)
+    trusted_host = (
+        index["trusted_host"]
+        if effective_index == index["url"]
+        else _trusted_host_for_url(effective_index)
+    )
     args = ["-m", "pip", "install", "-i", effective_index]
     if trusted_host:
         args.extend(["--trusted-host", trusted_host])
@@ -627,8 +631,7 @@ def log_runtime_environment_report() -> None:
             report.get("last_error"),
         )
         logger.info(
-            "[runtime] versions: host=%s app=%s agent=%s host_pip=%s app_pip=%s "
-            "agent_pip=%s uv=%s",
+            "[runtime] versions: host=%s app=%s agent=%s host_pip=%s app_pip=%s agent_pip=%s uv=%s",
             _probe_python_tool(host_py, ["--version"]),
             _probe_python_tool(app_py, ["--version"]),
             _probe_python_tool(agent_py, ["--version"]),

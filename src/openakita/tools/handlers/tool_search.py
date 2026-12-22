@@ -24,6 +24,7 @@ def _tokenize(text: str) -> set[str]:
     Supports both Latin and CJK via jieba segmentation.
     """
     from openakita.core.tokenizer import tokenize_words
+
     return tokenize_words(text)
 
 

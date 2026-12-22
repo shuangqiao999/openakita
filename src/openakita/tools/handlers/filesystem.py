@@ -31,6 +31,7 @@ import atexit as _atexit
 _terminal_mgr_strong_refs: dict[int, Any] = {}
 _PENDING_TEMP_FILES: list[str] = []
 
+
 def _cleanup_temp_files():
     for pf in _PENDING_TEMP_FILES:
         try:
@@ -38,6 +39,7 @@ def _cleanup_temp_files():
         except Exception:
             pass
     _PENDING_TEMP_FILES.clear()
+
 
 _TRUNCATED_PREVIEW_MARKERS = (
     "[OUTPUT_TRUNCATED]",
@@ -286,9 +288,7 @@ class FilesystemHandler:
                 f"检测到你传了 '{wrong_alias}'，请改名为 'command' 后重试，参数值原样保留即可。"
             )
         else:
-            lines.append(
-                "常见误传字段：script / cmd / shell / bash / code → 都应使用 'command'。"
-            )
+            lines.append("常见误传字段：script / cmd / shell / bash / code → 都应使用 'command'。")
         return "\n".join(lines)
 
     @classmethod
@@ -299,9 +299,7 @@ class FilesystemHandler:
         if not stripped:
             return None
         # Extract the first command segment, handling pipes / && / ;
-        first_segment = (
-            stripped.split("|")[0].strip().split("&&")[0].strip().split(";")[0].strip()
-        )
+        first_segment = stripped.split("|")[0].strip().split("&&")[0].strip().split(";")[0].strip()
         # Split into tokens; skip leading env-var assignments (VAR=val)
         tokens = first_segment.split()
         while tokens and "=" in tokens[0]:
@@ -622,7 +620,9 @@ class FilesystemHandler:
             return "❌ read_file 缺少必要参数 'path'。"
 
         offset = params.get("offset", 1)
-        limit = params.get("limit", getattr(settings, "read_file_default_limit", self.READ_FILE_DEFAULT_LIMIT))
+        limit = params.get(
+            "limit", getattr(settings, "read_file_default_limit", self.READ_FILE_DEFAULT_LIMIT)
+        )
         try:
             offset = max(1, int(offset))
             limit = max(1, int(limit))
@@ -644,7 +644,8 @@ class FilesystemHandler:
         self._read_file_ttl_check_count += 1
         if self._read_file_ttl_check_count % 50 == 0:
             stale = [
-                k for k, v in self._read_file_ttl_cache.items()
+                k
+                for k, v in self._read_file_ttl_cache.items()
                 if now - v[0] > self._read_cache_ttl_seconds * 10
             ]
             for k in stale:
@@ -993,8 +994,7 @@ class FilesystemHandler:
         if not skipped:
             return output
         return (
-            f"{output}\n\n[提示] 已跳过 {skipped} 个不可访问或临时变化的目录，"
-            "其余结果已正常返回。"
+            f"{output}\n\n[提示] 已跳过 {skipped} 个不可访问或临时变化的目录，其余结果已正常返回。"
         )
 
     async def _move_file(self, params: dict) -> str:
@@ -1034,7 +1034,9 @@ class FilesystemHandler:
         if not src_path.exists():
             return f"❌ 源路径不存在: {src}"
 
-        final_dst_path = dst_path / src_path.name if dst_path.exists() and dst_path.is_dir() else dst_path
+        final_dst_path = (
+            dst_path / src_path.name if dst_path.exists() and dst_path.is_dir() else dst_path
+        )
         kind = "目录" if src_path.is_dir() else "文件"
         success = await self.agent.file_tool.move(src, dst)
         if not success:
@@ -1056,10 +1058,7 @@ class FilesystemHandler:
         # 而是创建待确认记录并返回确认提示。
         if not params.get("confirmed"):
             user_id = self._resolve_user_id()
-            prompt = (
-                f"⚠️ 即将删除: {path}\n"
-                f"请回复「继续」确认删除，或「取消」中止操作。"
-            )
+            prompt = f"⚠️ 即将删除: {path}\n请回复「继续」确认删除，或「取消」中止操作。"
             try:
                 store = getattr(self.agent.memory_manager, "store", None)
                 if store:
@@ -1123,4 +1122,3 @@ def create_handler(agent: "Agent"):
     """
     handler = FilesystemHandler(agent)
     return handler.handle
-

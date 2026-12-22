@@ -101,13 +101,12 @@ def test_memory_reading():
         return
 
     import sqlite3
+
     conn = sqlite3.connect(str(db_path))
     total = conn.execute("SELECT COUNT(*) FROM memories").fetchone()[0]
     check(f"memory_total = {total}", total > 0)
 
-    used_ac = conn.execute(
-        "SELECT COUNT(*) FROM memories WHERE access_count > 0"
-    ).fetchone()[0]
+    used_ac = conn.execute("SELECT COUNT(*) FROM memories WHERE access_count > 0").fetchone()[0]
     used_la = conn.execute(
         "SELECT COUNT(*) FROM memories WHERE last_accessed_at IS NOT NULL"
     ).fetchone()[0]
@@ -289,8 +288,10 @@ def test_approval_retry():
     for i in range(1, 4):
         ok, msg = aq.approve_and_apply(rid)
         data = aq.get(rid)
-        check(f"  第{i}次: retry={data.get('retry_count')}, status={data.get('status')}",
-              data.get("retry_count") == i or (i == 3 and data.get("status") == "rejected"))
+        check(
+            f"  第{i}次: retry={data.get('retry_count')}, status={data.get('status')}",
+            data.get("retry_count") == i or (i == 3 and data.get("status") == "rejected"),
+        )
 
     # 第 4 次应拒绝
     ok, msg = aq.approve_and_apply(rid)
@@ -325,7 +326,9 @@ def test_pattern_learner():
         except Exception:
             continue
 
-    check(f"提取到 {len(total_tools)} 种工具: {sorted(list(total_tools)[:10])}", len(total_tools) >= 1)
+    check(
+        f"提取到 {len(total_tools)} 种工具: {sorted(list(total_tools)[:10])}", len(total_tools) >= 1
+    )
 
 
 # ====================================================================

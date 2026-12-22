@@ -1,4 +1,5 @@
 """web_search + web_fetch 修复验证 (含 LMStudio 实测)"""
+
 from __future__ import annotations
 
 import asyncio
@@ -42,6 +43,7 @@ def section(num, title):
 def lmstudio_ok():
     try:
         import urllib.request
+
         with urllib.request.urlopen(f"{LMSTUDIO_BASE}/models", timeout=5) as r:
             return MODEL in [m["id"] for m in json.loads(r.read()).get("data", [])]
     except Exception:
@@ -54,12 +56,18 @@ def lmstudio_ok():
 def test_1_web_search_source():
     section(1, "web_search 源码修复检查")
 
-    src = (_project_root / "src" / "openakita" / "tools" / "handlers" / "web_search.py").read_text("utf-8")
+    src = (_project_root / "src" / "openakita" / "tools" / "handlers" / "web_search.py").read_text(
+        "utf-8"
+    )
     idx = src.index("tier_tasks = [")
-    region = src[idx:idx + 1500]
+    region = src[idx : idx + 1500]
 
-    check("pending cancel 后有 await t", "await t" in region.split("for t in pending")[1][:200]
-          if "for t in pending" in region else False)
+    check(
+        "pending cancel 后有 await t",
+        "await t" in region.split("for t in pending")[1][:200]
+        if "for t in pending" in region
+        else False,
+    )
     check("except BaseException 兜底", "except BaseException:" in region)
     check("tier_tasks 清理", "for t in tier_tasks:" in region)
     check("raise 传播异常", region.count("raise") >= 1)
@@ -74,9 +82,11 @@ def test_2_tool_executor_source():
     src = (_project_root / "src" / "openakita" / "core" / "tool_executor.py").read_text("utf-8")
 
     check("使用 {e!r} repr 格式", "{e!r}" in src or "e!r" in src)
-    check("不再使用裸 {e} 格式",
-          "batch execution error: {tool_name}: {e}" not in src
-          or "{e!r}" in src.split("batch execution error")[1][:50])
+    check(
+        "不再使用裸 {e} 格式",
+        "batch execution error: {tool_name}: {e}" not in src
+        or "{e!r}" in src.split("batch execution error")[1][:50],
+    )
 
     err1 = ConnectionError()
     err2 = TimeoutError()
@@ -125,7 +135,9 @@ def test_3_tier_race_simulation():
 
         try:
             done, pending = await asyncio.wait(
-                tier_tasks, return_when=asyncio.FIRST_COMPLETED, timeout=5.0,
+                tier_tasks,
+                return_when=asyncio.FIRST_COMPLETED,
+                timeout=5.0,
             )
             for t in pending:
                 t.cancel()
@@ -164,10 +176,12 @@ def test_3_tier_race_simulation():
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
 
-    check(f"无 TaskDestroyed ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:3]))
-    check(f"无 exception never retrieved ({len(unretreived)}条)", len(unretreived) == 0,
-          "; ".join(unretreived[:3]))
+    check(f"无 TaskDestroyed ({len(destroyed)}条)", len(destroyed) == 0, "; ".join(destroyed[:3]))
+    check(
+        f"无 exception never retrieved ({len(unretreived)}条)",
+        len(unretreived) == 0,
+        "; ".join(unretreived[:3]),
+    )
 
 
 # ====================================================================
@@ -201,7 +215,9 @@ def test_4_tier_parent_cancel():
             ]
             try:
                 done, pending = await asyncio.wait(
-                    tier_tasks, return_when=asyncio.FIRST_COMPLETED, timeout=60.0,
+                    tier_tasks,
+                    return_when=asyncio.FIRST_COMPLETED,
+                    timeout=60.0,
                 )
                 for t in pending:
                     t.cancel()
@@ -256,14 +272,20 @@ def test_5_lmstudio_benchmark():
 
     def _llm(prompt, max_tokens=512):
         import urllib.request
-        payload = json.dumps({
-            "model": MODEL,
-            "messages": [{"role": "user", "content": prompt}],
-            "temperature": 0.3, "max_tokens": max_tokens, "stream": False,
-        }).encode("utf-8")
+
+        payload = json.dumps(
+            {
+                "model": MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.3,
+                "max_tokens": max_tokens,
+                "stream": False,
+            }
+        ).encode("utf-8")
         req = urllib.request.Request(
             f"{LMSTUDIO_BASE}/chat/completions",
-            data=payload, headers={"Content-Type": "application/json"},
+            data=payload,
+            headers={"Content-Type": "application/json"},
         )
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read())["choices"][0]["message"]["content"]
@@ -306,7 +328,8 @@ def test_5_lmstudio_benchmark():
         from openakita.evolution.benchmark import BenchmarkEngine
 
         engine = BenchmarkEngine(
-            data_dir=str(test_dir), task_runner=_runner,
+            data_dir=str(test_dir),
+            task_runner=_runner,
             token_counter=lambda a: _tok,
         )
         tasks = engine.load_tasks()
@@ -324,10 +347,12 @@ def test_5_lmstudio_benchmark():
     asyncio.run(_test())
     logging.getLogger("asyncio").removeHandler(catcher)
 
-    check(f"无 TaskDestroyed ({len(destroyed)}条)", len(destroyed) == 0,
-          "; ".join(destroyed[:3]))
-    check(f"无 exception never retrieved ({len(unretrieved)}条)", len(unretrieved) == 0,
-          "; ".join(unretrieved[:3]))
+    check(f"无 TaskDestroyed ({len(destroyed)}条)", len(destroyed) == 0, "; ".join(destroyed[:3]))
+    check(
+        f"无 exception never retrieved ({len(unretrieved)}条)",
+        len(unretrieved) == 0,
+        "; ".join(unretrieved[:3]),
+    )
 
     if test_dir.exists():
         shutil.rmtree(str(test_dir))

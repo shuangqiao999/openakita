@@ -67,7 +67,11 @@ async def test_experiment_loop():
     from openakita.core.brain import Brain
     from openakita.evolution.experiment_loop import ExperimentLoop, ExperimentResult
 
-    brain = Brain(api_key=os.environ["OPENAI_API_KEY"], base_url=os.environ["OPENAI_BASE_URL"], model=os.environ["DEFAULT_MODEL"])
+    brain = Brain(
+        api_key=os.environ["OPENAI_API_KEY"],
+        base_url=os.environ["OPENAI_BASE_URL"],
+        model=os.environ["DEFAULT_MODEL"],
+    )
     agent = Agent(brain=brain, name="test-comp")
     loop = ExperimentLoop(agent, data_dir=str(OUT_DIR / "experiments"))
 
@@ -102,8 +106,10 @@ async def test_experiment_loop():
         avg_time = 10.0
         efficiency_score = 0.5
         category_scores = {"tool_use": 0.9}
+
     class FR:
         metrics = FM()
+
     qs = ExperimentLoop._compute_quality_score(FR(), {"success_rate": 0.85}, {"success_rate": 0.9})
     check("quality_score.overall > 0.5", qs is not None and qs.overall > 0.5)
 
@@ -172,7 +178,11 @@ async def test_auto_evolver():
     from openakita.core.brain import Brain
     from openakita.evolution.auto_evolve import AutoEvolver, EVOLVABLE_GAPS
 
-    brain = Brain(api_key=os.environ["OPENAI_API_KEY"], base_url=os.environ["OPENAI_BASE_URL"], model=os.environ["DEFAULT_MODEL"])
+    brain = Brain(
+        api_key=os.environ["OPENAI_API_KEY"],
+        base_url=os.environ["OPENAI_BASE_URL"],
+        model=os.environ["DEFAULT_MODEL"],
+    )
     agent = Agent(brain=brain, name="test-comp")
     evolver = AutoEvolver(agent)
 
@@ -181,7 +191,9 @@ async def test_auto_evolver():
     gaps_tested = 0
     for gap in EVOLVABLE_GAPS:
         result = await evolver.respond_to_failure("test", gap)
-        check(f"  {gap} → {result.action}", result.action in ("skip", "evolved", "flagged", "failed"))
+        check(
+            f"  {gap} → {result.action}", result.action in ("skip", "evolved", "flagged", "failed")
+        )
         gaps_tested += 1
     check(f"全部7种gap测试通过", gaps_tested == 7)
 
@@ -219,13 +231,20 @@ def test_approval_queue():
     data = aq.get(rid)
     check("reject status", data["status"] == "rejected")
 
-    req2 = ApprovalRequest(title="retry", target_file="identity/AGENT.md", original_content="hello", proposed_content="goodbye")
+    req2 = ApprovalRequest(
+        title="retry",
+        target_file="identity/AGENT.md",
+        original_content="hello",
+        proposed_content="goodbye",
+    )
     rid2 = aq.submit(req2)
     for i in range(1, 4):
         aq.approve_and_apply(rid2)
         d = aq.get(rid2)
-        check(f"重试{i}: retry={d.get('retry_count')} status={d['status']}",
-              d.get("retry_count") == i or (i == 3 and d["status"] == "rejected"))
+        check(
+            f"重试{i}: retry={d.get('retry_count')} status={d['status']}",
+            d.get("retry_count") == i or (i == 3 and d["status"] == "rejected"),
+        )
     check("3次后自动拒绝", aq.get(rid2)["status"] == "rejected")
 
     # 空内容路径不递增 retry
@@ -261,7 +280,11 @@ def test_runtime_metrics():
     check("close 不崩溃", True)
 
     # extract_total_tokens
-    check("tokens dict", RuntimeMetricsCollector._extract_total_tokens({"total_tokens": {"input": 10, "output": 5}}) == 15)
+    check(
+        "tokens dict",
+        RuntimeMetricsCollector._extract_total_tokens({"total_tokens": {"input": 10, "output": 5}})
+        == 15,
+    )
     check("tokens int", RuntimeMetricsCollector._extract_total_tokens({"total_tokens": 20}) == 20)
     check("tokens empty", RuntimeMetricsCollector._extract_total_tokens({}) == 0)
 
@@ -280,7 +303,9 @@ def test_memory_bump():
     tmp_db = OUT_DIR / "memory" / "test.db"
     tmp_db.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(tmp_db))
-    conn.execute("CREATE TABLE IF NOT EXISTS memories (id TEXT, access_count INTEGER DEFAULT 0, last_accessed_at TEXT)")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS memories (id TEXT, access_count INTEGER DEFAULT 0, last_accessed_at TEXT)"
+    )
     conn.execute("INSERT INTO memories (id, access_count) VALUES ('m1', 0)")
     conn.execute("INSERT INTO memories (id, access_count) VALUES ('m2', 0)")
     conn.execute("INSERT INTO memories (id, access_count) VALUES ('m3', 0)")
@@ -290,7 +315,10 @@ def test_memory_bump():
     # 模拟 bump_access 逻辑
     conn = sqlite3.connect(str(tmp_db))
     now = "2026-06-15T00:00:00"
-    conn.execute("UPDATE memories SET access_count = access_count + 1, last_accessed_at = ? WHERE id IN (?,?,?)", [now, "m1", "m2", "m3"])
+    conn.execute(
+        "UPDATE memories SET access_count = access_count + 1, last_accessed_at = ? WHERE id IN (?,?,?)",
+        [now, "m1", "m2", "m3"],
+    )
     conn.commit()
     counts = conn.execute("SELECT id, access_count FROM memories").fetchall()
     conn.close()
@@ -299,7 +327,10 @@ def test_memory_bump():
 
     # 再次 bump
     conn = sqlite3.connect(str(tmp_db))
-    conn.execute("UPDATE memories SET access_count = access_count + 1, last_accessed_at = ? WHERE id IN (?,?)", [now, "m1", "m2"])
+    conn.execute(
+        "UPDATE memories SET access_count = access_count + 1, last_accessed_at = ? WHERE id IN (?,?)",
+        [now, "m1", "m2"],
+    )
     conn.commit()
     counts = conn.execute("SELECT id, access_count FROM memories").fetchall()
     conn.close()
@@ -325,7 +356,11 @@ def test_dynamic_benchmark():
     check("SimHash 不同→不同", h1 != h3)
 
     # _is_task_valid
-    valid = {"description": "创建排序算法", "expected_outcome": "应该包含排序后的结果数组，至少10个元素", "timeout_seconds": 300}
+    valid = {
+        "description": "创建排序算法",
+        "expected_outcome": "应该包含排序后的结果数组，至少10个元素",
+        "timeout_seconds": 300,
+    }
     check("valid task", DBG._is_task_valid(valid))
     invalid = {"description": "搜索", "expected_outcome": "OK", "timeout_seconds": 10}
     check("invalid task", not DBG._is_task_valid(invalid))
@@ -381,7 +416,11 @@ async def test_full_integration():
     from openakita.evolution.auto_evolve import AutoEvolver
     from openakita.evolution.approval_queue import ApprovalQueue, ApprovalRequest
 
-    brain = Brain(api_key=os.environ["OPENAI_API_KEY"], base_url=os.environ["OPENAI_BASE_URL"], model=os.environ["DEFAULT_MODEL"])
+    brain = Brain(
+        api_key=os.environ["OPENAI_API_KEY"],
+        base_url=os.environ["OPENAI_BASE_URL"],
+        model=os.environ["DEFAULT_MODEL"],
+    )
     agent = Agent(brain=brain, name="test-full")
 
     # Benchmark
@@ -399,9 +438,7 @@ async def test_full_integration():
 
     # Dynamic
     gen = DynamicBenchmarkGenerator(agent)
-    check("generate_from_traces", isinstance(
-        await gen.generate_from_traces(max_tasks=1), list
-    ))
+    check("generate_from_traces", isinstance(await gen.generate_from_traces(max_tasks=1), list))
 
     # AutoEvolver
     evolver = AutoEvolver(agent)

@@ -55,7 +55,8 @@ def maybe_inline_local_image(att_url: str, att_mime: str) -> str | None:
         if size > _INLINE_IMAGE_MAX_BYTES:
             logger.info(
                 "[InlineImage] skip %s: %.1f MB exceeds limit",
-                filename, size / 1024 / 1024,
+                filename,
+                size / 1024 / 1024,
             )
             return None
         mime = att_mime or ""
@@ -128,8 +129,7 @@ def save_data_uri_attachment(
             suffix = mimetypes.guess_extension(mime) or ".bin"
 
         filename = (
-            f"{int(time.time())}_{uuid.uuid4().hex[:8]}_"
-            f"{safe_attachment_stem(att_name)}{suffix}"
+            f"{int(time.time())}_{uuid.uuid4().hex[:8]}_{safe_attachment_stem(att_name)}{suffix}"
         )
         filepath = get_upload_dir() / filename
         filepath.write_bytes(raw)

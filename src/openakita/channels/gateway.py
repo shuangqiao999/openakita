@@ -44,9 +44,11 @@ def _notify_im_event(event: str, data: dict | None = None) -> None:
 
         task = asyncio.ensure_future(broadcast_event(event, data))
         task.add_done_callback(
-            lambda t: logger.warning("IM WS广播任务异常: %s", t.exception())
-            if not t.cancelled() and t.exception()
-            else None
+            lambda t: (
+                logger.warning("IM WS广播任务异常: %s", t.exception())
+                if not t.cancelled() and t.exception()
+                else None
+            )
         )
     except Exception:
         pass
@@ -253,9 +255,7 @@ class MessageGateway:
         self._dm_pairing = DMPairingManager(data_dir)
         logger.info("DM Pairing enabled")
 
-    async def _handle_pair_command(
-        self, cmd: str, message: "UnifiedMessage"
-    ) -> str | None:
+    async def _handle_pair_command(self, cmd: str, message: "UnifiedMessage") -> str | None:
         """Handle /pair command for DM Pairing."""
         if not self._dm_pairing:
             return "DM Pairing is not enabled."
@@ -264,13 +264,8 @@ class MessageGateway:
         sub = parts[1] if len(parts) > 1 else "generate"
 
         if sub == "generate":
-            code = self._dm_pairing.generate_code(
-                created_by=f"{message.channel}:{message.user_id}"
-            )
-            return (
-                f"🔑 配对码: **{code}**\n\n"
-                f"有效期 1 小时，发送给需要授权的用户即可。"
-            )
+            code = self._dm_pairing.generate_code(created_by=f"{message.channel}:{message.user_id}")
+            return f"🔑 配对码: **{code}**\n\n有效期 1 小时，发送给需要授权的用户即可。"
         elif sub == "list":
             authorized = self._dm_pairing.list_authorized()
             if not authorized:
@@ -290,9 +285,7 @@ class MessageGateway:
                 "/pair revoke channel:chat_id — 撤销授权"
             )
 
-    async def _handle_background_command(
-        self, text: str, message: "UnifiedMessage"
-    ) -> str | None:
+    async def _handle_background_command(self, text: str, message: "UnifiedMessage") -> str | None:
         """
         Handle /background <prompt> — run a task in the background.
 
@@ -316,8 +309,7 @@ class MessageGateway:
         bg_id = f"bg_{session_key}_{int(_time.time())}"
 
         await self._send_feedback(
-            message,
-            f"⏳ 后台任务已启动: {prompt[:60]}...\n任务完成后会自动通知你。"
+            message, f"⏳ 后台任务已启动: {prompt[:60]}...\n任务完成后会自动通知你。"
         )
 
         async def _run_background():
@@ -1636,15 +1628,12 @@ class MessageGateway:
                 if is_pair_cmd:
                     pass
                 else:
-                    result = self._dm_pairing.verify_code(
-                        _raw_text, channel, chat_id
-                    )
+                    result = self._dm_pairing.verify_code(_raw_text, channel, chat_id)
                     if result[0]:
                         await self._send_feedback(message, f"✅ {result[1]}")
                     else:
                         await self._send_feedback(
-                            message,
-                            f"🔒 未授权。请输入配对码或联系管理员获取。({result[1]})"
+                            message, f"🔒 未授权。请输入配对码或联系管理员获取。({result[1]})"
                         )
                     return
 
@@ -2169,11 +2158,11 @@ class MessageGateway:
                 )
                 task = asyncio.create_task(self._preprocess_media(message))
                 task.add_done_callback(
-                    lambda t: logger.warning(
-                        "媒体预处理后台任务异常: %s", t.exception()
+                    lambda t: (
+                        logger.warning("媒体预处理后台任务异常: %s", t.exception())
+                        if not t.cancelled() and t.exception()
+                        else None
                     )
-                    if not t.cancelled() and t.exception()
-                    else None
                 )
             except Exception as e:
                 logger.debug(f"[Gateway] Media preprocessing skipped: {e}")
@@ -3744,8 +3733,7 @@ class MessageGateway:
         """Send final text through the same chunking/retry path as normal replies."""
         if not isinstance(text, str):
             logger.warning(
-                "[Gateway] Refusing to send non-text reliable payload to IM channel "
-                "%s/%s: %s",
+                "[Gateway] Refusing to send non-text reliable payload to IM channel %s/%s: %s",
                 channel,
                 chat_id,
                 type(text).__name__,
@@ -3803,8 +3791,7 @@ class MessageGateway:
         """
         if not isinstance(text, str):
             logger.warning(
-                "[Gateway] Refusing to send non-text payload to IM channel "
-                "%s/%s: %s",
+                "[Gateway] Refusing to send non-text payload to IM channel %s/%s: %s",
                 channel,
                 chat_id,
                 type(text).__name__,
@@ -3932,11 +3919,26 @@ class MessageGateway:
                     f"**原因**: {reason}"
                 ),
                 buttons=[
-                    {"text": "✅ 允许", "value": {"action": "security_allow", "confirm_id": confirm_id}},
-                    {"text": "❌ 拒绝", "value": {"action": "security_deny", "confirm_id": confirm_id}},
-                    {"text": "本次会话允许", "value": {"action": "security_allow_session", "confirm_id": confirm_id}},
-                    {"text": "始终允许", "value": {"action": "security_allow_always", "confirm_id": confirm_id}},
-                    {"text": "沙箱执行", "value": {"action": "security_sandbox", "confirm_id": confirm_id}},
+                    {
+                        "text": "✅ 允许",
+                        "value": {"action": "security_allow", "confirm_id": confirm_id},
+                    },
+                    {
+                        "text": "❌ 拒绝",
+                        "value": {"action": "security_deny", "confirm_id": confirm_id},
+                    },
+                    {
+                        "text": "本次会话允许",
+                        "value": {"action": "security_allow_session", "confirm_id": confirm_id},
+                    },
+                    {
+                        "text": "始终允许",
+                        "value": {"action": "security_allow_always", "confirm_id": confirm_id},
+                    },
+                    {
+                        "text": "沙箱执行",
+                        "value": {"action": "security_sandbox", "confirm_id": confirm_id},
+                    },
                 ],
             )
             try:
@@ -4025,7 +4027,11 @@ class MessageGateway:
 
         code = confirm_id[-4:].lower() if confirm_id else ""
         original_user = getattr(message, "user_id", "") or ""
-        reply_user = getattr(getattr(reply_msg, "message", None), "user_id", "") if "reply_msg" in locals() else ""
+        reply_user = (
+            getattr(getattr(reply_msg, "message", None), "user_id", "")
+            if "reply_msg" in locals()
+            else ""
+        )
         if original_user and reply_user and reply_user != original_user:
             logger.warning("[Security] Ignored IM confirmation from a different user")
             text = ""
