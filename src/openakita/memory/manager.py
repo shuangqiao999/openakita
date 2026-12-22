@@ -46,7 +46,11 @@ from .types import (
 from .unified_store import UnifiedStore
 
 if TYPE_CHECKING:
+    from .relational.consolidator import RelationalConsolidator
+    from .relational.encoder import MemoryEncoder
     from .relational.graph_engine import GraphEngine
+    from .relational.store import RelationalMemoryStore
+    from .relational.types import MemoryNode
 
 logger = logging.getLogger(__name__)
 
@@ -103,11 +107,11 @@ class MemoryManager:
         self.retrieval_engine = RetrievalEngine(self.store, brain=brain)
 
         # v3: Relational Memory (Mode 2) — initialized lazily on first use
-        self.relational_store = None
-        self.relational_encoder = None
+        self.relational_store: RelationalMemoryStore | None = None
+        self.relational_encoder: MemoryEncoder | None = None
         self.relational_graph: GraphEngine | None = None
-        self.relational_consolidator = None
-        self._relational_pending_nodes = []
+        self.relational_consolidator: RelationalConsolidator | None = None
+        self._relational_pending_nodes: list[MemoryNode] = []
 
         # in-memory cache (SQLite/UnifiedStore is the single source of truth)
         self._memories: dict[str, Memory] = {}
@@ -277,7 +281,7 @@ class MemoryManager:
         if store is None:
             return None
         user_id = self._current_user_id or "default"
-        turns = store.summary_recent_turns(
+        turns = store.db.summary_recent_turns(
             user_id=user_id, days_back=days_back, max_turns=max_turns
         )
         if not turns:
@@ -1322,7 +1326,12 @@ class MemoryManager:
 
         # Relational memory (Mode 2) — quick encode before messages are lost
         mode = self._get_memory_mode()
-        if mode in ("mode2", "auto") and self._ensure_relational():
+        if (
+            mode in ("mode2", "auto")
+            and self._ensure_relational()
+            and self.relational_encoder is not None
+            and self.relational_store is not None
+        ):
             try:
                 result = self.relational_encoder.encode_quick(
                     messages, self._current_session_id or ""
@@ -1350,7 +1359,12 @@ class MemoryManager:
     async def on_summary_generated(self, summary: str) -> None:
         """Called after context compression generates a summary — Layer 2 backfill."""
         mode = self._get_memory_mode()
-        if mode not in ("mode2", "auto") or not self._ensure_relational():
+        if (
+            mode not in ("mode2", "auto")
+            or not self._ensure_relational()
+            or self.relational_encoder is None
+            or self.relational_store is None
+        ):
             return
         pending = list(self._relational_pending_nodes)
         if not pending or not summary:
@@ -1498,6 +1512,7 @@ class MemoryManager:
                 memory.importance_score >= 0.6
                 and self._get_memory_mode() in ("mode2", "auto")
                 and self._ensure_relational()
+                and self.relational_store is not None
             ):
                 from .relational.types import MemoryNode, NodeType
 
@@ -1724,6 +1739,7 @@ class MemoryManager:
                 not result.get("partial")
                 and self._get_memory_mode() in ("mode2", "auto")
                 and self._ensure_relational()
+                and self.relational_consolidator is not None
             ):
                 try:
                     relational_report = await self.relational_consolidator.consolidate()

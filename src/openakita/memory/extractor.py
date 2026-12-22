@@ -422,7 +422,7 @@ duration 参考:
         prompt = self.CONVERSATION_EXTRACTION_PROMPT.format(conversation=conversation)
 
         has_citations = cited_memories and len(cited_memories) > 0
-        if has_citations:
+        if cited_memories:
             cited_text = "\n".join(
                 f"- ID={m['id']} | {coerce_text(m.get('content', ''))[:150]}"
                 for m in cited_memories

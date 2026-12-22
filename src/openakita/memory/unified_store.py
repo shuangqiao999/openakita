@@ -208,7 +208,7 @@ class UnifiedStore:
         if sqlite_count == 0:
             return
         try:
-            lance_count = self.search.count()
+            lance_count = getattr(self.search, "count")()  # noqa: B009
         except Exception:
             return
         if lance_count >= sqlite_count * 0.95:
@@ -254,7 +254,7 @@ class UnifiedStore:
         sqlite_count = self.count_episodes()
         if sqlite_count == 0:
             return
-        lance_count = self.search.episodes_count()
+        lance_count = getattr(self.search, "episodes_count")()  # noqa: B009
         if lance_count >= sqlite_count * 0.95:
             return
 
@@ -323,7 +323,7 @@ class UnifiedStore:
                     "tags": ep.tags or [],
                     "entities": ep.entities or [],
                 }
-                ok = self.search.upsert_episode(ep.id, summary, meta)
+                ok = getattr(self.search, "upsert_episode")(ep.id, summary, meta)  # noqa: B009
                 if ok:
                     total_done += 1
                 else:

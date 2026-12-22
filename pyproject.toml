@@ -324,13 +324,11 @@ ignore_errors = false
 #   脏包按模块禁用 (mypy 语义: 模块级无法重新启用全局禁用的错误码，
 #   因此把禁用列表放在脏包一侧)。新模块/新文件默认受严格检查。
 
-# 反向棘轮脏包登记表 (存量集中于 channels/memory; skills 仅余 1 处
-# importlib.metadata stub 错误。core/tools 等已清零移出)。某包清零后
-# 应将其从本列表移除, 转为严格检查。
+# 反向棘轮脏包登记表 (存量集中于 memory; skills 仅余 1 处
+# importlib.metadata stub 错误。channels/core/tools 等已清零移出)。
+# 某包清零后应将其从本列表移除, 转为严格检查。
 [[tool.mypy.overrides]]
 module = [
-    "openakita.memory",
-    "openakita.memory.*",
     "openakita.skills",
     "openakita.skills.*",
 ]

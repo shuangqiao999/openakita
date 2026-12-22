@@ -126,10 +126,10 @@ class GraphEngine:
             dim_value = dim.value if isinstance(dim, Dimension) else dim
             for seed in seeds:
                 reachable = self.store.query_reachable(seed.id, dim_value, max_hops)
-                for r in reachable:
-                    tid = r["target_id"]
-                    hop_decay = 1.0 / (1.0 + r["hops"] * 0.3)
-                    score = r["min_weight"] * hop_decay
+                for row in reachable:
+                    tid = row["target_id"]
+                    hop_decay = 1.0 / (1.0 + row["hops"] * 0.3)
+                    score = row["min_weight"] * hop_decay
                     if tid in visited:
                         visited[tid] = max(visited[tid], score)
                     else:

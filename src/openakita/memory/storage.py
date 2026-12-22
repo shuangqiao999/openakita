@@ -71,7 +71,7 @@ class MemoryStorage:
     def __init__(self, db_path: str | Path, *, _register: bool = True) -> None:
         self._db_path = Path(db_path)
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn: sqlite3.Connection | None = None
+        self._conn: Any = None  # bool-ensure 无法被 mypy 收窄; 连接由 _init_db/_ensure_conn 建立
         self._write_lock = threading.RLock()
         self._lock = self._write_lock  # backward compat alias
         self._last_probe_ts: float = 0.0

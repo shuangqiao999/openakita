@@ -24,6 +24,7 @@ import math
 import threading
 from collections import OrderedDict
 from pathlib import Path
+from typing import Any
 
 from .json_utils import coerce_text
 
@@ -156,11 +157,11 @@ class LanceDBBackend:
         self._persist_dir = Path(persist_dir)
         self._embedding_dim = embedding_dim
         self._enabled = False
-        self._db: object | None = None
-        self._table: object | None = None
-        self._lancedb = None
+        self._db: Any = None
+        self._table: Any = None
+        self._lancedb: Any = None
         self._lock = threading.Lock()
-        self._cached_embedder: object | None = None
+        self._cached_embedder: Any = None
         self._embedder_pinged = False
         self._embedding_last_error: str | None = None
         self._breakers = {
@@ -173,7 +174,7 @@ class LanceDBBackend:
         self._fts_index_created = False
         self._creating_fts_index = False
         self._query_embed_cache: OrderedDict[str, list[float]] = OrderedDict()
-        self._episodes_table: object | None = None
+        self._episodes_table: Any = None
         self._episodes_enabled = False
         self._flush_counter: int = 0
         self._FLUSH_BATCH_INTERVAL: int = 50
@@ -295,7 +296,7 @@ class LanceDBBackend:
         return self._read_table_dim_for(self._table)
 
     @staticmethod
-    def _read_table_dim_for(table: object) -> int:
+    def _read_table_dim_for(table: Any) -> int:
         """从 LanceDB table schema 读取向量维度"""
         if table is None:
             return 0

@@ -329,7 +329,7 @@ class LifecycleManager:
             if hasattr(search, "delete_not_in"):
                 search.delete_not_in(mem_ids)
                 logger.info(f"[Lifecycle] Vector store synced ({len(mem_ids)} memories)")
-            elif existing_ids is not None:
+            elif existing_ids is not None and hasattr(search, "_collection"):
                 stale = existing_ids - mem_ids
                 if stale:
                     search._collection.delete(ids=list(stale))
