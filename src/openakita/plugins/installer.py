@@ -978,7 +978,9 @@ def uninstall(
     return out
 
 
-def install_bundle(source: str, plugins_dir: Path) -> str:
+# source 接受 str | Path: 函数体首行即 Path(source) 归一化;
+# 调用方 api/routes/plugins.py 传入 Path 实例
+def install_bundle(source: str | Path, plugins_dir: Path) -> str:
     path = Path(source).expanduser().resolve()
     plugins_dir = plugins_dir.resolve()
     if not path.is_dir():

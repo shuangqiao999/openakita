@@ -778,7 +778,7 @@ async def get_topology(request: Request):
     Single endpoint for the neural-network dashboard to poll.
     """
     from openakita.agents.presets import SYSTEM_PRESETS
-    from openakita.agents.profile import get_profile_store
+    from openakita.agents.profile import AgentProfile, get_profile_store
 
     pool = getattr(request.app.state, "agent_pool", None)
     session_manager = getattr(request.app.state, "session_manager", None)
@@ -797,7 +797,7 @@ async def get_topology(request: Request):
 
     profile_map: dict[str, dict] = {}
     hidden_profile_ids: set[str] = set()
-    stored_profiles: dict[str, object] = {}
+    stored_profiles: dict[str, AgentProfile] = {}
     try:
         store = get_profile_store()
         stored_profiles = {p.id: p for p in store.list_all(include_hidden=True)}

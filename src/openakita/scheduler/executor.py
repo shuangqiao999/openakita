@@ -14,7 +14,7 @@ import inspect
 import logging
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, cast
 
 from ..memory.json_utils import coerce_text
 from .task import ScheduledTask
@@ -636,9 +636,11 @@ class TaskExecutor:
             from ..core.im_context import set_im_context
             from ..sessions import Session
 
+            # 调用方 :423 已守卫 task.channel_id / task.chat_id 非空 (str);
+            # 跨函数边界 mypy 无法收窄, cast 声明真实运行时类型
             virtual_session = Session.create(
-                channel=task.channel_id,
-                chat_id=task.chat_id,
+                channel=cast(str, task.channel_id),
+                chat_id=cast(str, task.chat_id),
                 user_id=task.user_id or "scheduled_task",
             )
 
@@ -781,7 +783,8 @@ class TaskExecutor:
             "system:pattern_learn": 600,  # 10 分钟
             "system:research_org": 3600,  # 60 分钟（多 Agent 研究周期）
         }
-        timeout = SYSTEM_TASK_TIMEOUTS.get(action)
+        # action 可能为 None/""; 假值时 .get 亦返回 None, 显式分支保持等价
+        timeout = SYSTEM_TASK_TIMEOUTS.get(action) if action else None
         budget_tokens = (
             settings.scheduler_background_token_budget
             if action

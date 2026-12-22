@@ -608,12 +608,15 @@ async def install_progress_sse(install_id: str):
     )
 
 
+# 无返回注解: 本路由混合返回 dict (200) 与 JSONResponse (207 部分失败),
+# 与 im.py/scheduler.py 等同族路由一致; 若加 Union 注解, FastAPI 会将其
+# 整体推断为 Union response_model, 改变响应序列化路径与 OpenAPI 模式
 @router.delete("/{plugin_id}")
 async def uninstall_plugin(
     plugin_id: str,
     request: Request,
     purge_data: bool = False,
-) -> dict[str, Any]:
+):
     """Uninstall a plugin.
 
     Query params:

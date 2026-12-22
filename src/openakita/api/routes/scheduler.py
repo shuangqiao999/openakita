@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from typing import Any
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -530,7 +531,8 @@ async def list_channels(request: Request):
 
     # 4. Running gateway adapters — show configured bots even without sessions
     adapters = getattr(gateway, "_adapters", {})
-    started = getattr(gateway, "_started_adapters", set())
+    # set() 为部分类型 (partial), mypy 无法推断元素类型; 动态 getattr 载体 → Any
+    started: Any = getattr(gateway, "_started_adapters", set())
     for adapter_name, adapter in adapters.items():
         if adapter_name in skip_channels:
             continue

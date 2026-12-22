@@ -16,6 +16,7 @@ import time
 import uuid
 import zipfile
 from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
@@ -433,7 +434,8 @@ def _collect_endpoint_summary() -> dict:
             )
         return out
 
-    summary = {
+    # summary["counts"] 追加 dict[str, int] 值, 与既有 list 值类型不同 → Any
+    summary: dict[str, Any] = {
         "endpoints": _summarize_list("endpoints"),
         "compiler_endpoints": _summarize_list("compiler_endpoints"),
         "stt_endpoints": _summarize_list("stt_endpoints"),

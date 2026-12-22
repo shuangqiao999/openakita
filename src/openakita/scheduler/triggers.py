@@ -70,11 +70,11 @@ class Trigger(ABC):
             触发器实例
         """
         if trigger_type == "once":
-            return OnceTrigger.from_config(config, timezone=timezone)
+            return OnceTrigger._from_config(config, timezone=timezone)
         elif trigger_type == "interval":
-            return IntervalTrigger.from_config(config, timezone=timezone)
+            return IntervalTrigger._from_config(config, timezone=timezone)
         elif trigger_type == "cron":
-            return CronTrigger.from_config(config, timezone=timezone)
+            return CronTrigger._from_config(config, timezone=timezone)
         else:
             raise ValueError(f"Unknown trigger type: {trigger_type}")
 
@@ -105,7 +105,7 @@ class OnceTrigger(Trigger):
         self._fired = True
 
     @classmethod
-    def from_config(cls, config: dict, *, timezone: str | None = None) -> "OnceTrigger":
+    def _from_config(cls, config: dict, *, timezone: str | None = None) -> "OnceTrigger":
         run_at = config.get("run_at")
         if isinstance(run_at, str):
             run_at = datetime.fromisoformat(run_at)
@@ -186,7 +186,7 @@ class IntervalTrigger(Trigger):
         return self._now() >= next_run
 
     @classmethod
-    def from_config(cls, config: dict, *, timezone: str | None = None) -> "IntervalTrigger":
+    def _from_config(cls, config: dict, *, timezone: str | None = None) -> "IntervalTrigger":
         interval_seconds = config.get("interval_seconds", 0)
         interval_minutes = config.get("interval_minutes", 0)
         interval_hours = config.get("interval_hours", 0)
@@ -260,7 +260,7 @@ class CronTrigger(Trigger):
         - */N: 步进
         - N,M,K: 列表
         """
-        result = set()
+        result: set[int] = set()
 
         def _validate(v: int) -> int:
             if v < min_val or v > max_val:
@@ -320,10 +320,11 @@ class CronTrigger(Trigger):
 
         for _ in range(max_iterations):
             if current.month not in self.month_spec:
-                # 跳到下一个匹配的月份
-                current = self._next_matching_month(current)
-                if current is None:
+                # 跳到下一个匹配的月份; 临时变量收窄后再回绑, 保持 current: datetime 不变量
+                next_month = self._next_matching_month(current)
+                if next_month is None:
                     break
+                current = next_month
                 continue
 
             if not self._day_matches(current):
@@ -413,7 +414,7 @@ class CronTrigger(Trigger):
         return self._now() >= next_run
 
     @classmethod
-    def from_config(cls, config: dict, *, timezone: str | None = None) -> "CronTrigger":
+    def _from_config(cls, config: dict, *, timezone: str | None = None) -> "CronTrigger":
         cron = config.get("cron")
         if not cron:
             raise ValueError("CronTrigger requires 'cron' in config")

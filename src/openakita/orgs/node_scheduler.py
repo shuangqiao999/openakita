@@ -108,7 +108,9 @@ class OrgNodeScheduler:
     async def _schedule_loop(self, org_id: str, node_id: str, sched: NodeSchedule) -> None:
         """Main loop for a single scheduled task."""
         base_interval = sched.interval_s if sched.interval_s and sched.interval_s > 0 else 3600
-        current_interval = base_interval
+        # 降频路径会将 float 乘积回写 (new_interval); 显式 float 注解避免
+        # 首赋值 int 与后续 float 赋值冲突; sleep/日志 int() 转换均不受影响
+        current_interval: float = base_interval
 
         while True:
             try:

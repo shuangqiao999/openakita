@@ -2250,14 +2250,16 @@ async def cancel_dispatched_task(request: Request, org_id: str, project_id: str,
                     target_node_id = node.id
                     break
 
-    body = {}
+    # 请求体载体: JSON 解析结果与空回落均为任意键值 dict
+    body: dict[str, Any] = {}
     try:
         body = await request.json() if request.headers.get("content-length", "0") != "0" else {}
     except Exception:
         pass
     reason = body.get("reason", "用户取消任务")
 
-    cancel_result = {"ok": False}
+    # 成功/失败两分支 dict 值类型不同 (bool vs str|bool) → 显式 Any 值类型
+    cancel_result: dict[str, Any] = {"ok": False}
     if target_node_id:
         try:
             cancel_result = await to_engine(

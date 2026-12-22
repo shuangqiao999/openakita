@@ -11,20 +11,21 @@ import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from .models import MemoryScope, MemoryType, OrgMemoryEntry
 
 logger = logging.getLogger(__name__)
 
 
-def _safe_float(v: object, default: float = 0.0) -> float:
+def _safe_float(v: Any, default: float = 0.0) -> float:
     try:
-        return float(v)  # type: ignore[arg-type]
+        return float(v)
     except (ValueError, TypeError):
         return default
 
 
-def _safe_int(v: object, default: int) -> int:
+def _safe_int(v: Any, default: int) -> int:
     try:
         value = int(float(v))  # accept model-emitted strings like "10" or "10.0"
     except (ValueError, TypeError):

@@ -11,6 +11,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from ..utils.atomic_io import safe_json_write
 
@@ -96,7 +97,8 @@ class ConsolidationTracker:
         self._state.pop("memory_consolidation_checkpoint", None)
 
         history = self._state.setdefault("memory_consolidation_history", [])
-        entry = {"timestamp": now.isoformat()}
+        # entry["summary"] 追加 dict 值, 与既有 str 值类型不同 → Any
+        entry: dict[str, Any] = {"timestamp": now.isoformat()}
         if result:
             entry["summary"] = {
                 k: result.get(k, 0)
@@ -165,7 +167,8 @@ class ConsolidationTracker:
         self._state["last_selfcheck"] = now.isoformat()
 
         history = self._state.setdefault("selfcheck_history", [])
-        entry = {"timestamp": now.isoformat()}
+        # entry["summary"] 追加 dict 值, 与既有 str 值类型不同 → Any
+        entry: dict[str, Any] = {"timestamp": now.isoformat()}
         if result:
             entry["summary"] = {
                 "total_errors": result.get("total_errors", 0),

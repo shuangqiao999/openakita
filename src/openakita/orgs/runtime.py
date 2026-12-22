@@ -2519,11 +2519,13 @@ class OrgRuntime:
         except Exception:
             tz_name = "Asia/Shanghai"
         try:
-            from datetime import timedelta, timezone
+            from datetime import timedelta, timezone, tzinfo
             from zoneinfo import ZoneInfo
 
             try:
-                tz = ZoneInfo(tz_name)
+                # ZoneInfo 与 fallback timezone 均为 tzinfo 子类; 显式基类
+                # 注解避免两分支赋值类型冲突 (datetime.now 只要求 tzinfo)
+                tz: tzinfo = ZoneInfo(tz_name)
             except Exception:
                 tz = timezone(timedelta(hours=8))
             current_time = datetime.now(tz).strftime("%Y-%m-%d %H:%M:%S")
@@ -2912,7 +2914,9 @@ class OrgRuntime:
                 tq = None
             if tq is not None:
                 tq.register_task(task_key, _oid, _nid, task)
-            task.add_done_callback(lambda _t, _o=_oid, _k=task_key: self._done_callback(_o, _k))
+            # _oid/_task_key 为 _handler 本次调用的稳定局部 (非循环变量),
+            # 直接闭包捕获即可; 去掉默认参数 lambda 以恢复 mypy 推断
+            task.add_done_callback(lambda _t: self._done_callback(_oid, task_key))
 
         return _handler
 
@@ -3457,15 +3461,16 @@ class OrgRuntime:
                     try:
                         loop = asyncio.get_running_loop()
                         task = loop.create_task(client.connect(server_name))
-                        task.add_done_callback(
-                            lambda t, s=server_name: (
+
+                        # server_name 为循环变量 → 具名 def 以默认参数冻结 (满足 B023);
+                        # 具名函数可被 mypy 推断 (默认参数 lambda 触发推断失败)
+                        def _log_connect_error(t: asyncio.Task, s: str = server_name) -> None:
+                            if t.exception():
                                 logger.warning(
                                     f"[OrgRuntime] MCP connect '{s}' failed: {t.exception()}"
                                 )
-                                if t.exception()
-                                else None
-                            )
-                        )
+
+                        task.add_done_callback(_log_connect_error)
                     except RuntimeError:
                         pass
         except Exception as e:
@@ -3625,12 +3630,16 @@ class OrgRuntime:
             if self._suppress_post_hook.get(org.id):
                 return
 
-            org = self.get_org(org.id)
-            if not org or org.status not in (OrgStatus.ACTIVE, OrgStatus.RUNNING):
+            # get_org/get_node 返回 X | None; 先用临时变量收窄再回绑参数,
+            # 避免把 None 联合类型直接赋给 org: Organization / node: OrgNode 参数
+            fresh_org = self.get_org(org.id)
+            if not fresh_org or fresh_org.status not in (OrgStatus.ACTIVE, OrgStatus.RUNNING):
                 return
-            node = org.get_node(node.id)
-            if not node or node.status != NodeStatus.IDLE:
+            org = fresh_org
+            fresh_node = org.get_node(node.id)
+            if not fresh_node or fresh_node.status != NodeStatus.IDLE:
                 return
+            node = fresh_node
 
             if await self._drain_node_pending(org, node):
                 return
@@ -3752,7 +3761,7 @@ class OrgRuntime:
             # without walking ProjectStore, so set every event whose chain is
             # already in this org's closed_chains bucket. Other waits will
             # naturally timeout.
-            bucket = self._closed_chains.get(org_id) or {}
+            bucket: dict[str, float] = self._closed_chains.get(org_id) or {}
             for cid in bucket:
                 ev = self._chain_events.get(cid)
                 if ev is not None:
@@ -4007,7 +4016,7 @@ class OrgRuntime:
             return not tracker.open_chains
 
         subtree = self._collect_chain_subtree(tracker.root_chain_id)
-        bucket = self._closed_chains.get(tracker.org_id) or {}
+        bucket: dict[str, float] = self._closed_chains.get(tracker.org_id) or {}
         # A chain in the subtree is "open" if it's not yet in closed_chains.
         return all(cid in bucket for cid in subtree)
 
@@ -4479,6 +4488,9 @@ class OrgRuntime:
         ``last_progress_at`` and ``warned_stuck``, so long tasks that keep
         producing progress never trip the watchdog.
         """
+        # settings 导入失败时回落 None; 预注解 Any 使 except 分支可赋值
+        # (探针验证: 预注解后 mypy 接受 try 内同名 import 重绑定)
+        _settings: Any = None
         try:
             from openakita.config import settings as _settings
         except Exception:

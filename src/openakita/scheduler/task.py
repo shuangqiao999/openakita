@@ -135,7 +135,7 @@ class TaskExecution:
             started_at=datetime.now(),
         )
 
-    def finish(self, success: bool, result: str = None, error: str = None) -> None:
+    def finish(self, success: bool, result: str | None = None, error: str | None = None) -> None:
         if self.finished_at is not None:
             logger.warning(
                 f"TaskExecution {self.id}: finish() called again (already {self.status}), ignoring"
@@ -511,7 +511,7 @@ class ScheduledTask:
             self.status = TaskStatus.SCHEDULED
             self.next_run = next_run
 
-    def mark_failed(self, error: str = None) -> None:
+    def mark_failed(self, error: str | None = None) -> None:
         """标记执行失败"""
         if self.status != TaskStatus.RUNNING:
             logger.warning(
@@ -703,8 +703,10 @@ class ScheduledTask:
             next_run=_parse_dt(data.get("next_run")),
             run_count=_safe_int(data.get("run_count"), 0),
             fail_count=_safe_int(data.get("fail_count"), 0),
-            created_at=_parse_dt(data.get("created_at"), now_iso),
-            updated_at=_parse_dt(data.get("updated_at"), now_iso),
+            # now_iso 恒为非空字符串 → _parse_dt 必返回 datetime, 满足
+            # created_at/updated_at: datetime 的非空契约 (原 fallback 分支为死代码)
+            created_at=_parse_dt(data.get("created_at")) or datetime.fromisoformat(now_iso),
+            updated_at=_parse_dt(data.get("updated_at")) or datetime.fromisoformat(now_iso),
             silent=_safe_bool(data.get("silent", False), False),
             no_schedule_tools=_safe_bool(data.get("no_schedule_tools", False), False),
             skill_ids=data.get("skill_ids") or [],

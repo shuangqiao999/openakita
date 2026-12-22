@@ -61,6 +61,9 @@ from .routes import (
     workspaces,
 )
 
+# 可选导入载体: 预注解 Any 使 try 内模块绑定与 except 内 None 回落同型
+# (路由注册处有 is not None 守卫)
+plugins_routes: Any = None
 try:
     from .routes import plugins as plugins_routes
 except ImportError:
@@ -684,12 +687,14 @@ async def start_api_server(
         finally:
             thread_ready.set()
             try:
-                loop = api_loop_holder[0] if api_loop_holder else None
-                if loop and not loop.is_closed():
+                # 新局部变量: 上方 loop 已绑定 AbstractEventLoop, 此处
+                # holder[0] | None 再赋给同名变量会触发类型冲突
+                loop_to_drain = api_loop_holder[0] if api_loop_holder else None
+                if loop_to_drain and not loop_to_drain.is_closed():
                     from openakita.utils.async_utils import drain_loop_tasks
 
-                    drain_loop_tasks(loop, timeout=3.0)
-                    loop.close()
+                    drain_loop_tasks(loop_to_drain, timeout=3.0)
+                    loop_to_drain.close()
             except Exception:
                 pass
 

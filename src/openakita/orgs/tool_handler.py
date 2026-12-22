@@ -204,12 +204,14 @@ class OrgToolHandler:
                     args[key] = int(args[key])
                 except (ValueError, TypeError):
                     args[key] = default
-        for key, default in OrgToolHandler._FLOAT_DEFAULTS.items():
+        # default 已被上方 _INT_DEFAULTS 循环绑定为 int; 复用同名绑定
+        # float 触发赋值冲突, 更名 fdefault
+        for key, fdefault in OrgToolHandler._FLOAT_DEFAULTS.items():
             if key in args:
                 try:
                     args[key] = float(args[key])
                 except (ValueError, TypeError):
-                    args[key] = default
+                    args[key] = fdefault
         if "tags" in args and isinstance(args["tags"], str):
             import json as _json
 
@@ -743,7 +745,7 @@ class OrgToolHandler:
                         steps = json.loads(steps)
                     except (json.JSONDecodeError, TypeError):
                         steps = []
-                plan_steps = []
+                plan_steps: list[dict[str, Any]] = []
                 for s in steps:
                     plan_steps.append(
                         {
@@ -1634,7 +1636,8 @@ class OrgToolHandler:
         if not need:
             return []
         prefer_dept = args.get("prefer_department", "").lower()
-        results = []
+        # :1662 sort key 需可比类型; dict[str, Any] 使 x["relevance"] 推断为 Any
+        results: list[dict[str, Any]] = []
         for n in org.nodes:
             if n.id == node_id:
                 continue
@@ -3342,6 +3345,9 @@ class OrgToolHandler:
                     proj_id = task.project_id
             if not task or not proj_id:
                 return "任务未找到"
+            # get_task/find_task_by_chain 均按 id 定位到 task → task_id 即 task.id;
+            # 守卫后无条件回绑令 mypy 收窄为 str (值级空操作, 运行时行为不变)
+            task_id = task.id
             updates: dict[str, Any] = {}
             if "progress_pct" in args:
                 try:
