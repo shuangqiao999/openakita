@@ -53,7 +53,8 @@ class ModeHandler:
             return msg
 
         logger.warning("No session found for mode switch, setting flag for next iteration")
-        self.agent._pending_mode_switch = target_mode
+        # 动态标志位: Agent 类未声明该属性, Pattern B 注入
+        setattr(self.agent, "_pending_mode_switch", target_mode)  # noqa: B010
         return f"Mode switch to '{target_mode}' will take effect on the next iteration."
 
 

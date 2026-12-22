@@ -44,6 +44,7 @@ from ..memory.json_utils import coerce_text
 if TYPE_CHECKING:
     from ..scheduler import TaskScheduler
     from ..skills.watcher import SkillWatcher
+    from ..tools.browser import BrowserManager, PlaywrightTools
 
 # 系统工具目录（渐进式披露）
 from ..tools.catalog import ToolCatalog
@@ -1286,8 +1287,12 @@ class Agent:
         # 所有 Agent 实例（含 pool agent）共享同一份服务器配置和连接状态）
         self.mcp_client = mcp_client
         self.mcp_catalog = _shared_mcp_catalog
-        self.browser_manager = None  # 在 _start_builtin_mcp_servers 中启动
-        self.pw_tools = None
+        self.browser_manager: BrowserManager | None = None  # 在 _start_builtin_mcp_servers 中启动
+        self.pw_tools: PlaywrightTools | None = None
+        # 浏览器交互动态状态: 默认值与 browser handler 的 getattr 回退一致,
+        # session_caches 的 hasattr 重置语义不变
+        self._browser_user_closed: bool = False
+        self._last_browser_navigate_url: str = ""
         self._builtin_mcp_count = 0
 
         # 自检护栏策略（由 evolution/self_check.py 注入，tools/filesystem 与本类

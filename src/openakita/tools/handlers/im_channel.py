@@ -930,6 +930,8 @@ class IMChannelHandler:
         from ...core.im_context import get_im_session
 
         session = get_im_session()
+        if session is None:
+            return "❌ 当前消息没有语音文件"
 
         # 优先从 pending_voices 获取（转写失败时设置）
         pending_voices = session.get_metadata("pending_voices")
@@ -958,6 +960,8 @@ class IMChannelHandler:
         from ...core.im_context import get_im_session
 
         session = get_im_session()
+        if session is None:
+            return "❌ 当前消息没有图片文件"
 
         # 从 session metadata 获取图片信息
         pending_images = session.get_metadata("pending_images")
@@ -1053,6 +1057,8 @@ class IMChannelHandler:
         from ...core.im_context import get_im_session
 
         session = get_im_session()
+        if session is None:
+            return "没有聊天历史"
         limit = params.get("limit", 20)
 
         messages = session.context.get_messages(limit=limit)

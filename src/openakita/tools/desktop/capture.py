@@ -88,16 +88,18 @@ class ScreenCapture:
     """
 
     def __init__(self):
-        self._sct: mss.mss | None = None
+        self._sct: mss.MSS | None = None
         self._last_screenshot: Image.Image | None = None
         self._last_screenshot_time: float = 0
         self._last_screenshot_info: ScreenshotInfo | None = None
         self._exclude_self: bool = True
 
     @property
-    def sct(self) -> mss.mss:
+    def sct(self) -> mss.MSS:
         """获取 mss 实例（懒加载）"""
         if self._sct is None:
+            # mss.mss() 为弃用工厂 (等价 mss.MSS(), 仅多一条 DeprecationWarning);
+            # 返回类型即 mss.MSS, 调用点迁移留待后续专项
             self._sct = mss.mss()
         return self._sct
 

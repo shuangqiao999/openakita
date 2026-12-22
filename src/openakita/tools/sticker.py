@@ -322,9 +322,9 @@ class StickerEngine:
                     **get_httpx_client_kwargs(timeout=timeout),
                     follow_redirects=True,
                 ) as client:
-                    resp = await client.get(url)
-                    if resp.status_code == 200:
-                        return resp.content
+                    http_resp = await client.get(url)
+                    if http_resp.status_code == 200:
+                        return http_resp.content
         except Exception:
             pass
         return None

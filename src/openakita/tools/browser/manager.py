@@ -708,24 +708,30 @@ class BrowserManager:
 
         logger.info(f"[Browser] Found Chrome at localhost:{self._cdp_port}")
 
-        self._browser = await asyncio.wait_for(
-            self._playwright.chromium.connect_over_cdp(f"http://localhost:{self._cdp_port}"),
+        pw = self._playwright
+        if pw is None:
+            raise RuntimeError("Playwright driver not started")
+        browser = await asyncio.wait_for(
+            pw.chromium.connect_over_cdp(f"http://localhost:{self._cdp_port}"),
             timeout=15,
         )
+        self._browser = browser
 
-        contexts = self._browser.contexts
+        contexts = browser.contexts
         if contexts:
-            self._context = contexts[0]
-            pages = self._context.pages
-            self._page = pages[0] if pages else await self._context.new_page()
+            context = contexts[0]
+            self._context = context
+            pages = context.pages
+            self._page = pages[0] if pages else await context.new_page()
         else:
-            self._context = await self._browser.new_context()
-            self._page = await self._context.new_page()
+            context = await browser.new_context()
+            self._context = context
+            self._page = await context.new_page()
 
         self._cdp_url = f"http://localhost:{self._cdp_port}"
         self.using_user_chrome = True
         self.visible = True
-        logger.info(f"[Browser] Connected to running Chrome (tabs: {len(self._context.pages)})")
+        logger.info(f"[Browser] Connected to running Chrome (tabs: {len(context.pages)})")
         return True
 
     def _build_launch_args(self) -> list[str]:
@@ -761,8 +767,11 @@ class BrowserManager:
 
         logger.info(f"[Browser] Launching Chrome with {label}: {self._chrome_path}")
 
-        self._context = await asyncio.wait_for(
-            self._playwright.chromium.launch_persistent_context(
+        pw = self._playwright
+        if pw is None:
+            raise RuntimeError("Playwright driver not started")
+        context = await asyncio.wait_for(
+            pw.chromium.launch_persistent_context(
                 user_data_dir=user_data,
                 headless=headless,
                 executable_path=self._chrome_path,
@@ -772,12 +781,13 @@ class BrowserManager:
             ),
             timeout=_LAUNCH_TIMEOUT + 5,
         )
+        self._context = context
 
         self._browser = None
         self.using_user_chrome = True
 
-        pages = self._context.pages
-        self._page = pages[0] if pages else await self._context.new_page()
+        pages = context.pages
+        self._page = pages[0] if pages else await context.new_page()
 
         self._cdp_url = f"http://localhost:{self._cdp_port}"
         self.visible = not headless
@@ -786,8 +796,11 @@ class BrowserManager:
 
     def _preflight_chromium(self) -> str | None:
         """预检 Chromium 二进制是否可用，返回错误信息或 None。"""
+        pw = self._playwright
+        if pw is None:
+            return None
         try:
-            exe = self._playwright.chromium.executable_path
+            exe = pw.chromium.executable_path
         except Exception:
             return None
 
@@ -896,17 +909,22 @@ class BrowserManager:
         if exe_path:
             kwargs["executable_path"] = exe_path
 
-        self._context = await asyncio.wait_for(
-            self._playwright.chromium.launch_persistent_context(**kwargs),
+        pw = self._playwright
+        if pw is None:
+            raise RuntimeError("Playwright driver not started")
+        context = await asyncio.wait_for(
+            pw.chromium.launch_persistent_context(**kwargs),
             timeout=_LAUNCH_TIMEOUT + 5,
         )
+        self._context = context
         self._browser = None
         self.using_user_chrome = False
         self._cdp_url = f"http://localhost:{self._cdp_port}"
 
-        pages = self._context.pages
-        self._page = pages[0] if pages else await self._context.new_page()
-        self._page.set_default_timeout(30000)
+        pages = context.pages
+        page = pages[0] if pages else await context.new_page()
+        self._page = page
+        page.set_default_timeout(30000)
 
         self.visible = not headless
         logger.info(f"Browser started with Chromium persistent_context (visible={self.visible})")
@@ -926,20 +944,26 @@ class BrowserManager:
         if exe_path:
             launch_kwargs["executable_path"] = exe_path
 
-        self._browser = await asyncio.wait_for(
-            self._playwright.chromium.launch(**launch_kwargs),
+        pw = self._playwright
+        if pw is None:
+            raise RuntimeError("Playwright driver not started")
+        browser = await asyncio.wait_for(
+            pw.chromium.launch(**launch_kwargs),
             timeout=_LAUNCH_TIMEOUT + 5,
         )
+        self._browser = browser
 
-        if not self._browser.is_connected():
+        if not browser.is_connected():
             raise RuntimeError("Browser process exited immediately after launch")
 
         self._cdp_url = f"http://localhost:{self._cdp_port}"
         self.using_user_chrome = False
 
-        self._context = await self._browser.new_context()
-        self._page = await self._context.new_page()
-        self._page.set_default_timeout(30000)
+        context = await browser.new_context()
+        self._context = context
+        page = await context.new_page()
+        self._page = page
+        page.set_default_timeout(30000)
 
         self.visible = not headless
         logger.info(f"Browser started with Chromium standard launch (visible={self.visible})")

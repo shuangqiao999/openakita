@@ -169,8 +169,11 @@ class ScheduledHandler:
         task.metadata["notify_on_start"] = params.get("notify_on_start", True)
         task.metadata["notify_on_complete"] = params.get("notify_on_complete", True)
 
+        scheduler = self.agent.task_scheduler
+        if scheduler is None:
+            return "❌ 定时任务调度器未启动"
         try:
-            task_id = await self.agent.task_scheduler.add_task(task)
+            task_id = await scheduler.add_task(task)
         except ValueError as e:
             return f"❌ {e}"
 
@@ -200,7 +203,10 @@ class ScheduledHandler:
     def _list_tasks(self, params: dict) -> str:
         """列出任务"""
         enabled_only = params.get("enabled_only", False)
-        tasks = self.agent.task_scheduler.list_tasks(enabled_only=enabled_only)
+        scheduler = self.agent.task_scheduler
+        if scheduler is None:
+            return "❌ 定时任务调度器未启动"
+        tasks = scheduler.list_tasks(enabled_only=enabled_only)
 
         if not tasks:
             return "当前没有定时任务"
@@ -221,7 +227,10 @@ class ScheduledHandler:
         if not task_id:
             return "❌ 缺少必填参数: task_id"
 
-        result = await self.agent.task_scheduler.remove_task(task_id)
+        scheduler = self.agent.task_scheduler
+        if scheduler is None:
+            return "❌ 定时任务调度器未启动"
+        result = await scheduler.remove_task(task_id)
 
         if result == "ok":
             return f"✅ 任务 {task_id} 已取消"
@@ -235,7 +244,10 @@ class ScheduledHandler:
         task_id = params.get("task_id")
         if not task_id:
             return "❌ 缺少必填参数: task_id"
-        task = self.agent.task_scheduler.get_task(task_id)
+        scheduler = self.agent.task_scheduler
+        if scheduler is None:
+            return "❌ 定时任务调度器未启动"
+        task = scheduler.get_task(task_id)
         if not task:
             return f"❌ 任务 {task_id} 不存在"
 
@@ -267,14 +279,14 @@ class ScheduledHandler:
                 )
 
         if updates:
-            await self.agent.task_scheduler.update_task(task_id, updates)
+            await scheduler.update_task(task_id, updates)
 
         if "enabled" in params:
             if params["enabled"]:
-                await self.agent.task_scheduler.enable_task(task_id)
+                await scheduler.enable_task(task_id)
                 changes.append("已启用")
             else:
-                await self.agent.task_scheduler.disable_task(task_id)
+                await scheduler.disable_task(task_id)
                 changes.append("已暂停")
 
         if changes:
@@ -287,13 +299,16 @@ class ScheduledHandler:
         if not task_id:
             return "❌ 缺少必填参数: task_id"
 
-        task = self.agent.task_scheduler.get_task(task_id)
+        scheduler = self.agent.task_scheduler
+        if scheduler is None:
+            return "❌ 定时任务调度器未启动"
+        task = scheduler.get_task(task_id)
         if not task:
             return f"❌ 任务 {task_id} 不存在"
         if not task.enabled:
             return f"⚠️ 任务「{task.name}」已被暂停，请先恢复后再触发"
 
-        execution = await self.agent.task_scheduler.trigger_now(task_id)
+        execution = await scheduler.trigger_now(task_id)
 
         if execution:
             status = "成功" if execution.status == "success" else "失败"
@@ -431,7 +446,10 @@ class ScheduledHandler:
         task_id = params.get("task_id")
         limit = min(params.get("limit", 10), 50)
 
-        execs = self.agent.task_scheduler.get_executions(task_id=task_id, limit=limit)
+        scheduler = self.agent.task_scheduler
+        if scheduler is None:
+            return "❌ 定时任务调度器未启动"
+        execs = scheduler.get_executions(task_id=task_id, limit=limit)
 
         if not execs:
             if task_id:

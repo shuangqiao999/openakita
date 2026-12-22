@@ -1283,10 +1283,14 @@ class MemoryHandler:
         if not mm._ensure_relational():
             return "⚠️ 关系型记忆（Mode 2）未启用。请在配置中设置 memory_mode 为 mode2 或 auto。"
 
+        graph = mm.relational_graph
+        if graph is None:
+            return "⚠️ 关系型记忆图谱未初始化，请稍后重试。"
+
         try:
             # Pass the current tenant so the graph search is isolated to this
             # user/workspace (the relational read paths now enforce it).
-            results = await mm.relational_graph.query(
+            results = await graph.query(
                 query,
                 limit=max_results,
                 token_budget=2000,
@@ -1548,5 +1552,7 @@ class MemoryHandler:
 def create_handler(agent: "Agent"):
     """创建记忆处理器"""
     handler = MemoryHandler(agent)
-    agent._memory_handler = handler
+    # 动态属性: Agent 类无声明契约, 消费方 (agent.py reset_guide) 经 hasattr 守卫,
+    # Pattern B 注入保持"未创建处理器时属性不存在"语义
+    setattr(agent, "_memory_handler", handler)  # noqa: B010
     return handler.handle

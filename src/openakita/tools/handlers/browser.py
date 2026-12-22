@@ -164,6 +164,12 @@ class BrowserHandler:
         """将工具调用路由到对应的组件。"""
         manager = self.agent.browser_manager
         pw = self.agent.pw_tools
+        if manager is None or pw is None:
+            # handle() 入口的 _check_ready 已拦截未就绪场景，此为防御性守卫
+            return {
+                "success": False,
+                "error": "浏览器组件未就绪（browser_manager/pw_tools 未初始化），请稍后重试。",
+            }
 
         try:
             if tool_name == "browser_open":
@@ -274,7 +280,8 @@ class BrowserHandler:
 
     @staticmethod
     def _format_get_content_result(result: dict[str, Any], params: dict[str, Any]) -> str:
-        source = result.get("source") if isinstance(result.get("source"), dict) else {}
+        raw_source = result.get("source")
+        source: dict[str, Any] = raw_source if isinstance(raw_source, dict) else {}
         current_url = source.get("current_url", "")
         title = source.get("title", "")
         expected_url = source.get("expected_url", "")

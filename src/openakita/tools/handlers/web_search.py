@@ -71,6 +71,8 @@ class WebSearchHandler:
 
     TOOLS = ["web_search", "news_search"]
     CHECK_HOSTS = ["cn.bing.com", "www.baidu.com"]
+    # 网络预检只跑一次的类级标志 (首次搜索时置 True)
+    _net_checked: bool = False
 
     def __init__(self, agent: Any = None):
         self.agent = agent

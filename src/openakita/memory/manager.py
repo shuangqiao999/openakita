@@ -27,6 +27,7 @@ import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .extractor import MemoryExtractor
 from .json_utils import coerce_text
@@ -43,6 +44,9 @@ from .types import (
     normalize_tags,
 )
 from .unified_store import UnifiedStore
+
+if TYPE_CHECKING:
+    from .relational.graph_engine import GraphEngine
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +105,7 @@ class MemoryManager:
         # v3: Relational Memory (Mode 2) — initialized lazily on first use
         self.relational_store = None
         self.relational_encoder = None
-        self.relational_graph = None
+        self.relational_graph: GraphEngine | None = None
         self.relational_consolidator = None
         self._relational_pending_nodes = []
 

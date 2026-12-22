@@ -96,26 +96,26 @@ class MCPHandler:
             from ..mcp_workspace import prepare_chrome_devtools_args
 
             await prepare_chrome_devtools_args(client, server)
-            result = await client.connect(server)
-            if not result.success:
-                return f"❌ 无法连接到 MCP 服务器 {server}: {result.error}"
+            connect_result = await client.connect(server)
+            if not connect_result.success:
+                return f"❌ 无法连接到 MCP 服务器 {server}: {connect_result.error}"
             auto_connected = True
 
-        result = await client.call_tool(server, mcp_tool_name, arguments)
+        call_result = await client.call_tool(server, mcp_tool_name, arguments)
 
-        if auto_connected or result.reconnected:
+        if auto_connected or call_result.reconnected:
             self._sync_catalog(server)
 
-        if result.success:
+        if call_result.success:
             from ...utils.credential_redact import redact_credentials
 
-            safe_data = redact_credentials(str(result.data)) if result.data else ""
+            safe_data = redact_credentials(str(call_result.data)) if call_result.data else ""
             envelope = _build_mcp_envelope(
                 status="ok",
                 server=server,
                 tool=mcp_tool_name,
                 auto_connected=auto_connected,
-                reconnected=bool(getattr(result, "reconnected", False)),
+                reconnected=bool(getattr(call_result, "reconnected", False)),
             )
             return f"✅ MCP 工具调用成功:\n{safe_data}\n\n{envelope}"
         else:
@@ -124,10 +124,10 @@ class MCPHandler:
                 server=server,
                 tool=mcp_tool_name,
                 auto_connected=auto_connected,
-                reconnected=bool(getattr(result, "reconnected", False)),
-                error=str(result.error or ""),
+                reconnected=bool(getattr(call_result, "reconnected", False)),
+                error=str(call_result.error or ""),
             )
-            return f"❌ MCP 工具调用失败: {result.error}\n\n{envelope}"
+            return f"❌ MCP 工具调用失败: {call_result.error}\n\n{envelope}"
 
     async def _list_servers(self, params: dict) -> str:
         """列出 MCP 服务器及其工具"""
