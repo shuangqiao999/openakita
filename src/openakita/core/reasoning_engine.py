@@ -496,6 +496,7 @@ class Checkpoint:
     tool_names: list[str] = field(default_factory=list)  # 该决策调用的工具
 
 
+@functools.lru_cache(maxsize=1)
 def _get_action_claim_re() -> "re.Pattern[str]":
     """Compiled regex that detects Chinese action-claim phrases.
 
@@ -506,15 +507,12 @@ def _get_action_claim_re() -> "re.Pattern[str]":
     """
     import re as _re
 
-    pat = getattr(_get_action_claim_re, "_cached", None)
-    if pat is not None:
-        return pat
     verbs = (
         "保存|发送|创建|删除|修改|上传|下载|执行|生成|导出|复制|移动|"
         "写入|添加|设置|配置|安装|部署|打包|编译|构建|启动|重启|停止|关闭|"
         "记住|记录|存入|保存到记忆|调用|读取"
     )
-    pat = _re.compile(
+    return _re.compile(
         rf"(?:"
         rf"(?:已[经]?|成功|顺利|我已经|我已)(?:帮你?|为你|给你)?(?:{verbs})"
         rf"|已通过.{{0,30}}(?:验证|读取|检查)"
@@ -523,10 +521,9 @@ def _get_action_claim_re() -> "re.Pattern[str]":
         rf".{{0,30}}(?:已调用|已执行|已验证|验证完成)"
         rf")"
     )
-    _get_action_claim_re._cached = pat
-    return pat
 
 
+@functools.lru_cache(maxsize=1)
 def _get_action_done_re() -> "re.Pattern[str]":
     """检测 LLM 文本中"已经查到/已经读到/我刚才执行"等动作完成短语。
 
@@ -539,30 +536,21 @@ def _get_action_done_re() -> "re.Pattern[str]":
     """
     import re as _re
 
-    pat = getattr(_get_action_done_re, "_cached", None)
-    if pat is not None:
-        return pat
-    pat = _re.compile(
+    return _re.compile(
         r"(?:"
         r"已经?(?:查|读|删|改|发|执行|完成|保存|写|跑|搜|检索|获取|拉取|下载)"
         r"|我刚(?:才|刚)?(?:执行|完成|查到|读到|跑|发|删|改|写|拉|获取)"
         r")"
     )
-    _get_action_done_re._cached = pat
-    return pat
 
 
 # 来源标签检测（P0-2 阶段 3：后置一致性检测）
+@functools.lru_cache(maxsize=1)
 def _get_source_tag_re() -> "re.Pattern[str]":
     """匹配 [来源:工具] / [来源:历史] / [来源:常识] / [来源:不确定] 标签。"""
     import re as _re
 
-    pat = getattr(_get_source_tag_re, "_cached", None)
-    if pat is not None:
-        return pat
-    pat = _re.compile(r"\[来源[:：]\s*(工具|历史|常识|不确定)\s*\]")
-    _get_source_tag_re._cached = pat
-    return pat
+    return _re.compile(r"\[来源[:：]\s*(工具|历史|常识|不确定)\s*\]")
 
 
 def _check_source_tag_consistency(text: str, tools_executed_count: int) -> str | None:
@@ -2333,15 +2321,15 @@ class ReasoningEngine:
                     decision.stop_reason == "max_tokens"
                     and getattr(state, "_text_continuation_count", 0) < 2
                 ):
-                    state._text_continuation_count = (
-                        getattr(state, "_text_continuation_count", 0) + 1
-                    )
+                    _next_cont = getattr(state, "_text_continuation_count", 0) + 1
+                    setattr(state, "_text_continuation_count", _next_cont)  # noqa: B010
                     if not hasattr(state, "_accumulated_text_parts"):
-                        state._accumulated_text_parts = []
-                    state._accumulated_text_parts.append(decision.text_content or "")
+                        setattr(state, "_accumulated_text_parts", [])  # noqa: B010
+                    _parts = getattr(state, "_accumulated_text_parts", [])
+                    _parts.append(decision.text_content or "")
                     logger.info(
                         f"[ReAct] FINAL_ANSWER truncated by max_tokens, "
-                        f"auto-continuation #{state._text_continuation_count}"
+                        f"auto-continuation #{getattr(state, '_text_continuation_count', 0)}"
                     )
                     working_messages.append(
                         {
@@ -4270,12 +4258,11 @@ class ReasoningEngine:
                         decision.stop_reason == "max_tokens"
                         and getattr(state, "_text_continuation_count", 0) < 2
                     ):
-                        state._text_continuation_count = (
-                            getattr(state, "_text_continuation_count", 0) + 1
-                        )
+                        _next_cont = getattr(state, "_text_continuation_count", 0) + 1
+                        setattr(state, "_text_continuation_count", _next_cont)  # noqa: B010
                         logger.info(
                             f"[ReAct-Stream] FINAL_ANSWER truncated by max_tokens, "
-                            f"auto-continuation #{state._text_continuation_count}"
+                            f"auto-continuation #{getattr(state, '_text_continuation_count', 0)}"
                         )
                         working_messages.append(
                             {
@@ -4804,9 +4791,9 @@ class ReasoningEngine:
 
                         _pe = get_policy_engine()
                         _tool_args_dict = tool_args if isinstance(tool_args, dict) else {}
-                        _pr = self._tool_executor.check_permission(tool_name, _tool_args_dict)
-                        if _pr.behavior == "deny":
-                            result_text = f"⚠️ 策略拒绝: {_pr.reason}"
+                        _pdec = self._tool_executor.check_permission(tool_name, _tool_args_dict)
+                        if _pdec.behavior == "deny":
+                            result_text = f"⚠️ 策略拒绝: {_pdec.reason}"
                             _deny_summary = self._summarize_tool_result(tool_name, result_text)
                             yield {
                                 "type": "tool_call_end",
@@ -4819,7 +4806,11 @@ class ReasoningEngine:
                             if _deny_summary:
                                 yield {"type": "chain_text", "content": _deny_summary}
                             if _pe.readonly_mode and not _death_switch_notified:
-                                yield {"type": "death_switch", "active": True, "reason": _pr.reason}
+                                yield {
+                                    "type": "death_switch",
+                                    "active": True,
+                                    "reason": _pdec.reason,
+                                }
                                 _death_switch_notified = True
                             if _pe.readonly_mode:
                                 result_text = (
@@ -4840,11 +4831,11 @@ class ReasoningEngine:
 
                         _executed_tool_calls_for_budget.append(tc)
 
-                        if _pr.behavior == "confirm":
+                        if _pdec.behavior == "confirm":
                             _actual_tool_calls_for_budget.append(tc)
                             if _is_im_conversation(conversation_id):
                                 result_text = (
-                                    f"⚠️ 策略需要桌面确认: {_pr.reason}\n\n"
+                                    f"⚠️ 策略需要桌面确认: {_pdec.reason}\n\n"
                                     "当前请求来自 IM 通道，无法安全完成交互式确认；"
                                     "该工具调用已中止。若这是可信操作，请在桌面端发起，"
                                     "或切换到完全信任模式后重试普通风险操作。"
@@ -4854,7 +4845,7 @@ class ReasoningEngine:
                                     "session=%s tool=%s policy=%s",
                                     conversation_id,
                                     tool_name,
-                                    _pr.policy_name,
+                                    _pdec.policy_name,
                                 )
                                 yield {
                                     "type": "tool_call_end",
@@ -4877,8 +4868,8 @@ class ReasoningEngine:
                                 )
                                 continue
 
-                            _risk = _pr.metadata.get("risk_level") or "medium"
-                            _needs_sb = _pr.metadata.get("needs_sandbox", False)
+                            _risk = _pdec.metadata.get("risk_level") or "medium"
+                            _needs_sb = _pdec.metadata.get("needs_sandbox", False)
                             _pe.store_ui_pending(
                                 tool_id,
                                 tool_name,
@@ -4892,7 +4883,7 @@ class ReasoningEngine:
                                 "tool": tool_name,
                                 "args": _tool_args_dict,
                                 "id": tool_id,
-                                "reason": _pr.reason,
+                                "reason": _pdec.reason,
                                 "risk_level": _risk,
                                 "needs_sandbox": _needs_sb,
                                 "timeout_seconds": _pe._config.confirmation.timeout_seconds,
@@ -4972,7 +4963,7 @@ class ReasoningEngine:
                                 self._tool_executor.execute_tool_with_policy(
                                     tool_name=tool_name,
                                     tool_input=tool_args if isinstance(tool_args, dict) else {},
-                                    policy_result=_pr,
+                                    policy_result=_pdec,
                                     session_id=conversation_id,
                                 )
                             )
@@ -7657,7 +7648,7 @@ class ReasoningEngine:
         # ── 全局重试计数器（跨模型切换） ──
         # 无论错误类型，总重试次数达到上限即终止并告知用户。
         total_retries = getattr(state, "_total_llm_retries", 0) + 1
-        state._total_llm_retries = total_retries
+        setattr(state, "_total_llm_retries", total_retries)  # noqa: B010
 
         if total_retries > self.MAX_TOTAL_LLM_RETRIES:
             logger.error(
@@ -7678,7 +7669,7 @@ class ReasoningEngine:
                         "Stripping heavy content (video/large attachments) "
                         "and retrying once with degraded content."
                     )
-                    state._structural_content_stripped = True
+                    setattr(state, "_structural_content_stripped", True)  # noqa: B010
                     working_messages.clear()
                     working_messages.extend(stripped_messages)
                     llm_client = getattr(self._brain, "_llm_client", None)
@@ -7736,7 +7727,7 @@ class ReasoningEngine:
                             "[ReAct] Context length overflow detected. "
                             "Truncating oversized text content and retrying."
                         )
-                        state._structural_content_stripped = True
+                        setattr(state, "_structural_content_stripped", True)  # noqa: B010
                         working_messages.clear()
                         working_messages.extend(trunc_msgs)
                         llm_client = getattr(self._brain, "_llm_client", None)
@@ -7761,7 +7752,7 @@ class ReasoningEngine:
                                 "tokens and retrying.",
                                 reduced_budget,
                             )
-                            state._structural_content_stripped = True
+                            setattr(state, "_structural_content_stripped", True)  # noqa: B010
                             llm_client = getattr(self._brain, "_llm_client", None)
                             if llm_client:
                                 llm_client.reset_all_cooldowns(include_structural=True)
@@ -7784,7 +7775,7 @@ class ReasoningEngine:
                             "[ReAct] Content safety error detected. "
                             "Stripping recent tool result content and retrying."
                         )
-                        state._structural_content_stripped = True
+                        setattr(state, "_structural_content_stripped", True)  # noqa: B010
                         working_messages.clear()
                         working_messages.extend(cleaned_msgs)
                         llm_client = getattr(self._brain, "_llm_client", None)
@@ -7800,8 +7791,8 @@ class ReasoningEngine:
                             "[ReAct] Content safety error but no tool_results to strip. "
                             "Falling back to minimal system prompt and retrying once."
                         )
-                        state._content_safety_minimal_prompt = True
-                        state._structural_content_stripped = True
+                        setattr(state, "_content_safety_minimal_prompt", True)  # noqa: B010
+                        setattr(state, "_structural_content_stripped", True)  # noqa: B010
 
                         last_user_msg = None
                         for msg in reversed(working_messages):
@@ -7843,7 +7834,7 @@ class ReasoningEngine:
 
         # --- 熔断：超过最大模型切换次数时终止 ---
         switch_count = getattr(state, "_model_switch_count", 0) + 1
-        state._model_switch_count = switch_count
+        setattr(state, "_model_switch_count", switch_count)  # noqa: B010
         if switch_count > self.MAX_MODEL_SWITCHES:
             logger.error(
                 f"[ReAct] Exceeded max model switches ({self.MAX_MODEL_SWITCHES}), "

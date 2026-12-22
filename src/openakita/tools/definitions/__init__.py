@@ -48,6 +48,8 @@
 get_tool_definition() / get_tool_input_schema()。
 """
 
+from typing import Any
+
 # 基础模块
 from .agent import AGENT_TOOLS
 from .agent_hub import AGENT_HUB_TOOLS
@@ -103,7 +105,9 @@ from .web_search import WEB_SEARCH_TOOLS
 from .worktree import WORKTREE_TOOLS
 
 # 合并所有工具定义（不含平台连接类工具，后者由 agent 根据 hub_enabled 动态加载）
-BASE_TOOLS = (
+# 显式注解元素类型：各 *_TOOLS 字面量值类型异构，无注解时拼接推断退化为
+# list[object]，导致下游 t.get("name") 等 dict 访问全部报 attr-defined。
+BASE_TOOLS: list[dict[str, Any]] = (
     FILESYSTEM_TOOLS
     + SKILLS_TOOLS
     + MEMORY_TOOLS

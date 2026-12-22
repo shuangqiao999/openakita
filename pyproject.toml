@@ -331,8 +331,6 @@ ignore_errors = false
 module = [
     "openakita.channels",
     "openakita.channels.*",
-    "openakita.core",
-    "openakita.core.*",
     "openakita.memory",
     "openakita.memory.*",
     "openakita.skills",

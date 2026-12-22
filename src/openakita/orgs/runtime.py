@@ -2369,9 +2369,9 @@ class OrgRuntime:
 
         if hasattr(agent, "_tools"):
             seen: set[str] = set()
-            # Agent._tools 推断为 list[object]（BASE_TOOLS 合集类型缺陷，留待
-            # tools 专项）；此处对齐元素类型并防御性跳过非 dict 元素
-            filtered: list[object] = []
+            # BASE_TOOLS 已显式注解为 list[dict[str, Any]]，Agent._tools 元素类型确定；
+            # isinstance 守卫保留作运行时防御（跳过外部注入的非 dict 元素）
+            filtered: list[dict[str, Any]] = []
             for t in agent._tools:
                 if not isinstance(t, dict):
                     continue

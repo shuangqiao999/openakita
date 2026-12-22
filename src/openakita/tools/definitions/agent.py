@@ -10,7 +10,9 @@ Tool priority (LLM should follow this order):
 4. create_agent — last resort, create from scratch (defaults to ephemeral)
 """
 
-AGENT_TOOLS = [
+from typing import Any
+
+AGENT_TOOLS: list[dict[str, Any]] = [
     {
         "name": "delegate_to_agent",
         "category": "Agent",

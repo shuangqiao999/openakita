@@ -73,6 +73,8 @@ class ComplexitySignal:
     ambiguous_scope: bool = False
     destructive_potential: bool = False
     multi_step_required: bool = False
+    # LLM 显式建议计划标志：analyze 写入，should_suggest_plan 以 getattr 默认 False 读取
+    _llm_suggest_plan: bool = False
 
     @property
     def score(self) -> int:

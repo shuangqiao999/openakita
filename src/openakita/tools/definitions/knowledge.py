@@ -1,6 +1,8 @@
 """知识库工具定义"""
 
-KNOWLEDGE_BASE_TOOLS = [
+from typing import Any
+
+KNOWLEDGE_BASE_TOOLS: list[dict[str, Any]] = [
     {
         "name": "search_knowledge_base",
         "category": "Knowledge Base",

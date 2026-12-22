@@ -306,7 +306,7 @@ class Brain:
         messages = [Message(role="user", content=[TextBlock(text=prompt)])]
 
         _source = "compiler"
-        if self._compiler_available():
+        if self._compiler_available() and self._compiler_client is not None:
             try:
                 response = await self._compiler_client.chat(
                     messages=messages,
@@ -388,6 +388,8 @@ class Brain:
         client_name = "compiler" if use_compiler else "main"
 
         try:
+            if client is None:
+                raise RuntimeError("No LLM client available (compiler and main both unusable)")
             response = await client.chat(
                 messages=messages,
                 system=sys_prompt,
@@ -1379,11 +1381,11 @@ class Brain:
         )
         # 透传端点信息供 reasoning_engine 检测 failover / thinking 降级
         if hasattr(response, "endpoint_name"):
-            msg.endpoint_name = response.endpoint_name
+            setattr(msg, "endpoint_name", response.endpoint_name)  # noqa: B010
         if hasattr(response, "_failover_from"):
-            msg._failover_from = response._failover_from
+            setattr(msg, "_failover_from", response._failover_from)  # noqa: B010
         if hasattr(response, "_thinking_fallback"):
-            msg._thinking_fallback = response._thinking_fallback
+            setattr(msg, "_thinking_fallback", response._thinking_fallback)  # noqa: B010
         return msg
 
     # ========================================================================
@@ -1815,7 +1817,7 @@ class Brain:
 
     def _serialize_message(self, msg) -> dict:
         """将 Message 对象序列化为字典"""
-        result = {"role": getattr(msg, "role", "unknown")}
+        result: dict[str, Any] = {"role": getattr(msg, "role", "unknown")}
 
         content = getattr(msg, "content", None)
         if isinstance(content, str):

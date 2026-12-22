@@ -42,7 +42,8 @@ from ..memory.json_utils import coerce_text
 # 技能系统 (SKILL.md 规范) — 惰性导入避免循环依赖 (agent → skills → capabilities → core)
 # 实际导入见 Agent.__init__ 内
 if TYPE_CHECKING:
-    pass
+    from ..scheduler import TaskScheduler
+    from ..skills.watcher import SkillWatcher
 
 # 系统工具目录（渐进式披露）
 from ..tools.catalog import ToolCatalog
@@ -1270,7 +1271,7 @@ class Agent:
         self._skill_activation = SkillActivationManager()
 
         # F9: skill file watcher (started after skills are loaded)
-        self._skill_watcher = None
+        self._skill_watcher: SkillWatcher | None = None
 
         # 延迟导入自进化系统（避免循环导入）
         from ..evolution.generator import SkillGenerator
@@ -1321,7 +1322,7 @@ class Agent:
         self.tool_catalog = ToolCatalog(_all_tools)
 
         # 定时任务调度器
-        self.task_scheduler = None  # 在 initialize() 中启动
+        self.task_scheduler: TaskScheduler | None = None  # 在 initialize() 中启动
 
         # 记忆系统
         self.memory_manager = MemoryManager(
@@ -1343,7 +1344,7 @@ class Agent:
 
         # 用户档案管理器
         self.profile_manager = get_profile_manager()
-        self.memory_manager.profile_manager = self.profile_manager
+        setattr(self.memory_manager, "profile_manager", self.profile_manager)  # noqa: B010
 
         # 知识库管理器（独立于记忆系统）
         from ..knowledge.manager import KnowledgeBaseManager
@@ -3000,7 +3001,8 @@ class Agent:
             self.task_scheduler.on_missed_tasks_summary = _on_missed_tasks
 
             if hasattr(self, "_plugin_manager") and self._plugin_manager:
-                self.task_scheduler._plugin_hooks = self._plugin_manager.hook_registry
+                _hooks = self._plugin_manager.hook_registry
+                setattr(self.task_scheduler, "_plugin_hooks", _hooks)  # noqa: B010
 
             # 启动调度器
             await self.task_scheduler.start()
@@ -3061,7 +3063,7 @@ class Agent:
         if is_onboarding:
             interval_h = settings.memory_consolidation_onboarding_interval_hours
             desired_trigger = TriggerType.INTERVAL
-            desired_config = {"interval_minutes": interval_h * 60}
+            desired_config: dict[str, Any] = {"interval_minutes": interval_h * 60}
             desired_desc = f"适应期记忆整理（每 {interval_h} 小时）"
         else:
             desired_trigger = TriggerType.CRON
@@ -4215,7 +4217,8 @@ class Agent:
 
         try:
             # LanceDB embedding warm-up (load embedding model + auto-create table)
-            search_backend = self.memory_manager.store.search
+            # search 后端为鸭子类型：warmup 等能力仅部分实现具备，下方 getattr 守卫检测
+            search_backend: Any = self.memory_manager.store.search
             if getattr(search_backend, "warmup", None) is not None:
                 ok = await asyncio.to_thread(search_backend.warmup)
                 if ok:
@@ -4882,7 +4885,7 @@ class Agent:
                     or (getattr(a, "mime_type", "") or "").startswith("image/")
                     or (getattr(a, "url", "") or "").startswith("data:image/")
                 )
-                for a in attachments
+                for a in attachments or []
             )
         except Exception:
             self._has_pending_image_attachments = False
@@ -7894,7 +7897,11 @@ class Agent:
                 self._pending_cancels[session_id] = reason
         elif has_state:
             has_task = self.agent_state.current_task is not None
-            task_status = self.agent_state.current_task.status.value if has_task else "N/A"
+            task_status = (
+                self.agent_state.current_task.status.value
+                if self.agent_state.current_task is not None
+                else "N/A"
+            )
             logger.info(
                 f"[StopTask] cancel_current_task 被调用: reason={reason!r}, "
                 f"has_state={has_state}, has_task={has_task}, task_status={task_status}"

@@ -6,7 +6,9 @@ Web Search 工具定义
 - news_search: 搜索新闻
 """
 
-WEB_SEARCH_TOOLS = [
+from typing import Any
+
+WEB_SEARCH_TOOLS: list[dict[str, Any]] = [
     {
         "name": "web_search",
         "category": "Web Search",

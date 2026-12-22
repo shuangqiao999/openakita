@@ -10,7 +10,9 @@ Memory 工具定义
 - trace_memory: 跨层导航（记忆↔情节↔对话）
 """
 
-MEMORY_TOOLS = [
+from typing import Any
+
+MEMORY_TOOLS: list[dict[str, Any]] = [
     {
         "name": "consolidate_memories",
         "category": "Memory",
