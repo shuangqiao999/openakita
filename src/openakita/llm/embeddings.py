@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from abc import ABC, abstractmethod
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +125,9 @@ class HuggingFaceEmbedding(BaseEmbedding):
     def __init__(self, model_name: str = "", device: str = "cpu"):
         self._model_name = model_name
         self._device = device
-        self._model: object | None = None
+        # sentence-transformers 为可选第三方依赖（_ensure_model 内延迟导入）
+        # → Any 是诚实类型（object 会阻断 143/154 处的方法调用）
+        self._model: Any = None
         self._dimension = 0
         self._init_lock = asyncio.Lock()
 

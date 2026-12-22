@@ -129,6 +129,10 @@ class LLMProvider(ABC):
         self._last_error: str | None = None
         self._cooldown_until: float = 0  # 冷静期结束时间戳
         self._error_category: str = ""  # 错误分类
+        # 内容为空重试标记：由 LLMClient 自愈管线维护（client.py 写入，
+        # 2079 处 getattr 默认值读取）——与 _healthy/_last_error 同族，
+        # 均为客户端侧状态，在基类显式声明
+        self._content_error: bool = False
         self._consecutive_cooldowns: int = 0  # 连续进入冷静期次数（无成功请求间隔）
         self._is_extended_cooldown: bool = False  # 是否处于升级冷静期
         _rpm = config.rpm_limit if isinstance(config.rpm_limit, int) else 0
@@ -435,9 +439,14 @@ class LLMProvider(ABC):
         pass
 
     @abstractmethod
-    async def chat_stream(self, request: LLMRequest) -> AsyncIterator[dict]:
+    def chat_stream(self, request: LLMRequest) -> AsyncIterator[dict]:
         """
         流式聊天请求
+
+        声明为普通 def + AsyncIterator 返回注解（而非 async def）：子类以
+        async generator（async def + yield）实现，调用方直接 async for 消费。
+        若声明为 async def，基类调用类型将是 Coroutine[..., AsyncIterator]，
+        async for 会报缺少 __aiter__（client.py 876/942/973 三处）。
 
         Args:
             request: 统一请求格式

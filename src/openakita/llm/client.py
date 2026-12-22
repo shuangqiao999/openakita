@@ -478,7 +478,11 @@ class LLMClient:
                         max_tokens=5,
                     )
                     response = await asyncio.wait_for(provider.chat(request), timeout=15.0)
-                    has_visible = bool(response.content and response.content.strip())
+                    # content 为 list[ContentBlockType]，可见文本走 .text 属性
+                    # （聚合 TextBlock）；原 .content.strip() 是类型错误（list 无
+                    # strip）→ 必然 AttributeError 被下方 except 捕获，导致健康
+                    # 检查对所有非空内容端点误报 error
+                    has_visible = bool(response.content and response.text.strip())
                     has_reasoning = bool(
                         getattr(response, "reasoning_content", None)
                         and getattr(response, "reasoning_content", "").strip()
@@ -1813,7 +1817,11 @@ class LLMClient:
                         f"(proxy may strip reasoning_content). "
                         f"Retrying once with thinking disabled."
                     )
-                    request._thinking_silent_retried = True
+                    # 以下 5 处 _* 哨兵属性均为客户侧自愈管线的瞬态标记（读取端
+                    # 全部走 getattr 默认值）；LLMRequest 是纯 DTO dataclass，
+                    # 声明字段会污染 __init__/repr/eq 语义 → 保持 setattr 动态
+                    # 写入（plugins 3b.7 / orgs 3b.10 先例）
+                    setattr(request, "_thinking_silent_retried", True)  # noqa: B010
                     _saved_thinking = request.enable_thinking
                     _saved_depth = request.thinking_depth
                     request.enable_thinking = False
@@ -2114,7 +2122,8 @@ class LLMClient:
             p in error_str for p in _unsupported_patterns
         ):
             if not getattr(request, "_vision_payload_stripped", False):
-                request._vision_payload_stripped = True
+                # 自愈哨兵：LLMRequest 为 DTO → 动态写（理由同 _thinking_silent_retried 处）
+                setattr(request, "_vision_payload_stripped", True)  # noqa: B010
                 provider._vision_payload_unsupported = True
                 logger.info(
                     f"[LLM] endpoint={provider.name} rejected image payload, "
@@ -2132,7 +2141,8 @@ class LLMClient:
         ]
         if any(p in error_str for p in _tool_sequence_patterns):
             if not getattr(request, "_tool_sequence_healed", False):
-                request._tool_sequence_healed = True
+                # 自愈哨兵：LLMRequest 为 DTO → 动态写（理由同 _thinking_silent_retried 处）
+                setattr(request, "_tool_sequence_healed", True)  # noqa: B010
                 request.messages = self._downgrade_tool_protocol_messages(request.messages)
                 logger.info(
                     f"[LLM] endpoint={provider.name} tool message sequence error, "
@@ -2150,7 +2160,8 @@ class LLMClient:
         ]
         if any(p in error_str for p in _reasoning_patterns):
             if not getattr(request, "_reasoning_healed", False):
-                request._reasoning_healed = True
+                # 自愈哨兵：LLMRequest 为 DTO → 动态写（理由同 _thinking_silent_retried 处）
+                setattr(request, "_reasoning_healed", True)  # noqa: B010
                 request.enable_thinking = True
                 logger.info(
                     f"[LLM] endpoint={provider.name} reasoning_content error, "
@@ -2168,7 +2179,8 @@ class LLMClient:
             "thinking" in error_str or "reasoning_effort" in error_str
         ):
             if not getattr(request, "_thinking_stripped", False):
-                request._thinking_stripped = True
+                # 自愈哨兵：LLMRequest 为 DTO → 动态写（理由同 _thinking_silent_retried 处）
+                setattr(request, "_thinking_stripped", True)  # noqa: B010
                 request.enable_thinking = False
                 request.thinking_depth = None
                 provider._thinking_params_unsupported = True

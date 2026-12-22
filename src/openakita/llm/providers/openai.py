@@ -15,6 +15,7 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from json import JSONDecodeError
+from typing import Any
 
 import httpx
 
@@ -263,10 +264,14 @@ class OpenAIProvider(LLMProvider):
         ) or (response is not None and not response.content and response.usage.output_tokens > 0)
 
         if _should_fallback:
+            # 此分支 response 必非 None：non_stream_error 为空 → _should_fallback
+            # 只能由第二析取项为真（其中含 response is not None 检查）；守卫为
+            # 防御性占位，实际不可达
+            _empty_tokens = response.usage.output_tokens if response is not None else 0
             _reason = (
                 f"non-stream error: {non_stream_error}"
                 if non_stream_error
-                else f"empty content with {response.usage.output_tokens} output tokens"
+                else f"empty content with {_empty_tokens} output tokens"
             )
             logger.warning(f"[OpenAI] '{self.name}': {_reason}, attempting stream fallback")
             try:
@@ -695,7 +700,10 @@ class OpenAIProvider(LLMProvider):
             vision_available=_vision_available,
         )
 
-        body = {
+        # 显式注解：请求体是异构 JSON 映射（str/list/int/dict 混存）；不注解时
+        # mypy 2.0 将值类型推断为 Collection[Any]（str 与 list 的 join），
+        # 导致下方 913/914 处 _msgs[0].get() 报 attr-defined
+        body: dict[str, Any] = {
             "model": self.config.model,
             "messages": messages,
         }
