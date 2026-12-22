@@ -2859,7 +2859,7 @@ def get_prompt_debug_info(
     # 获取编译产物
     compiled = get_compiled_content(identity_dir)
 
-    info = {
+    info: dict[str, Any] = {
         "compiled_files": {
             "soul": estimate_tokens(compiled.get("soul", "")),
             "agent_core": estimate_tokens(compiled.get("agent_core", "")),
