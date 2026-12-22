@@ -329,8 +329,6 @@ ignore_errors = false
 # 转为严格检查。
 [[tool.mypy.overrides]]
 module = [
-    "openakita.agents",
-    "openakita.agents.*",
     "openakita.api",
     "openakita.api.*",
     "openakita.channels",

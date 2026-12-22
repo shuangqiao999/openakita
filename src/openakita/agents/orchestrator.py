@@ -277,10 +277,12 @@ class AgentOrchestrator:
             cleanup_interval=_cleanup_interval,
         )
 
-        # Lazy-initialised dependencies
-        self._profile_store = None  # ProfileStore
-        self._pool = None  # AgentInstancePool
-        self._fallback = None  # FallbackResolver
+        # Lazy-initialised dependencies — real classes are imported inside
+        # _ensure_deps(); annotated Any so attribute access type-checks
+        # (trailing comments record the intended class of each attribute).
+        self._profile_store: Any = None  # ProfileStore
+        self._pool: Any = None  # AgentInstancePool
+        self._fallback: Any = None  # FallbackResolver
         self._gateway: MessageGateway | None = None
 
         # Delegation log directory (fixed path for easy debugging)
@@ -296,8 +298,8 @@ class AgentOrchestrator:
         # Background cleanup task
         self._bg_cleanup_task: asyncio.Task | None = None
 
-        # Adaptive concurrency controller
-        self._adaptive_concurrency = None
+        # Adaptive concurrency controller — populated lazily by start()
+        self._adaptive_concurrency: Any = None
 
         # start() idempotency guard — background tasks must not be duplicated
         self._started = False
@@ -783,11 +785,12 @@ class AgentOrchestrator:
                 )
 
         if isolated_browser and hasattr(agent, "browser_manager"):
-            from openakita.tools.browser import BrowserUseRunner, PlaywrightTools
+            # BrowserUseRunner was removed together with the browser-use SDK
+            # (unified on Playwright as the single browser control layer).
+            from openakita.tools.browser import PlaywrightTools
 
             agent.browser_manager = isolated_browser
             agent.pw_tools = PlaywrightTools(isolated_browser)
-            agent.bu_runner = BrowserUseRunner(isolated_browser)
 
         gw = self._gateway if pass_gateway else None
 
