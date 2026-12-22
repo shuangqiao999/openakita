@@ -1289,6 +1289,11 @@ class Agent:
         self.pw_tools = None
         self._builtin_mcp_count = 0
 
+        # 自检护栏策略（由 evolution/self_check.py 注入，tools/filesystem 与本类
+        # 的工具过滤经 getattr 默认值消费；未注入时为 None）
+        self._selfcheck_fix_policy: dict[str, Any] | None = None
+        self._selfcheck_allowed_tools: set[str] | None = None
+
         # 恢复运行时状态（必须在工具目录构建之前，否则 multi_agent_enabled 等可能还是旧值）
         from ..config import runtime_state
 

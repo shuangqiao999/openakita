@@ -137,7 +137,7 @@ class ResearchOrg:
         project_root: Path | None = None,
     ) -> None:
         self._agent = agent
-        self._brain = getattr(agent, "brain", None)
+        self._brain: Any = getattr(agent, "brain", None)
         self._data_dir = Path(data_dir)
         self._data_dir.mkdir(parents=True, exist_ok=True)
 

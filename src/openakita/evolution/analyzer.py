@@ -6,6 +6,7 @@
 
 import logging
 from dataclasses import dataclass
+from typing import Any
 
 from ..core.brain import Brain
 from ..skills.registry import SkillRegistry
@@ -209,7 +210,7 @@ class NeedAnalyzer:
         suggestions = []
 
         for gap in sorted(gaps, key=lambda g: -g.priority):
-            suggestion = {
+            suggestion: dict[str, Any] = {
                 "gap": gap.name,
                 "priority": gap.priority,
                 "actions": [],
