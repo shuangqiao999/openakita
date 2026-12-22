@@ -686,15 +686,12 @@ def _broadcast_ws_event(action: str) -> None:
     """WebSocket 广播（fire-and-forget）。"""
     try:
         from openakita.api.routes.websocket import broadcast_event
+        from openakita.core.engine_bridge import fire_in_api
 
-        task = asyncio.ensure_future(broadcast_event("skills:changed", {"action": action}))
-        task.add_done_callback(
-            lambda t: (
-                logger.warning("技能WS广播任务异常: %s", t.exception())
-                if not t.cancelled() and t.exception()
-                else None
-            )
-        )
+        # fire_in_api: 本同步函数被无循环线程调用时, ensure_future 会泄漏未 await 的
+        # 协程; fire_in_api 无循环时显式关闭协程, 双循环时直达 WS 所在 API 循环。
+        # 详见 core/policy.py 死亡开关处注释。
+        fire_in_api(broadcast_event("skills:changed", {"action": action}))
     except Exception:
         pass
 
