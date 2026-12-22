@@ -341,8 +341,6 @@ module = [
     "openakita.evolution.*",
     "openakita.integrations",
     "openakita.integrations.*",
-    "openakita.knowledge",
-    "openakita.knowledge.*",
     "openakita.llm",
     "openakita.llm.*",
     "openakita.memory",

@@ -170,8 +170,10 @@ class KnowledgeBaseManager:
 
         self._write_lock = threading.RLock()
 
-        self._lance_db = None
-        self._lance_table = None
+        # lancedb 惰性导入、模块级鸭子类型：_lance_db 在 __init__ 后恒非 None（close 后置 None），
+        # _lance_table 表不存在时可为 None；访问点以调用序不变量/try-except/局部收窄保证非 None
+        self._lance_db: Any = None
+        self._lance_table: Any = None
         self._lancedb_was_rebuilt = False
         self._embedding_dim: int | None = None
         self._index_lock = threading.Lock()
@@ -1241,7 +1243,7 @@ class KnowledgeBaseManager:
             s = r["score"]
             needed_ids.add(cid)
             parsed_doc_id, parsed_idx = _parse_chunk_id(cid)
-            if parsed_doc_id is not None and context_window > 0:
+            if parsed_doc_id is not None and parsed_idx is not None and context_window > 0:
                 matches.append((cid, s, parsed_doc_id, parsed_idx))
                 for offset in range(1, context_window + 1):
                     needed_ids.add(f"{parsed_doc_id}_{parsed_idx - offset:05d}")
@@ -1273,7 +1275,7 @@ class KnowledgeBaseManager:
                 continue
             base_content, lancedb_doc_id, doc_name = row
 
-            if parsed_doc_id is not None and context_window > 0:
+            if parsed_doc_id is not None and parsed_idx is not None and context_window > 0:
                 parts: list[str] = []
                 for offset in range(-context_window, context_window + 1):
                     neighbor_id = f"{parsed_doc_id}_{parsed_idx + offset:05d}"
@@ -1816,9 +1818,11 @@ class KnowledgeBaseManager:
 
         for doc_id, name, sqlite_count, status in docs:
             try:
-                lance_count = await asyncio.to_thread(
-                    lambda d=doc_id: self._lance_table.count_rows(f"document_id = '{d}'")
-                )
+
+                def _count_doc_rows(d: str) -> int:
+                    return self._lance_table.count_rows(f"document_id = '{d}'")
+
+                lance_count = await asyncio.to_thread(_count_doc_rows, doc_id)
             except Exception:
                 lance_count = 0
 
