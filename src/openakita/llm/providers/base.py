@@ -584,7 +584,8 @@ async def ensure_provider_http_client(
     if local_timeout_bump and is_local:
         base_timeout = build_httpx_timeout(timeout_value, default=60.0)
         current_read = base_timeout.read if isinstance(base_timeout, httpx.Timeout) else 60.0
-        if current_read < 300.0:
+        # read 为 None 表示读超时已禁用 (配置显式 none/null) — 无需抬升
+        if current_read is not None and current_read < 300.0:
             timeout_value = {"read": 300.0, "connect": 30.0, "write": 30.0, "pool": 30.0}
             logger.info(
                 f"[{provider.__class__.__name__}] Local endpoint '{provider.name}': "

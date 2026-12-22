@@ -15,6 +15,7 @@ Desktop Handler - 桌面自动化工具处理器
 
 import logging
 import sys
+from collections.abc import Callable
 from typing import Any
 
 logger = logging.getLogger(__name__)
@@ -130,7 +131,7 @@ class DesktopHandler:
             return str(result)
 
 
-def create_handler(agent) -> callable:
+def create_handler(agent) -> Callable[..., Any]:
     """
     创建桌面处理器的 handle 方法
 

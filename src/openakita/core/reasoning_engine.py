@@ -1732,7 +1732,7 @@ class ReasoningEngine:
         """
         self._last_exit_reason = "normal"
         self._last_react_trace = []
-        self._last_delivery_receipts: list[dict] = []
+        self._last_delivery_receipts = []
         self._supervisor.reset()
         self._readonly_tool_cache.clear()
         self._budget = create_budget_from_settings()
@@ -4660,7 +4660,7 @@ class ReasoningEngine:
                         return
 
                     # ---- 正常工具执行（支持 cancel_event / skip_event 三路竞速中断） ----
-                    tool_results_for_msg: list[dict] = []
+                    tool_results_for_msg = []
                     _non_denied_tool_names: list[str] = []
                     _actual_tool_calls_for_budget: list[dict] = []
                     _stream_cancelled = False

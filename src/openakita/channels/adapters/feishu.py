@@ -3002,6 +3002,10 @@ class FeishuAdapter(ChannelAdapter):
 
             raise RuntimeError(f"Failed to upload image: {response.msg}")
 
+        # range(2) 恒非空 — 循环内每次迭代必然 return 或 raise; 此 raise 不可达,
+        # 仅为满足 mypy 对循环体可能执行零次的保守穷尽性分析
+        raise RuntimeError(f"Failed to upload image: {path}")
+
     async def download_media(self, media: MediaFile) -> Path:
         """下载媒体文件"""
         if not self._client:
@@ -3466,6 +3470,9 @@ class FeishuAdapter(ChannelAdapter):
                 continue
 
             raise RuntimeError(f"Failed to upload file: {response.msg}")
+
+        # 同上: range(2) 恒非空, 此 raise 不可达, 仅为类型检查穷尽性
+        raise RuntimeError(f"Failed to upload file: {path}")
 
     def build_simple_card(
         self,

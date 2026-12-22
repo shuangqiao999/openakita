@@ -21,6 +21,7 @@ from typing import Any
 
 import pyarrow as pa
 
+from ..utils.async_utils import run_coro_sync
 from .chunker import TextChunker
 from .extractor import extract_text
 
@@ -2267,7 +2268,10 @@ class KnowledgeBaseManager:
     def repair_orphan_vectors_safe(self) -> None:
         """AI 安全封装的 orphan vector 修复，静默忽略异常。"""
         try:
-            self.repair_orphan_vectors()
+            # repair_orphan_vectors 是协程, 而本封装由同步上下文调用
+            # (scheduler 经 asyncio.to_thread) — 必须经 run_coro_sync 真正
+            # 执行; 直接调用只会创建未 await 的协程对象, 修复逻辑静默失效
+            run_coro_sync(self.repair_orphan_vectors)
         except Exception as e:
             logger.debug("[KB] orphan vector repair skipped: %s", e)
 

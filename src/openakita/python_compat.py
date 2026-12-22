@@ -23,18 +23,23 @@ def patch_simplejson_jsondecodeerror(*, logger: logging.Logger | None = None) ->
     if hasattr(_sj, "JSONDecodeError"):
         return False
 
+    _decode_error_cls: type[ValueError]
     try:
         from json.decoder import JSONDecodeError as _JSONDecodeError
+
+        _decode_error_cls = _JSONDecodeError
     except Exception:
 
-        class _JSONDecodeError(ValueError):
+        class _FallbackJSONDecodeError(ValueError):
             pass
 
-    _sj.JSONDecodeError = _JSONDecodeError
+        _decode_error_cls = _FallbackJSONDecodeError
+
+    _sj.JSONDecodeError = _decode_error_cls
     errors_mod = getattr(_sj, "errors", None)
     if errors_mod is not None and not hasattr(errors_mod, "JSONDecodeError"):
         try:
-            errors_mod.JSONDecodeError = _JSONDecodeError
+            errors_mod.JSONDecodeError = _decode_error_cls
         except Exception:
             pass
 

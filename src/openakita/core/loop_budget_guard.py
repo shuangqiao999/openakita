@@ -132,8 +132,12 @@ class LoopBudgetGuard:
             eff_ratio = 0.98
         eff_ratio = min(max(eff_ratio, 0.5), 0.99)
 
-        near_context_limit = bool(max_context_tokens) and total_tokens >= int(
-            max_context_tokens * eff_ratio
+        # bool(mct) 对 int 等价于 (mct is not None and mct != 0), 但 mypy
+        # 无法穿透 bool() 收窄; 显式判空保持运行时语义完全一致
+        near_context_limit = (
+            max_context_tokens is not None
+            and max_context_tokens != 0
+            and total_tokens >= int(max_context_tokens * eff_ratio)
         )
 
         # A large prompt is not necessarily context bloat. Long-running tasks can

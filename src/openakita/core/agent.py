@@ -303,7 +303,7 @@ _CONTINUE_WORDS: frozenset[str] = frozenset(
 # ──「继续」场景下需强制加载的最近轮数 ──
 _CONTINUE_MINIMUM_RECENT_TURNS: int = 4
 
-_TASK_RESULT_META_MARKERS = (
+_TASK_RESULT_META_MARKERS: tuple[str, ...] = (
     "任务已完成",
     "已完成任务",
     "执行完成",
@@ -322,7 +322,7 @@ _TASK_RESULT_META_MARKERS = (
     "automatically send",
 )
 
-_TASK_PROGRESS_ONLY_MARKERS = (
+_TASK_PROGRESS_ONLY_MARKERS: tuple[str, ...] = (
     "我来执行",
     "我将执行",
     "我先",
@@ -395,7 +395,7 @@ def _looks_like_progress_only_task_text(text: str) -> bool:
     return has_progress_marker and not has_result_structure
 
 
-_REPLAY_REQUEST_MARKERS = (
+_REPLAY_REQUEST_MARKERS: tuple[str, ...] = (
     "展示全",
     "展示完全",
     "显示全",
@@ -645,7 +645,7 @@ except ImportError:
     COMPRESSION_RATIO = 0.15
     LARGE_TOOL_RESULT_THRESHOLD = 5000
     MIN_RECENT_TURNS = 4
-    _EXTERNAL_TOOL_MARKERS: tuple[str, ...] = (
+    _EXTERNAL_TOOL_MARKERS = (
         "打开网页",
         "搜索网页",
         "浏览网页",
@@ -711,7 +711,7 @@ except ImportError:
         "代码检查",
         "lint",
     )
-    _TASK_RESULT_META_MARKERS: tuple[str, ...] = (
+    _TASK_RESULT_META_MARKERS = (
         "已完成",
         "已执行",
         "已处理",
@@ -735,7 +735,7 @@ except ImportError:
         "全部完成",
         "所有任务",
     )
-    _TASK_PROGRESS_ONLY_MARKERS: tuple[str, ...] = (
+    _TASK_PROGRESS_ONLY_MARKERS = (
         "正在",
         "开始",
         "准备",
@@ -747,7 +747,7 @@ except ImportError:
         "首先",
         "其次",
     )
-    _REPLAY_REQUEST_MARKERS: tuple[str, ...] = (
+    _REPLAY_REQUEST_MARKERS = (
         "重新回答",
         "再回答一次",
         "再说一遍",
@@ -769,7 +769,7 @@ except ImportError:
         "重来",
         "redo",
     )
-    _DESTRUCTIVE_VERBS: tuple[str, ...] = (
+    _DESTRUCTIVE_VERBS = (
         "删除",
         "移除",
         "清空",
@@ -8279,7 +8279,7 @@ class Agent:
         """
         logger.info("Running self-check...")
 
-        results = {
+        results: dict[str, Any] = {
             "timestamp": datetime.now().isoformat(),
             "status": "healthy",
             "checks": {},

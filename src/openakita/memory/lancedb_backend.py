@@ -798,7 +798,7 @@ class LanceDBBackend:
                     results = q.to_list()
                 if not results:
                     return []
-                scored: list[tuple[str, float]] = []
+                scored = []
                 for row in results:
                     doc_id = row.get("id", "")
                     if not doc_id:

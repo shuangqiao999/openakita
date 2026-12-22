@@ -170,7 +170,7 @@ async def _ensure_amr(voice_path: str) -> str:
     )
     _, stderr = await asyncio.wait_for(proc.communicate(), timeout=30)
     if proc.returncode != 0:
-        raise RuntimeError(f"AMR conversion failed: {stderr[:300]}")
+        raise RuntimeError(f"AMR conversion failed: {stderr[:300].decode('utf-8', 'replace')}")
     return amr_path
 
 

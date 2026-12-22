@@ -149,6 +149,8 @@ class TaskScheduler:
 
     async def _notify_missed_tasks(self, missed: list[ScheduledTask]) -> None:
         """安全调用 missed 任务汇总通知"""
+        if self.on_missed_tasks_summary is None:
+            return
         try:
             await self.on_missed_tasks_summary(missed)
         except Exception as e:
@@ -634,6 +636,8 @@ class TaskScheduler:
 
     async def _notify_auto_disabled(self, task: ScheduledTask) -> None:
         """安全调用 on_task_auto_disabled 回调"""
+        if self.on_task_auto_disabled is None:
+            return
         try:
             await self.on_task_auto_disabled(task)
         except Exception as e:

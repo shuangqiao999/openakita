@@ -96,10 +96,10 @@ class TencentSMSAdapter(BaseAPIAdapter):
         body = json.dumps(payload)
         hashed_request_payload = hashlib.sha256(body.encode()).hexdigest()
         string_to_sign = f"POST\nsms.tencentcloudapi.com\n/\n\n\n\n\n{hashed_request_payload}"
-        signature = hmac.new(
+        signature_bytes = hmac.new(
             self.secret_key.encode(), string_to_sign.encode(), hashlib.sha256
         ).digest()
-        signature = base64.b64encode(signature).decode()
+        signature = base64.b64encode(signature_bytes).decode()
         headers = {
             "Authorization": f"TC3-HMAC-SHA256 Credential={self.secret_id}/2023-01-01/sms/tc3_request, SignedHeaders=content-type;host, Signature={signature}",
             "Content-Type": "application/json",

@@ -2709,8 +2709,8 @@ def plugin_validate(
 
     if errors:
         console.print()
-        for e in errors:
-            console.print(f"  [bold red]✗[/bold red] {e}")
+        for err in errors:
+            console.print(f"  [bold red]✗[/bold red] {err}")
         console.print(
             f"\n[bold red]校验失败[/bold red]（{len(errors)} 个错误，{len(warnings)} 个警告）"
         )

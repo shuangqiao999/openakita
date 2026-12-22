@@ -486,8 +486,8 @@ class LifecycleManager:
             )
             extracted = await self.extractor.extract_from_turn_v2(turn)
             success = len(extracted) > 0
-            for e in extracted:
-                await self._save_extracted_item(e)
+            for ext in extracted:
+                await self._save_extracted_item(ext)
                 total += 1
             self.store.complete_extraction(item["id"], success=success)
 

@@ -131,7 +131,7 @@ def _extract_pdf(path: Path) -> str:
         from pypdf import PdfReader
 
         reader = PdfReader(path)
-        texts: list[str] = []
+        texts = []
         for page in reader.pages:
             page_text = page.extract_text()
             if page_text:

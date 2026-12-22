@@ -142,7 +142,7 @@ class TextChunker:
             result.extend(self._split_recursive(after, separators))
             return result
 
-        result: list[str] = []
+        result = []
         pos = 0
         while pos < len(text):
             result.append(text[pos : pos + self.max_chunk_size])

@@ -119,7 +119,7 @@ async def list_channels(request: Request):
             channel_sessions = [s for s in sessions.values() if getattr(s, "channel", None) == name]
             session_count = len(channel_sessions)
             if channel_sessions:
-                times = [
+                times: list[Any] = [
                     getattr(s, "last_active", None) or getattr(s, "updated_at", None)
                     for s in channel_sessions
                 ]
@@ -315,7 +315,7 @@ async def get_session_messages(
                 date_from=date_from,
                 date_to=date_to,
             )
-            messages = [
+            messages: list[dict[str, Any]] = [
                 {
                     "id": r.get("id"),
                     "role": r.get("role", "user"),
@@ -375,7 +375,7 @@ async def get_session_messages(
 
         return coerce_text(content)
 
-    messages: list[dict[str, Any]] = []
+    messages = []
     for item in page:
         if isinstance(item, dict):
             messages.append(

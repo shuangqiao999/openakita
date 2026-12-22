@@ -4,6 +4,7 @@
 
 import logging
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -242,7 +243,7 @@ class Judge:
             score=1.0,
         )
 
-    def _judge_callable(self, actual: Any, validator: callable) -> JudgeResult:
+    def _judge_callable(self, actual: Any, validator: Callable[[Any], Any]) -> JudgeResult:
         """使用自定义验证函数"""
         try:
             result = validator(actual)
