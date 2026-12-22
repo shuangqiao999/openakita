@@ -28,6 +28,21 @@ class Database:
         self.db_path = db_path or settings.db_full_path
         self._connection: aiosqlite.Connection | None = None
 
+    @property
+    def _conn(self) -> aiosqlite.Connection:
+        """Return the active connection.
+
+        Raises RuntimeError when not connected (previously this path died
+        with AttributeError on None, indistinguishable from a missing
+        attribute). The lazily-connected _connection attribute is kept for
+        lifecycle management and external readers (e.g.
+        api/routes/token_stats.py guards on it before calling).
+        """
+        conn = self._connection
+        if conn is None:
+            raise RuntimeError("Database not connected; call await connect() first")
+        return conn
+
     async def connect(self) -> None:
         """连接数据库"""
         # 确保目录存在
@@ -49,7 +64,7 @@ class Database:
 
     async def _init_tables(self) -> None:
         """初始化数据表"""
-        await self._connection.executescript("""
+        await self._conn.executescript("""
             -- 对话表
             CREATE TABLE IF NOT EXISTS conversations (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -223,12 +238,12 @@ class Database:
             );
 
         """)
-        await self._connection.commit()
+        await self._conn.commit()
         await self._ensure_token_usage_schema()
 
     async def _ensure_token_usage_schema(self) -> None:
         """Migrate token_usage before creating indexes that depend on new columns."""
-        cursor = await self._connection.execute("PRAGMA table_info(token_usage)")
+        cursor = await self._conn.execute("PRAGMA table_info(token_usage)")
         existing = {str(row["name"]) for row in await cursor.fetchall()}
         required_columns = {
             "request_id": "TEXT DEFAULT ''",
@@ -238,30 +253,30 @@ class Database:
         }
         for column, ddl in required_columns.items():
             if column not in existing:
-                await self._connection.execute(f"ALTER TABLE token_usage ADD COLUMN {column} {ddl}")
-        await self._connection.executescript("""
+                await self._conn.execute(f"ALTER TABLE token_usage ADD COLUMN {column} {ddl}")
+        await self._conn.executescript("""
             CREATE INDEX IF NOT EXISTS idx_token_usage_ts ON token_usage(timestamp);
             CREATE INDEX IF NOT EXISTS idx_token_usage_session ON token_usage(session_id);
             CREATE INDEX IF NOT EXISTS idx_token_usage_request ON token_usage(request_id);
             CREATE INDEX IF NOT EXISTS idx_token_usage_endpoint ON token_usage(endpoint_name);
             CREATE INDEX IF NOT EXISTS idx_token_usage_op ON token_usage(operation_type);
         """)
-        await self._connection.commit()
+        await self._conn.commit()
 
     # ===== 对话相关 =====
 
     async def create_conversation(self, title: str = "") -> int:
         """创建对话"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             "INSERT INTO conversations (title) VALUES (?)",
             (title,),
         )
-        await self._connection.commit()
+        await self._conn.commit()
         return cursor.lastrowid
 
     async def get_conversation(self, id: int) -> Conversation | None:
         """获取对话"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             "SELECT * FROM conversations WHERE id = ?",
             (id,),
         )
@@ -284,7 +299,7 @@ class Database:
 
     async def get_messages(self, conversation_id: int) -> list[Message]:
         """获取对话消息"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             "SELECT * FROM messages WHERE conversation_id = ? ORDER BY timestamp",
             (conversation_id,),
         )
@@ -310,19 +325,19 @@ class Database:
         metadata: dict | None = None,
     ) -> int:
         """添加消息"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             """INSERT INTO messages (conversation_id, role, content, metadata)
                VALUES (?, ?, ?, ?)""",
             (conversation_id, role, content, json.dumps(metadata or {})),
         )
 
         # 更新对话的 updated_at
-        await self._connection.execute(
+        await self._conn.execute(
             "UPDATE conversations SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             (conversation_id,),
         )
 
-        await self._connection.commit()
+        await self._conn.commit()
         return cursor.lastrowid
 
     # ===== 技能相关 =====
@@ -335,17 +350,17 @@ class Database:
         metadata: dict | None = None,
     ) -> int:
         """记录技能安装"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             """INSERT OR REPLACE INTO skills (name, version, source, metadata)
                VALUES (?, ?, ?, ?)""",
             (name, version, source, json.dumps(metadata or {})),
         )
-        await self._connection.commit()
+        await self._conn.commit()
         return cursor.lastrowid
 
     async def get_skill(self, name: str) -> SkillRecord | None:
         """获取技能记录"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             "SELECT * FROM skills WHERE name = ?",
             (name,),
         )
@@ -367,17 +382,17 @@ class Database:
 
     async def update_skill_usage(self, name: str) -> None:
         """更新技能使用记录"""
-        await self._connection.execute(
+        await self._conn.execute(
             """UPDATE skills
                SET last_used = CURRENT_TIMESTAMP, use_count = use_count + 1
                WHERE name = ?""",
             (name,),
         )
-        await self._connection.commit()
+        await self._conn.commit()
 
     async def list_skills(self) -> list[SkillRecord]:
         """列出所有技能"""
-        cursor = await self._connection.execute("SELECT * FROM skills ORDER BY installed_at DESC")
+        cursor = await self._conn.execute("SELECT * FROM skills ORDER BY installed_at DESC")
         rows = await cursor.fetchall()
 
         return [
@@ -405,7 +420,7 @@ class Database:
         metadata: dict | None = None,
     ) -> int:
         """添加记忆"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             """INSERT INTO memories (category, content, importance, tags, metadata)
                VALUES (?, ?, ?, ?, ?)""",
             (
@@ -416,7 +431,7 @@ class Database:
                 json.dumps(metadata or {}),
             ),
         )
-        await self._connection.commit()
+        await self._conn.commit()
         return cursor.lastrowid
 
     async def get_memories(
@@ -436,7 +451,7 @@ class Database:
         query += " ORDER BY importance DESC, created_at DESC LIMIT ?"
         params.append(limit)
 
-        cursor = await self._connection.execute(query, params)
+        cursor = await self._conn.execute(query, params)
         rows = await cursor.fetchall()
 
         return [
@@ -454,7 +469,7 @@ class Database:
 
     async def search_memories(self, query: str, limit: int = 10) -> list[MemoryEntry]:
         """搜索记忆"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             """SELECT * FROM memories
                WHERE content LIKE ?
                ORDER BY importance DESC, created_at DESC
@@ -485,12 +500,12 @@ class Database:
         status: str = "pending",
     ) -> int:
         """记录任务"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             """INSERT OR REPLACE INTO tasks (task_id, description, status)
                VALUES (?, ?, ?)""",
             (task_id, description, status),
         )
-        await self._connection.commit()
+        await self._conn.commit()
         return cursor.lastrowid
 
     async def update_task(
@@ -525,26 +540,26 @@ class Database:
 
         if updates:
             params.append(task_id)
-            await self._connection.execute(
+            await self._conn.execute(
                 f"UPDATE tasks SET {', '.join(updates)} WHERE task_id = ?",
                 params,
             )
-            await self._connection.commit()
+            await self._conn.commit()
 
     # ===== 偏好相关 =====
 
     async def set_preference(self, key: str, value: Any) -> None:
         """设置偏好"""
-        await self._connection.execute(
+        await self._conn.execute(
             """INSERT OR REPLACE INTO preferences (key, value, updated_at)
                VALUES (?, ?, CURRENT_TIMESTAMP)""",
             (key, json.dumps(value)),
         )
-        await self._connection.commit()
+        await self._conn.commit()
 
     async def get_preference(self, key: str, default: Any = None) -> Any:
         """获取偏好"""
-        cursor = await self._connection.execute(
+        cursor = await self._conn.execute(
             "SELECT value FROM preferences WHERE key = ?",
             (key,),
         )
@@ -556,7 +571,7 @@ class Database:
 
     async def get_all_preferences(self) -> dict[str, Any]:
         """获取所有偏好"""
-        cursor = await self._connection.execute("SELECT key, value FROM preferences")
+        cursor = await self._conn.execute("SELECT key, value FROM preferences")
         rows = await cursor.fetchall()
 
         return {row["key"]: json.loads(row["value"]) for row in rows}
@@ -609,7 +624,7 @@ class Database:
             GROUP BY {group_by}
             ORDER BY total_tokens DESC
         """
-        cursor = await self._connection.execute(sql, params)
+        cursor = await self._conn.execute(sql, params)
         rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
@@ -644,7 +659,7 @@ class Database:
             GROUP BY time_bucket
             ORDER BY time_bucket
         """
-        cursor = await self._connection.execute(sql, params)
+        cursor = await self._conn.execute(sql, params)
         rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
@@ -676,7 +691,7 @@ class Database:
         """
         s = start_time if isinstance(start_time, str) else start_time.strftime("%Y-%m-%d %H:%M:%S")
         e = end_time if isinstance(end_time, str) else end_time.strftime("%Y-%m-%d %H:%M:%S")
-        cursor = await self._connection.execute(sql, (s, e, limit, offset))
+        cursor = await self._conn.execute(sql, (s, e, limit, offset))
         rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
@@ -728,7 +743,7 @@ class Database:
             LIMIT ? OFFSET ?
         """
         params.extend([limit, offset])
-        cursor = await self._connection.execute(sql, params)
+        cursor = await self._conn.execute(sql, params)
         rows = await cursor.fetchall()
         return [dict(row) for row in rows]
 
@@ -751,7 +766,7 @@ class Database:
         """
         s = start_time if isinstance(start_time, str) else start_time.strftime("%Y-%m-%d %H:%M:%S")
         e = end_time if isinstance(end_time, str) else end_time.strftime("%Y-%m-%d %H:%M:%S")
-        cursor = await self._connection.execute(sql, (s, e))
+        cursor = await self._conn.execute(sql, (s, e))
         row = await cursor.fetchone()
         return dict(row) if row else {}
 
@@ -776,7 +791,7 @@ class Database:
         s = start_time if isinstance(start_time, str) else start_time.strftime("%Y-%m-%d %H:%M:%S")
         e = end_time if isinstance(end_time, str) else end_time.strftime("%Y-%m-%d %H:%M:%S")
         try:
-            cursor = await self._connection.execute(sql, (s, e))
+            cursor = await self._conn.execute(sql, (s, e))
             rows = await cursor.fetchall()
         except Exception:
             # 兼容旧库无 agent_profile_id 列
@@ -790,7 +805,7 @@ class Database:
                 FROM token_usage
                 WHERE timestamp >= ? AND timestamp <= ?
             """
-            cursor = await self._connection.execute(sql_fallback, (s, e))
+            cursor = await self._conn.execute(sql_fallback, (s, e))
             rows = await cursor.fetchall()
         result: dict[str, dict] = {}
         for row in rows:
