@@ -595,7 +595,7 @@ class PluginAPI:
             return
         from . import PLUGIN_PROVIDER_MAP
 
-        provider_class.__plugin_id__ = self._plugin_id  # type: ignore[attr-defined]
+        provider_class.__plugin_id__ = self._plugin_id
         PLUGIN_PROVIDER_MAP[api_type] = provider_class
         self.log(f"Registered LLM provider for api_type: {api_type}")
 
@@ -619,7 +619,7 @@ class PluginAPI:
         external_sources = self._host.get("external_retrieval_sources")
         if external_sources is not None:
             try:
-                source._plugin_id = self._plugin_id  # type: ignore[attr-defined]
+                source._plugin_id = self._plugin_id
             except (AttributeError, TypeError):
                 pass
             external_sources.append(source)

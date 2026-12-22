@@ -94,7 +94,7 @@ async def _retry_request(
         return last_resp
     if last_exc is None:
         raise RuntimeError("All retry attempts exhausted")
-    raise last_exc  # type: ignore[misc]
+    raise last_exc
 
 
 class SkillStoreClient:

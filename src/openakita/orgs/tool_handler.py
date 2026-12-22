@@ -3249,7 +3249,7 @@ class OrgToolHandler:
             cache = getattr(self, "_list_delegated_cache", None)
             if cache is None:
                 cache = {}
-                self._list_delegated_cache = cache  # type: ignore[attr-defined]
+                self._list_delegated_cache = cache
             ck = (org_id, node_id, str(args.get("status") or ""), int(args.get("limit", 10)))
             now = _time.monotonic()
             cached = cache.get(ck)

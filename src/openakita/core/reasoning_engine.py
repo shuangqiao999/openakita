@@ -523,7 +523,7 @@ def _get_action_claim_re() -> "re.Pattern[str]":
         rf".{{0,30}}(?:已调用|已执行|已验证|验证完成)"
         rf")"
     )
-    _get_action_claim_re._cached = pat  # type: ignore[attr-defined]
+    _get_action_claim_re._cached = pat
     return pat
 
 
@@ -548,7 +548,7 @@ def _get_action_done_re() -> "re.Pattern[str]":
         r"|我刚(?:才|刚)?(?:执行|完成|查到|读到|跑|发|删|改|写|拉|获取)"
         r")"
     )
-    _get_action_done_re._cached = pat  # type: ignore[attr-defined]
+    _get_action_done_re._cached = pat
     return pat
 
 
@@ -561,7 +561,7 @@ def _get_source_tag_re() -> "re.Pattern[str]":
     if pat is not None:
         return pat
     pat = _re.compile(r"\[来源[:：]\s*(工具|历史|常识|不确定)\s*\]")
-    _get_source_tag_re._cached = pat  # type: ignore[attr-defined]
+    _get_source_tag_re._cached = pat
     return pat
 
 

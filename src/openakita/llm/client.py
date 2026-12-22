@@ -277,7 +277,7 @@ class LLMClient:
             loop_id = LLMClient._current_loop_id()
             LLMClient._global_inflight_by_loop[loop_id] = int(value)
 
-    _global_inflight = _InflightDescriptor()  # type: ignore[assignment]
+    _global_inflight = _InflightDescriptor()
 
     @classmethod
     def get_concurrency_stats(cls) -> dict:
@@ -1784,7 +1784,7 @@ class LLMClient:
                 response.endpoint_name = provider.name
                 # 标记 failover 信息供上层（reasoning_engine）发送通知
                 if i > 0 and providers:
-                    response._failover_from = providers[0].name  # type: ignore[attr-defined]
+                    response._failover_from = providers[0].name
                 # Vision 降级标记：消息含图片但所选端点不支持 vision，
                 # 此时图片已在 converter 中被替换为占位文本，给上层一个
                 # endpoint_notice 钩子，让前端能渲染系统气泡告知用户。
@@ -1792,7 +1792,7 @@ class LLMClient:
                     if not provider.config.has_capability("vision") and self._has_images(
                         request.messages
                     ):
-                        response._vision_degraded = True  # type: ignore[attr-defined]
+                        response._vision_degraded = True
                 except Exception:
                     pass
 
@@ -1813,7 +1813,7 @@ class LLMClient:
                         f"(proxy may strip reasoning_content). "
                         f"Retrying once with thinking disabled."
                     )
-                    request._thinking_silent_retried = True  # type: ignore[attr-defined]
+                    request._thinking_silent_retried = True
                     _saved_thinking = request.enable_thinking
                     _saved_depth = request.thinking_depth
                     request.enable_thinking = False
@@ -1828,8 +1828,8 @@ class LLMClient:
                         )
                         response.endpoint_name = provider.name
                         if i > 0 and providers:
-                            response._failover_from = providers[0].name  # type: ignore[attr-defined]
-                        response._thinking_fallback = True  # type: ignore[attr-defined]
+                            response._failover_from = providers[0].name
+                        response._thinking_fallback = True
                         logger.info(
                             f"[LLM] endpoint={provider.name}: thinking fallback succeeded, "
                             f"tokens_out={response.usage.output_tokens} "
@@ -2114,8 +2114,8 @@ class LLMClient:
             p in error_str for p in _unsupported_patterns
         ):
             if not getattr(request, "_vision_payload_stripped", False):
-                request._vision_payload_stripped = True  # type: ignore[attr-defined]
-                provider._vision_payload_unsupported = True  # type: ignore[attr-defined]
+                request._vision_payload_stripped = True
+                provider._vision_payload_unsupported = True
                 logger.info(
                     f"[LLM] endpoint={provider.name} rejected image payload, "
                     "self-healing: degrading images to text for this endpoint"
@@ -2132,7 +2132,7 @@ class LLMClient:
         ]
         if any(p in error_str for p in _tool_sequence_patterns):
             if not getattr(request, "_tool_sequence_healed", False):
-                request._tool_sequence_healed = True  # type: ignore[attr-defined]
+                request._tool_sequence_healed = True
                 request.messages = self._downgrade_tool_protocol_messages(request.messages)
                 logger.info(
                     f"[LLM] endpoint={provider.name} tool message sequence error, "
@@ -2150,7 +2150,7 @@ class LLMClient:
         ]
         if any(p in error_str for p in _reasoning_patterns):
             if not getattr(request, "_reasoning_healed", False):
-                request._reasoning_healed = True  # type: ignore[attr-defined]
+                request._reasoning_healed = True
                 request.enable_thinking = True
                 logger.info(
                     f"[LLM] endpoint={provider.name} reasoning_content error, "
@@ -2168,10 +2168,10 @@ class LLMClient:
             "thinking" in error_str or "reasoning_effort" in error_str
         ):
             if not getattr(request, "_thinking_stripped", False):
-                request._thinking_stripped = True  # type: ignore[attr-defined]
+                request._thinking_stripped = True
                 request.enable_thinking = False
                 request.thinking_depth = None
-                provider._thinking_params_unsupported = True  # type: ignore[attr-defined]
+                provider._thinking_params_unsupported = True
                 logger.info(
                     f"[LLM] endpoint={provider.name} rejected thinking params, "
                     f"self-healing: disabling thinking mode"

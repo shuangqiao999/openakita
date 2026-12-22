@@ -395,7 +395,7 @@ def _markdown_to_plaintext(text: str) -> str:
 def _try_silk_to_wav(silk_path: Path) -> Path | None:
     """Attempt to transcode SILK audio to WAV. Returns WAV path on success, None on failure."""
     try:
-        import pilk  # type: ignore[import-untyped]
+        import pilk
 
         pcm_path = silk_path.with_suffix(".pcm")
         wav_path = silk_path.with_suffix(".wav")
@@ -1407,7 +1407,7 @@ class WeChatAdapter(ChannelAdapter):
         if src.suffix.lower() in (".silk", ".slk"):
             return str(src), cleanup
         try:
-            import pilk  # type: ignore[import-untyped]
+            import pilk
         except ImportError as e:
             raise ImportError(
                 "发送微信语音需要 pilk。请运行: pip install pilk（或安装 qqbot optional extra）"

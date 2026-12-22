@@ -4453,7 +4453,7 @@ class Agent:
                                     continue
                                 if _mem.updated_at:
                                     try:
-                                        _days = (_now - _mem.updated_at).days  # type: ignore[operator]
+                                        _days = (_now - _mem.updated_at).days
                                         if _days > 7:
                                             continue
                                     except Exception:

@@ -1922,7 +1922,7 @@ async def get_org_stats(request: Request, org_id: str):
         _ANOMALY_COOLDOWN = 600  # 10 min between duplicate pushes
         pushed: dict[str, float] = getattr(rt, "_anomaly_inbox_ts", {})
         if not hasattr(rt, "_anomaly_inbox_ts"):
-            rt._anomaly_inbox_ts = pushed  # type: ignore[attr-defined]
+            rt._anomaly_inbox_ts = pushed
         _ANOMALY_PRIORITY = {
             "error": InboxPriority.ALERT,
             "stuck": InboxPriority.WARNING,

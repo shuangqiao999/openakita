@@ -266,7 +266,7 @@ class OpenAIProvider(LLMProvider):
             _reason = (
                 f"non-stream error: {non_stream_error}"
                 if non_stream_error
-                else f"empty content with {response.usage.output_tokens} output tokens"  # type: ignore[union-attr]
+                else f"empty content with {response.usage.output_tokens} output tokens"
             )
             logger.warning(f"[OpenAI] '{self.name}': {_reason}, attempting stream fallback")
             try:
@@ -375,7 +375,7 @@ class OpenAIProvider(LLMProvider):
             # 附加原始响应诊断（content lost 时由 _parse_response 设置）
             _diag = self._last_raw_diagnostic
             if _diag and not result.content:
-                result._raw_diagnostic = _diag  # type: ignore[attr-defined]
+                result._raw_diagnostic = _diag
             return result
 
         except httpx.TimeoutException as e:

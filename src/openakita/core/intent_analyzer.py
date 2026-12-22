@@ -1092,7 +1092,7 @@ def _parse_intent_output(raw_output: str, message: str) -> IntentResult:
         signal.destructive_potential = extracted.get("destructive", "").strip().lower() == "true"
         signal.cross_module = extracted.get("scope", "").strip().lower() == "broad"
         if extracted.get("suggest_plan", "").strip().lower() == "true":
-            signal._llm_suggest_plan = True  # type: ignore[attr-defined]
+            signal._llm_suggest_plan = True
         signal.multi_step_required = task_type == "compound"
         result.complexity = signal
 

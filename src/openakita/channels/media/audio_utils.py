@@ -43,7 +43,7 @@ def _silk_to_wav_pilk(silk_path: str, wav_path: str) -> bool:
     pilk.decode() 输出 raw PCM (16-bit LE mono)，再用 wave 模块包装成 .wav。
     """
     try:
-        import pilk  # type: ignore[import-untyped]
+        import pilk
     except ImportError as e:
         from openakita.tools._import_helper import import_or_hint
 

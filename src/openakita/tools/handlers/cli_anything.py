@@ -71,7 +71,7 @@ class CLIAnythingHandler:
             )
         except TimeoutError:
             try:
-                proc.kill()  # type: ignore[possibly-undefined]
+                proc.kill()
             except Exception:
                 pass
             return -1, "", f"命令超时（{timeout}秒）"

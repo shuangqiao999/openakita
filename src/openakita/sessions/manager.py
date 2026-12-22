@@ -389,7 +389,7 @@ class SessionManager:
     def _attach_manager(self, session: "Session") -> None:
         """让 session 持有对 manager 的弱引用，便于按需触发 backfill。"""
         try:
-            session._manager = self  # type: ignore[attr-defined]
+            session._manager = self
         except Exception:
             pass
 

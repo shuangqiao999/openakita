@@ -1200,7 +1200,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="before")
     @classmethod
-    def _strip_inline_comments(cls, values: dict) -> dict:  # type: ignore[override]
+    def _strip_inline_comments(cls, values: dict) -> dict:
         """Strip inline comments from env values before type coercion.
 
         .env files may contain lines like ``MAX_TOKENS=4096  # 常规推荐值``.

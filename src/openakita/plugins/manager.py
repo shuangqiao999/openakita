@@ -678,7 +678,7 @@ class PluginManager:
         mount_path = f"/api/plugins/{plugin_id}/ui"
 
         class NoCacheStaticFiles(StaticFiles):
-            async def get_response(self, path: str, scope) -> Response:  # type: ignore[override]
+            async def get_response(self, path: str, scope) -> Response:
                 resp = await super().get_response(path, scope)
                 resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
                 resp.headers["Pragma"] = "no-cache"
