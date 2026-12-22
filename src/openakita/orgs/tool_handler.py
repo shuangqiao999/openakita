@@ -1000,6 +1000,9 @@ class OrgToolHandler:
                     f"可用节点: {avail}"
                 )
 
+            # resolve_reference 契约：ambiguous/fuzzy/not_found 已在上方全部
+            # return，剩余 exact_id/exact_title 必非 None（见 models.py）
+            assert resolved is not None
             to_node = resolved.id
             if to_node == node_id:
                 return f"[org_send_message 失败] 你是 {caller_label}，不能给自己发消息。"
@@ -1251,6 +1254,7 @@ class OrgToolHandler:
                 )
 
             # exact_id / exact_title
+            assert resolved is not None  # resolve_reference 契约保证非 None（同上）
             to_node = resolved.id
 
             # Validate hierarchy: only direct children can receive delegated tasks
@@ -1337,7 +1341,9 @@ class OrgToolHandler:
         try:
             from openakita.orgs.models import NodeStatus as _NS
 
-            target_node = org.get_node(to_node)
+            # org 可能为 None（get_org 未命中时上方 if org: 块被跳过），
+            # 下方 target_node is not None 守卫自然跳过冻结检查
+            target_node = org.get_node(to_node) if org is not None else None
             if target_node is not None:
                 _ts = getattr(target_node, "status", None)
                 if _ts == _NS.FROZEN:

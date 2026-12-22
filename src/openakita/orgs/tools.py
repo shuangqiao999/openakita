@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from .models import Organization, OrgNode
+
 ORG_NODE_TOOLS: list[dict] = [
     # ── 通信 ──
     {
@@ -724,7 +726,7 @@ ORG_NODE_TOOLS: list[dict] = [
 ]
 
 
-def build_org_node_tools(org: object, node: object) -> list[dict]:
+def build_org_node_tools(org: Organization, node: OrgNode) -> list[dict]:
     """Return a per-node customized copy of ORG_NODE_TOOLS.
 
     Customizations applied:

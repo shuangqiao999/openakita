@@ -339,8 +339,6 @@ module = [
     "openakita.llm.*",
     "openakita.memory",
     "openakita.memory.*",
-    "openakita.orgs",
-    "openakita.orgs.*",
     "openakita.skills",
     "openakita.skills.*",
     "openakita.storage",

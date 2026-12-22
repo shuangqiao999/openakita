@@ -833,7 +833,9 @@ class OrgRuntime:
             node.frozen_by = None
             node.frozen_reason = None
             node.frozen_at = None
-            node.current_task = None
+            # current_task 是 OrgNode 的瞬态动态属性（非 dataclass 字段，
+            # manager._RUNTIME_KEYS 将其排除于持久化）→ 保持动态写入
+            setattr(node, "current_task", None)  # noqa: B010
 
         # 3. Evict all agent caches for this org
         keys_to_evict = [k for k in self._agent_cache if k.startswith(f"{org_id}:")]
@@ -2072,7 +2074,12 @@ class OrgRuntime:
         from openakita.llm.types import AllEndpointsFailedError
 
         if isinstance(error, AllEndpointsFailedError):
-            return bool(error.error_categories & {"quota", "auth"})
+            # error_categories 是可选扩展属性：AllEndpointsFailedError 未定义
+            # 它（全库无赋值点），直接访问必然 AttributeError 且本方法无兜底。
+            # 属性存在时独占判定；缺失时落到下方字符串检测。
+            categories = getattr(error, "error_categories", None)
+            if categories is not None:
+                return bool(categories & {"quota", "auth"})
         err_lower = str(error).lower()
         return any(
             kw in err_lower
@@ -2362,8 +2369,12 @@ class OrgRuntime:
 
         if hasattr(agent, "_tools"):
             seen: set[str] = set()
-            filtered: list[dict] = []
+            # Agent._tools 推断为 list[object]（BASE_TOOLS 合集类型缺陷，留待
+            # tools 专项）；此处对齐元素类型并防御性跳过非 dict 元素
+            filtered: list[object] = []
             for t in agent._tools:
+                if not isinstance(t, dict):
+                    continue
                 name = t.get("name", "")
                 if not name:
                     continue
@@ -2406,7 +2417,7 @@ class OrgRuntime:
             agent, org_context_prompt, org_workspace, is_root=is_root
         )
 
-        agent._org_context = {
+        _org_ctx: dict = {
             "org_id": org.id,
             "node_id": node.id,
             "tool_handler": self._tool_handler,
@@ -2414,6 +2425,10 @@ class OrgRuntime:
             "is_root": is_root,
             "is_coordinator": is_coordinator,
         }
+        # 读取端全部走 getattr 默认值（agent.py:3336 等）或 hasattr 守卫
+        # （本文件 1535）；在 Agent 上声明会翻转非组织 Agent 的 hasattr
+        # 语义 → 保持 setattr 动态写入
+        setattr(agent, "_org_context", _org_ctx)  # noqa: B010
         agent._is_org_coordinator = is_coordinator
 
         if hasattr(agent, "brain") and hasattr(agent.brain, "set_trace_context"):
@@ -2430,9 +2445,10 @@ class OrgRuntime:
         if hasattr(agent, "reasoning_engine"):
             from ..config import settings as _settings
 
-            agent.reasoning_engine._force_tool_override = max(
-                0, int(getattr(_settings, "force_tool_call_max_retries", 0))
-            )
+            _force_max = max(0, int(getattr(_settings, "force_tool_call_max_retries", 0)))
+            # reasoning_engine 经 getattr(self, "_force_tool_override", None)
+            # 读取（reasoning_engine.py:1834/3547），属性按设计可选 → 动态写入
+            setattr(agent.reasoning_engine, "_force_tool_override", _force_max)  # noqa: B010
 
         self._register_org_tool_handler(agent, org.id, node.id)
 
@@ -2726,9 +2742,10 @@ class OrgRuntime:
             # TASK_DELIVERED 在主任务结束后又触发空跑「补汇总」ReAct（每次约
             # 150K tokens 浪费，详见 _134209 现象）。首次到达仍正常激活。
             try:
-                _is_root_for_gate = bool(
-                    self.get_org(org_id) and self.get_org(org_id).get_parent(node_id) is None
-                )
+                # get_org 只调用一次：原双调用 mypy 无法跨调用收窄，
+                # 也避免两次调用之间 org 被移除的不一致窗口
+                _gate_org = self.get_org(org_id)
+                _is_root_for_gate = bool(_gate_org and _gate_org.get_parent(node_id) is None)
             except Exception:
                 _is_root_for_gate = False
             _root_delivery_bypass = (
@@ -5374,7 +5391,8 @@ class OrgRuntime:
                         # 非 JSON 失败短句（"组织未运行" / "缺少 from_node" / "不能验收..."）
                         # 一律视为未真正 accept。
                         continue
-                    inp = call.get("input") if isinstance(call.get("input"), dict) else {}
+                    _raw_input = call.get("input")
+                    inp = _raw_input if isinstance(_raw_input, dict) else {}
                     chain_id = str(inp.get("task_chain_id") or "").strip()
                     if chain_id:
                         accepted.append(chain_id)

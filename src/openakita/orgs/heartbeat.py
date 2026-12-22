@@ -419,7 +419,7 @@ class OrgHeartbeat:
             except Exception:
                 pass
             try:
-                node_entries = bb.read_node(n.id, limit=3)
+                node_entries = bb.read_node(n.id, limit=3) if bb is not None else []
                 if node_entries:
                     for pe in node_entries:
                         content = pe.content if hasattr(pe, "content") else str(pe)
