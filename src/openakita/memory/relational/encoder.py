@@ -6,7 +6,7 @@ import json
 import logging
 import re
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from ..json_utils import coerce_text
 from .types import (
@@ -302,7 +302,7 @@ class MemoryEncoder:
         return best
 
     @staticmethod
-    def _safe_importance(value: object) -> float:
+    def _safe_importance(value: Any) -> float:
         try:
             return min(1.0, max(0.0, float(value)))
         except (TypeError, ValueError):

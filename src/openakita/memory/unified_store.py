@@ -194,7 +194,7 @@ class UnifiedStore:
                 logger.debug("[UnifiedStore] Backfill tag written")
             except OSError:
                 pass
-            self._tag_file_to_write = None
+            self._tag_file_to_write: Path | None = None
 
     def _backfill_semantic_if_needed(self) -> None:
         """比例检查：LanceDB/SQLite memories < 95% 时触发增量回填。
@@ -706,7 +706,7 @@ class UnifiedStore:
         subject: str,
         predicate: str,
         scope: str = "user",
-        scope_owner: str = "",
+        scope_owner: str | None = "",
         user_id: str = "default",
         workspace_id: str = "default",
     ) -> SemanticMemory | None:

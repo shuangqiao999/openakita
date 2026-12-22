@@ -20,6 +20,7 @@ import math
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import cast
 
 from .types import Attachment, Episode
 from .unified_store import UnifiedStore
@@ -601,10 +602,10 @@ class RetrievalEngine:
             return result
 
         if self.brain and self._llm_decompose_enabled:
-            result = self._decompose_with_llm(query, recent_messages)
-            if result:
-                self._decompose_cache[cache_key] = result
-                return result
+            llm_result = self._decompose_with_llm(query, recent_messages)
+            if llm_result:
+                self._decompose_cache[cache_key] = llm_result
+                return llm_result
 
         result = self._decompose_with_rules(query)
         self._decompose_cache[cache_key] = result
@@ -957,7 +958,7 @@ class RetrievalEngine:
         candidates = self._dedupe_facts_by_subject_predicate(candidates)
 
         lines: list[str] = []
-        token_est = 0
+        token_est = 0.0
         chars_per_token = 2.5
 
         for c in candidates:
@@ -1347,7 +1348,7 @@ def _parse_days_from_hint(time_hint: str = "", default_days: int = 7) -> int:
                 return resolver(m)
             if resolver == 0:
                 return _days_this_year()
-            return int(resolver)
+            return cast(int, resolver)
     return default_days
 
 
@@ -1357,7 +1358,7 @@ def _days_this_year(_m=None) -> int:
     return (datetime.now() - datetime(datetime.now().year, 1, 1)).days
 
 
-def _episode_quality(ep: object) -> float:
+def _episode_quality(ep: Episode) -> float:
     """读取 episode 的 quality 字段，若无则调用 extractor 的质量评估函数。"""
     quality = getattr(ep, "quality", None)
     if quality is not None:

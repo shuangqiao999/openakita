@@ -17,7 +17,7 @@ import time
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from .extractor import MemoryExtractor
 from .json_utils import coerce_text, extract_json_array, loads_llm_json
@@ -339,7 +339,7 @@ class LifecycleManager:
                 missing = [m for m in all_mems if m.id not in existing_ids]
                 if missing:
                     # 批量构建 items 列表，一次 batch_add 减少 LanceDB 碎片
-                    items = []
+                    items: list[dict[str, Any]] = []
                     for mem in missing:
                         items.append(
                             {
@@ -478,13 +478,13 @@ class LifecycleManager:
                     "[Lifecycle] Pausing queued extraction processing at item %s", item.get("id")
                 )
                 return paused
-            turn = ConversationTurn(
+            retry_turn = ConversationTurn(
                 role="user",
                 content=item.get("content", ""),
                 tool_calls=item.get("tool_calls") or [],
                 tool_results=item.get("tool_results") or [],
             )
-            extracted = await self.extractor.extract_from_turn_v2(turn)
+            extracted = await self.extractor.extract_from_turn_v2(retry_turn)
             success = len(extracted) > 0
             for ext in extracted:
                 await self._save_extracted_item(ext)
@@ -991,7 +991,7 @@ class LifecycleManager:
                 "partial": False,
             }
 
-        report = {"deleted": 0, "updated": 0, "merged": 0, "kept": 0, "errors": 0}
+        report: dict[str, Any] = {"deleted": 0, "updated": 0, "merged": 0, "kept": 0, "errors": 0}
 
         batch_size = 15
         memory_by_id = {m.id: m for m in all_memories}
@@ -1127,7 +1127,7 @@ class LifecycleManager:
                 if not isinstance(decisions, list):
                     if decisions is not None:
                         report["kept"] += len(batch)
-                    decision_map = {}
+                    decision_map: dict[str, Any] | None = {}
                 else:
                     destructive = 0
                     for d in decisions:

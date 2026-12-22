@@ -152,7 +152,7 @@ class LanceDBBackend:
         self,
         persist_dir: str = "data/lancedb",
         embedding_dim: int = 0,
-        on_rebuild: object = None,
+        on_rebuild: Any = None,
     ):
         self._persist_dir = Path(persist_dir)
         self._embedding_dim = embedding_dim

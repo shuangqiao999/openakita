@@ -229,7 +229,7 @@ def truncate_memory_md_with_status(
         parts.append(f"{original_chars} 字符（上限 {max_chars}）")
     if "lines" in triggers:
         parts.append(f"{original_lines} 行（上限 {max_lines}）")
-    if "bytes" in triggers:
+    if "bytes" in triggers and max_bytes is not None:
         parts.append(f"{_format_byte_size(original_bytes)}（上限 {_format_byte_size(max_bytes)}）")
     warning = (
         "> ⚠️ MEMORY.md 当前 "
