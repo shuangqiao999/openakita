@@ -5,6 +5,7 @@
 从标准目录结构加载 SKILL.md 定义的技能
 """
 
+import email.message
 import logging
 import os
 import shutil
@@ -12,6 +13,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from .categories import (
     RESERVED_NAMESPACE_DIRS,
@@ -357,7 +359,11 @@ class SkillLoader:
             return 0
 
         for dist in distributions:
-            name = (dist.metadata.get("Name") or "").lower()
+            # typeshed 的 PackageMetadata 协议仅对 3.12+ 声明 get(); 运行时
+            # dist.metadata 为 email.message.Message 子类 (importlib.metadata.
+            # _adapters.Message, get 继承自基类未重写) — cast 后调用等价
+            meta = cast("email.message.Message", dist.metadata)
+            name = (meta.get("Name") or "").lower()
             if not name.startswith("cli-anything-"):
                 continue
 
